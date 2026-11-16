@@ -33,6 +33,12 @@ def cree(client, pdp_fidele, s):
     return r.json()["brouillon"]
 
 
+def passer_le_verrou(client, de="f-a", a="f-b"):
+    """Le createur detient le verrou (L2.3) : il le rend, le collegue le prend."""
+    client(de).delete(f"{url('cr1')}/verrou")
+    assert client(a).post(f"{url('cr1')}/verrou").status_code == 200
+
+
 def test_un_deuxieme_formateur_adopte_le_compte_rendu_existant(client, s, cree):
     r = client("f-b").put(url("cr2"), corps(s, textes={"objectifs.objectifs": "Le mien"}), format="json")
     assert r.status_code == 409
@@ -44,6 +50,7 @@ def test_un_deuxieme_formateur_adopte_le_compte_rendu_existant(client, s, cree):
 
 
 def test_un_co_formateur_ecrit_le_compte_rendu_partage(client, s, cree):
+    passer_le_verrou(client)
     r = client("f-b").put(url("cr1"), corps(s, revision=cree["revision"],
                                             textes={"objectifs.objectifs": "Complete"}), format="json")
     assert r.status_code == 200
@@ -56,6 +63,7 @@ def test_un_co_formateur_ecrit_le_compte_rendu_partage(client, s, cree):
 
 def test_une_copie_perimee_du_co_formateur_est_refusee(client, s, cree):
     client("f-a").put(url("cr1"), corps(s, revision=cree["revision"]), format="json")
+    passer_le_verrou(client)
     r = client("f-b").put(url("cr1"), corps(s, revision=cree["revision"]), format="json")
     assert r.status_code == 409 and not r.json().get("adoption")
 
@@ -73,6 +81,7 @@ def test_un_compte_rendu_partage_reste_sur_sa_session(client, referentiel, s, cr
 
 
 def test_la_suppression_vaut_pour_tous_les_formateurs(client, s, cree):
+    passer_le_verrou(client)
     assert client("f-b").delete(url("cr1")).status_code in (200, 204)
     assert not Brouillon.objects.filter(ident="cr1").exists()
     assert set(Suppression.objects.filter(ident="cr1").values_list("owner", flat=True)) == {"f-a", "f-b"}

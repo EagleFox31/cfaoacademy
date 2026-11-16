@@ -13,6 +13,7 @@ Memes routes, memes corps JSON et memes codes que le service precedent
     POST /apercu/redaction                 une proposition de texte
     /cr-donnees/connexion|session|deconnexion
     /cr-donnees/brouillons[/<id>]          les comptes rendus en cours
+    /cr-donnees/brouillons/<id>/verrou     le verrou d'un compte rendu partage
     GET  /cr-donnees/photos/<id>.jpg       une photo envoyee
 
 Chaque route qui touche une donnee appelle le PEP Cerbos
@@ -41,7 +42,7 @@ from moteur_fiche import rediger_appreciation
 from moteur_session import rediger_acquisition, rediger_bilan, rediger_progression
 from service import CACHE, MODELE, SOFFICE, document, image_de, rapport
 
-from . import erreurs, referentiel, stockage, taches
+from . import erreurs, referentiel, stockage, taches, verrou
 from .models import Brouillon, Erreur, Photo, TacheRapport
 from .perimetre import perimetre_du_contenu
 
@@ -235,6 +236,12 @@ class BrouillonsListe(APIView):
                          "revisionsSupprimees": revisions})
 
 
+def _verrouille(request, b):
+    """Un collegue modifie ce compte rendu (ou le verrou a ete perdu) : 423, avec l'etat du verrou."""
+    return Response({"ecrit": False, "verrouille": True, "verrou": verrou.etat(b, request.user.id)},
+                    status=status.HTTP_423_LOCKED)
+
+
 class BrouillonDetail(APIView):
     def _existant(self, request, ident):
         """Le sien, sinon le compte rendu partage d'une session qu'il anime."""
@@ -291,6 +298,8 @@ class BrouillonDetail(APIView):
             return _erreur("choisissez une session du referentiel", 400)
         if b and b.session_id and (not lie or lie.pk != b.session_id):
             return _erreur("un compte rendu partage reste sur sa session", 400)
+        if b and b.session_id and not verrou.detenu_par(b, request.user.id):
+            return _verrouille(request, b)
         # Compte rendu partage : un seul par session. La copie de l'equipe
         # technique, sous son id, ne s'y rattache pas.
         session = lie if lie and not _voit_tout(request) else None
@@ -310,6 +319,12 @@ class BrouillonDetail(APIView):
             # Copie perimee : la version gardee part avec le refus, pour
             # que l'onglet propose de la reprendre.
             return Response({"ecrit": False, "conflit": True, "brouillon": garde}, status=409)
+        if ecrit and session:
+            # Enregistrer vaut saisie ; le createur detient d'emblee le verrou.
+            if b:
+                verrou.signe_de_vie(b, request.user.id, saisie=True)
+            else:
+                verrou.prendre(Brouillon.objects.get(session=session), request.user)
         return Response({"ecrit": ecrit, "brouillon": garde})
 
     def delete(self, request, ident):
@@ -320,11 +335,70 @@ class BrouillonDetail(APIView):
             _autoriser_brouillon(request, b, "delete")
         else:
             _autoriser(request, COMPTE_RENDU, ident, "delete")
+        if b and b.session_id and not verrou.libre_ou_a(b, request.user.id):
+            return _verrouille(request, b)
         # Partage : supprime pour tous les formateurs de la session, pour
         # qu'aucune de leurs copies ne le fasse revenir.
         stockage.supprimer(b.owner if b else request.user.id, ident,
                            aussi={request.user.id, *_formateurs(b)})
         return Response({"supprime": True})
+
+
+class VerrouDetail(APIView):
+    """Le verrou du compte rendu partage d'une session.
+
+    GET    son etat ;  POST le prendre (ou le reprendre) ;
+    PATCH  signe de vie du detenteur, `{"saisie": true}` s'il a tape depuis le precedent ;
+    DELETE le rendre, ou, pour l'administrateur, liberer celui d'un autre (trace).
+    Pris par un autre, ou perdu : 423 avec l'etat.
+    """
+
+    def _partage(self, request, ident):
+        if not stockage.valide(ident):
+            return None
+        b = BrouillonDetail()._existant(request, ident)
+        if b is None or not b.session_id:
+            b = Brouillon.objects.filter(ident=ident, session__isnull=False).first()
+        return b
+
+    def get(self, request, ident):
+        b = self._partage(request, ident)
+        if not b:
+            return _erreur("introuvable", 404)
+        _autoriser_brouillon(request, b, "read")
+        return Response(verrou.etat(b, request.user.id))
+
+    def post(self, request, ident):
+        b = self._partage(request, ident)
+        if not b:
+            return _erreur("introuvable", 404)
+        _autoriser_brouillon(request, b, "update")
+        if not verrou.prendre(b, request.user):
+            return _verrouille(request, b)
+        return Response(verrou.etat(b, request.user.id))
+
+    def patch(self, request, ident):
+        b = self._partage(request, ident)
+        if not b:
+            return _erreur("introuvable", 404)
+        _autoriser_brouillon(request, b, "update")
+        if not verrou.signe_de_vie(b, request.user.id, saisie=bool(_corps(request).get("saisie"))):
+            return _verrouille(request, b)
+        return Response(verrou.etat(b, request.user.id))
+
+    def delete(self, request, ident):
+        b = self._partage(request, ident)
+        if not b:
+            return _erreur("introuvable", 404)
+        if verrou.detenu_par(b, request.user.id):
+            _autoriser_brouillon(request, b, "update")
+            verrou.liberer(b, request.user.id)
+        elif verrou.libre_ou_a(b, request.user.id):
+            _autoriser_brouillon(request, b, "read")  # deja libre : rien a faire
+        else:
+            _autoriser_brouillon(request, b, "deverrouiller")
+            verrou.liberer_a_la_main(b, request.user)
+        return Response(verrou.etat(b, request.user.id))
 
 
 # ── Photos ─────────────────────────────────────────────────────────────

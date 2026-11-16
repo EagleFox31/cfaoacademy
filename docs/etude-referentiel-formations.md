@@ -316,3 +316,18 @@ Go du 16/11 sur les choix par défaut ci-dessous, **retenus pour avancer mais à
 - La copie de l'équipe technique n'est jamais rattachée. Hors catalogue : un seul auteur, inchangé
   (point 2, **à valider**). Comptes des externes : point 1, **à valider**.
 - Laissé hors L2.2 : la lecture par l'administrateur du référentiel et la liste du lecteur, inchangées.
+
+### Réalisé L2.3 (16/11/2026)
+
+- Route `/cr-donnees/brouillons/<id>/verrou` : `GET` état (libre, à moi, ou nom du détenteur et heure de
+  prise), `POST` prendre ou reprendre, `PATCH` signe de vie (`saisie` s'il a tapé), `DELETE` le rendre.
+- Le créateur détient le verrou dès la création ; un enregistrement compte comme une saisie. Écrire ou
+  supprimer sans le verrou : 423 avec l'état du verrou, rien n'est écrit.
+- Expiration : 2 min sans signe de vie (`CR_VERROU_SIGNE_DE_VIE`), 15 min sans saisie (`CR_VERROU_SAISIE`).
+  Un verrou expiré n'est pas prolongé : son détenteur doit le reprendre (`POST`), refusé si un collègue l'a
+  pris. Les prises concurrentes sont sérialisées sur la ligne du compte rendu (un seul gagnant).
+- Poste en veille ou coupé qui revient : verrou perdu ; s'il le reprend après qu'un collègue a écrit, sa
+  copie est refusée (409, version du serveur jointe), la révision reste le juge.
+- L'administrateur du référentiel libère à la main le verrou d'un autre (action Cerbos `deverrouiller`),
+  tracé dans l'historique ; il n'écrit pas dans le compte rendu. Les brouillons à un seul auteur n'ont pas
+  de verrou (404).

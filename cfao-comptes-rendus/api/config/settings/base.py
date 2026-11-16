@@ -97,6 +97,11 @@ if DEPLOYMENT_MODE == "local":
 COOKIE_SESSION = env("COOKIE_SESSION")
 COOKIE_SECURE = env("COOKIE_SECURE")
 
+# Verrou du compte rendu partage (secondes) : libre apres ce delai sans
+# signe de vie du poste, ou sans saisie.
+CR_VERROU_SIGNE_DE_VIE = env.int("CR_VERROU_SIGNE_DE_VIE", default=120)
+CR_VERROU_SAISIE = env.int("CR_VERROU_SAISIE", default=900)
+
 # Origines des pages autorisees a ecrire (POST/PUT/PATCH/DELETE) avec le
 # cookie de session : passerelle du module, serveur de dev de l'interface et
 # portail (5173 en dev, 5174 servi), qui appelle encore /cr-donnees par son proxy.

@@ -33,6 +33,10 @@ principals:
     id: anonymous
     roles: ["_anon"]
     attr: { scopeNode: "" }
+  admin_referentiel:
+    id: adm
+    roles: ["admin_referentiel"]
+    attr: { scopeNode: "" }
   superadmin:
     id: s-1
     roles: ["superadmin"]
@@ -176,3 +180,32 @@ tests:
       - principal: apprenant
         resource: partage_sans_lui
         actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+
+  - name: l'administrateur du referentiel libere un verrou a la main, sans ecrire
+    input:
+      principals: ["admin_referentiel", "superadmin"]
+      resources: ["partage"]
+      actions: ["deverrouiller", "update", "delete"]
+    expected:
+      - principal: admin_referentiel
+        resource: partage
+        actions: { deverrouiller: EFFECT_ALLOW, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: superadmin
+        resource: partage
+        actions: { deverrouiller: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_ALLOW }
+
+  - name: NEGATIF un formateur, meme de la session, ne libere pas le verrou d'un collegue
+    input:
+      principals: ["autre_formateur", "formateur", "apprenant"]
+      resources: ["partage"]
+      actions: ["deverrouiller"]
+    expected:
+      - principal: autre_formateur
+        resource: partage
+        actions: { deverrouiller: EFFECT_DENY }
+      - principal: formateur
+        resource: partage
+        actions: { deverrouiller: EFFECT_DENY }
+      - principal: apprenant
+        resource: partage
+        actions: { deverrouiller: EFFECT_DENY }

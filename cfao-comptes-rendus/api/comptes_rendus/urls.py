@@ -19,6 +19,7 @@ urlpatterns = [
     path("cr-donnees/erreurs", views.Erreurs.as_view()),
     path("cr-donnees/brouillons", views.BrouillonsListe.as_view()),
     path("cr-donnees/brouillons/<str:ident>", views.BrouillonDetail.as_view()),
+    path("cr-donnees/brouillons/<str:ident>/verrou", views.VerrouDetail.as_view()),
     path("cr-donnees/sessions", referentiel.SessionsListe.as_view()),
     path("cr-donnees/sessions/<str:pk>", referentiel.SessionDetail.as_view()),
     path("cr-donnees/sessions/<str:pk>/inscriptions/<str:insc_id>", referentiel.InscriptionAbsence.as_view()),
