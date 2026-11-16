@@ -23,6 +23,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.db import IntegrityError
 from django.http import FileResponse
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
@@ -64,14 +65,23 @@ def _echec_du_rendu(request, action, contexte=None):
     return _erreur("rendu impossible", 500)
 
 
-def _autoriser(request, kind, ident, action, owner=None, scope_node="", brand=""):
+def _autoriser(request, kind, ident, action, owner=None, scope_node="", brand="", formateurs=None):
     """PEP : la decision revient au PDP Cerbos (default-deny)."""
-    enforce_permission(request.user.to_cerbos(), {
-        "kind": kind,
-        "id": ident,
-        "attr": {"ownerId": owner if owner is not None else request.user.id,
-                 "scopeNode": scope_node, "brand": brand},
-    }, action)
+    attr = {"ownerId": owner if owner is not None else request.user.id,
+            "scopeNode": scope_node, "brand": brand}
+    if formateurs:  # absent ou vide : la regle du proprietaire s'applique
+        attr["formateurs"] = list(formateurs)
+    enforce_permission(request.user.to_cerbos(), {"kind": kind, "id": ident, "attr": attr}, action)
+
+
+def _formateurs(b):
+    """Les formateurs d'un compte rendu partage ; [] pour un brouillon a un seul auteur."""
+    return referentiel.formateurs_ids(b.session) if b is not None and b.session_id else []
+
+
+def _autoriser_brouillon(request, b, action):
+    _autoriser(request, COMPTE_RENDU, b.ident, action, b.owner, b.scope_node, b.brand,
+               formateurs=_formateurs(b))
 
 
 def _voit_tout(request):
@@ -195,12 +205,24 @@ class Deconnexion(APIView):
 
 # ── Comptes rendus en cours ────────────────────────────────────────────
 # Ranges sous l'id du principal : chacun ne voit que les siens (l'equipe
-# technique lit aussi ceux des autres, voir `_voit_tout`).
+# technique lit aussi ceux des autres, voir `_voit_tout`). Le compte rendu
+# d'une session du referentiel est partage : un seul par session, range
+# sous son createur, lu et ecrit a egalite par les formateurs de la session.
+
+def _partages(request):
+    """Les comptes rendus partages des sessions que le principal anime, crees par un autre."""
+    return (Brouillon.objects.filter(session__animations__formateur_id=request.user.id)
+            .exclude(owner=request.user.id).distinct())
 
 class BrouillonsListe(APIView):
     def get(self, request):
         _autoriser(request, COMPTE_RENDU, "*", "list")
         brouillons, supprimes, revisions = stockage.lister(request.user.id)
+        vus = {b.get("id") for b in brouillons}
+        for b in _partages(request).order_by("-modifie_le"):
+            if b.ident not in vus:
+                vus.add(b.ident)
+                brouillons.append(b.contenu)
         if _voit_tout(request):
             # Ceux des formateurs ensuite ; la copie de l'equipe technique
             # masque l'original du meme id.
@@ -215,7 +237,16 @@ class BrouillonsListe(APIView):
 
 class BrouillonDetail(APIView):
     def _existant(self, request, ident):
-        return Brouillon.objects.filter(owner=request.user.id, ident=ident).first()
+        """Le sien, sinon le compte rendu partage d'une session qu'il anime."""
+        return (Brouillon.objects.filter(owner=request.user.id, ident=ident).first()
+                or _partages(request).filter(ident=ident).first())
+
+    def _adoption(self, request, autre):
+        """Un compte rendu existe deja pour cette session : le navigateur l'adopte,
+        sa propre copie reste sur le poste."""
+        _autoriser_brouillon(request, autre, "read")
+        return Response({"ecrit": False, "conflit": True, "adoption": True,
+                         "brouillon": autre.contenu}, status=409)
 
     def get(self, request, ident):
         if not stockage.valide(ident):
@@ -225,7 +256,7 @@ class BrouillonDetail(APIView):
             b = Brouillon.objects.filter(ident=ident).order_by("-modifie_le").first()
         if not b:
             return _erreur("introuvable", 404)
-        _autoriser(request, COMPTE_RENDU, ident, "read", b.owner, b.scope_node, b.brand)
+        _autoriser_brouillon(request, b, "read")
         return Response(b.contenu)
 
     def put(self, request, ident):
@@ -233,7 +264,7 @@ class BrouillonDetail(APIView):
             return _erreur("requete invalide", 400)
         b = self._existant(request, ident)
         if b:
-            _autoriser(request, COMPTE_RENDU, ident, "update", b.owner, b.scope_node, b.brand)
+            _autoriser_brouillon(request, b, "update")
         contenu = request.data
         lie = referentiel.session_liee(contenu)
         if lie:
@@ -258,7 +289,23 @@ class BrouillonDetail(APIView):
             origine = Brouillon.objects.filter(ident=ident).order_by("-modifie_le").first()
         if not lie and referentiel.referentiel_impose(origine):
             return _erreur("choisissez une session du referentiel", 400)
-        garde, ecrit = stockage.ecrire(request.user.id, ident, contenu)
+        if b and b.session_id and (not lie or lie.pk != b.session_id):
+            return _erreur("un compte rendu partage reste sur sa session", 400)
+        # Compte rendu partage : un seul par session. La copie de l'equipe
+        # technique, sous son id, ne s'y rattache pas.
+        session = lie if lie and not _voit_tout(request) else None
+        if session:
+            autre = Brouillon.objects.filter(session=session).exclude(pk=b.pk if b else None).first()
+            if autre:
+                return self._adoption(request, autre)
+        try:
+            garde, ecrit = stockage.ecrire(b.owner if b else request.user.id, ident, contenu, session=session)
+        except IntegrityError:
+            # Un collegue l'a cree au meme instant.
+            autre = Brouillon.objects.filter(session=session).first() if session else None
+            if not autre:
+                raise
+            return self._adoption(request, autre)
         if ecrit == stockage.CONFLIT:
             # Copie perimee : la version gardee part avec le refus, pour
             # que l'onglet propose de la reprendre.
@@ -269,9 +316,14 @@ class BrouillonDetail(APIView):
         if not stockage.valide(ident):
             return _erreur("requete invalide", 400)
         b = self._existant(request, ident)
-        _autoriser(request, COMPTE_RENDU, ident, "delete",
-                   *((b.owner, b.scope_node, b.brand) if b else ()))
-        stockage.supprimer(request.user.id, ident)
+        if b:
+            _autoriser_brouillon(request, b, "delete")
+        else:
+            _autoriser(request, COMPTE_RENDU, ident, "delete")
+        # Partage : supprime pour tous les formateurs de la session, pour
+        # qu'aucune de leurs copies ne le fasse revenir.
+        stockage.supprimer(b.owner if b else request.user.id, ident,
+                           aussi={request.user.id, *_formateurs(b)})
         return Response({"supprime": True})
 
 

@@ -66,7 +66,7 @@ def revision_de(contenu):
 CONFLIT = "conflit"
 
 
-def ecrire(owner, ident, contenu):
+def ecrire(owner, ident, contenu, session=None):
     """Enregistre le brouillon s'il prolonge la version conservee.
 
     Chaque ecriture acceptee recoit une revision (1, 2, 3...). L'appelant
@@ -79,6 +79,11 @@ def ecrire(owner, ident, contenu):
     la reponse du precedent : sa saisie prolonge sa propre ecriture.
     Entre deux de ses envois arrives dans le desordre, le plus ancien
     est ignore.
+
+    `session` rattache le brouillon a sa session du referentiel (compte
+    rendu partage, un seul par session) ; `owner` reste alors celui du
+    createur, quel que soit le formateur qui ecrit. Une autre ligne deja
+    rattachee a la meme session fait echouer l'ecriture (IntegrityError).
     """
     contenu = dict(contenu)
     contenu.setdefault("modifieLe", maintenant())
@@ -108,14 +113,18 @@ def ecrire(owner, ident, contenu):
         else:
             contenu["revision"] = plancher + 1
         scope_node, brand = perimetre_du_contenu(contenu)
-        Brouillon.objects.update_or_create(
-            owner=owner, ident=ident,
-            defaults={"contenu": contenu, "modifie_le": modifie_le,
-                      "scope_node": scope_node, "brand": brand})
+        valeurs = {"contenu": contenu, "modifie_le": modifie_le,
+                   "scope_node": scope_node, "brand": brand}
+        if session is not None:
+            valeurs["session"] = session
+        Brouillon.objects.update_or_create(owner=owner, ident=ident, defaults=valeurs)
     return contenu, True
 
 
-def supprimer(owner, ident):
+def supprimer(owner, ident, aussi=()):
+    """Supprime le brouillon et le note supprime pour `owner` et pour chacun
+    de `aussi` (les formateurs d'un compte rendu partage) : aucune de leurs
+    copies numerotees ne le fera revenir."""
     with transaction.atomic():
         actuel = Brouillon.objects.select_for_update().filter(owner=owner, ident=ident).first()
         ancienne = Suppression.objects.filter(owner=owner, ident=ident).first()
@@ -123,5 +132,7 @@ def supprimer(owner, ident):
         revision = revision_de(actuel.contenu) if actuel else (ancienne.revision if ancienne else 0)
         if actuel:
             actuel.delete()
-        Suppression.objects.update_or_create(owner=owner, ident=ident,
-                                             defaults={"le": maintenant(), "revision": revision})
+        le = maintenant()
+        for qui in {owner, *aussi}:
+            Suppression.objects.update_or_create(owner=qui, ident=ident,
+                                                 defaults={"le": le, "revision": revision})

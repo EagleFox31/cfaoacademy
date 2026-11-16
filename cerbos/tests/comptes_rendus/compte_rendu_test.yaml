@@ -51,6 +51,14 @@ resources:
     kind: compte_rendu
     id: r-3
     attr: { ownerId: "p-1", scopeNode: "CIV", brand: "suzuki" }
+  partage:
+    kind: compte_rendu
+    id: r-4
+    attr: { ownerId: "f-a", scopeNode: "", brand: "toyota", formateurs: ["f-b", "k-1"] }
+  partage_sans_lui:
+    kind: compte_rendu
+    id: r-5
+    attr: { ownerId: "f-b", scopeNode: "", brand: "toyota", formateurs: ["f-b"] }
 
 tests:
   - name: chaque formateur agit sur ses propres ressources
@@ -130,3 +138,41 @@ tests:
       - principal: superadmin
         resource: a_lui
         actions: { create: EFFECT_ALLOW, delete: EFFECT_ALLOW, export: EFFECT_ALLOW }
+
+  - name: compte rendu partage, les formateurs de la session a egalite
+    input:
+      principals: ["autre_formateur", "suppleant_ki"]
+      resources: ["partage"]
+      actions: ["read", "update", "delete"]
+    expected:
+      - principal: autre_formateur
+        resource: partage
+        actions: { read: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_ALLOW }
+      - principal: suppleant_ki
+        resource: partage
+        actions: { read: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_ALLOW }
+
+  - name: NEGATIF compte rendu partage, ni le createur retire de la session ni un tiers
+    input:
+      principals: ["formateur", "suppleant_pic", "apprenant"]
+      resources: ["partage", "partage_sans_lui"]
+      actions: ["read", "update", "delete"]
+    expected:
+      - principal: formateur
+        resource: partage
+        actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: formateur
+        resource: partage_sans_lui
+        actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: suppleant_pic
+        resource: partage
+        actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: suppleant_pic
+        resource: partage_sans_lui
+        actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: apprenant
+        resource: partage
+        actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: apprenant
+        resource: partage_sans_lui
+        actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }

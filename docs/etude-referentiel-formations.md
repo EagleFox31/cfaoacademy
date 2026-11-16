@@ -304,3 +304,15 @@ Go du 16/11 sur les choix par défaut ci-dessous, **retenus pour avancer mais à
 4. API : historique (diff à l'enregistrement, lecture) ; `externe` à l'import ; hors catalogue accepté.
 5. Navigateur : signe de vie, perte de connexion et réveil de veille (saisie gardée, reprise ou lecture seule), bandeau et lecture seule, adoption, panneau Historique, badge Externe, choix hors catalogue ; vitest.
 6. Vérification : pytest, vitest, build /cr/, essai /cr/ à deux comptes fictifs (Playwright), revue du code.
+
+### Réalisé L2.2 (16/11/2026)
+
+- `PUT` d'un compte rendu lié à une session qui en a déjà un : 409 `adoption` avec celui du serveur, rien n'est
+  écrit ; deux créations simultanées finissent de même (unicité `Brouillon.session`).
+- Le compte rendu reste rangé sous son créateur ; Cerbos reçoit `formateurs` (ceux de la session) et donne
+  lecture, écriture et suppression à eux seuls, à égalité : le créateur retiré de la session perd ses droits.
+  Sans formateur rattaché, la règle du propriétaire s'applique (compte rendu non orphelin).
+- Un compte rendu partagé ne change pas de session (400) ; sa suppression vaut pour tous les formateurs.
+- La copie de l'équipe technique n'est jamais rattachée. Hors catalogue : un seul auteur, inchangé
+  (point 2, **à valider**). Comptes des externes : point 1, **à valider**.
+- Laissé hors L2.2 : la lecture par l'administrateur du référentiel et la liste du lecteur, inchangées.

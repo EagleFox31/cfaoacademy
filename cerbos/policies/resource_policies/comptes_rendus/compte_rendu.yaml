@@ -1,5 +1,7 @@
 # Ressource « compte_rendu » — brouillon de compte rendu d'un formateur.
 # Default-deny : toute action non listee est refusee.
+# `formateurs` (attribut de la ressource) : ids des animateurs de la session
+# pour un compte rendu partage ; vide pour un brouillon a un seul auteur.
 apiVersion: api.cerbos.dev/v1
 resourcePolicy:
   version: default
@@ -15,13 +17,25 @@ resourcePolicy:
       effect: EFFECT_ALLOW
       roles: ["trainer", "ki", "pic"]
 
-    # Uniquement sur ce qui leur appartient.
+    # Brouillon a un seul auteur : uniquement sur ce qui leur appartient.
     - actions: ["read", "update", "delete"]
       effect: EFFECT_ALLOW
       roles: ["trainer", "ki", "pic"]
       condition:
         match:
-          expr: request.resource.attr.ownerId == request.principal.id
+          all:
+            of:
+              - expr: (!has(request.resource.attr.formateurs) || size(request.resource.attr.formateurs) == 0)
+              - expr: request.resource.attr.ownerId == request.principal.id
+
+    # Compte rendu partage d'une session : les formateurs qui l'animent, a egalite
+    # (le createur n'a pas plus de droits qu'un autre).
+    - actions: ["read", "update", "delete"]
+      effect: EFFECT_ALLOW
+      roles: ["trainer", "ki", "pic"]
+      condition:
+        match:
+          expr: has(request.resource.attr.formateurs) && request.principal.id in request.resource.attr.formateurs
 
     # Lecteur des comptes rendus : consultation seule.
     - actions: ["read", "list"]
