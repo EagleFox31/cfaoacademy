@@ -35,7 +35,9 @@ class InscriptionAdmin(admin.ModelAdmin):
 
 @admin.register(Animation)
 class AnimationAdmin(admin.ModelAdmin):
-    list_display = ("session", "nom_fichier", "formateur_id")
+    list_display = ("session", "nom_fichier", "formateur_id", "externe")
+    list_editable = ("externe",)
+    list_filter = ("externe",)
 
 
 @admin.register(ImportReferentiel)

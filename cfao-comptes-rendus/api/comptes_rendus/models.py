@@ -18,6 +18,11 @@ class Brouillon(models.Model):
     scope_node = models.CharField(max_length=64, blank=True, default="",
                                   help_text="Code agence ou filiale, ex: CMR ou CIV-ABJ")
     brand = models.CharField(max_length=64, blank=True, default="", help_text="Marque, ex: TOYOTA")
+    # Le compte rendu partage d'une session du referentiel : un seul par
+    # session. Vide pour les anciens brouillons et les formations hors
+    # catalogue (un seul auteur, pas de verrou).
+    session = models.OneToOneField("Session", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="compte_rendu")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["owner", "ident"], name="brouillon_unique")]
@@ -159,6 +164,9 @@ class Animation(models.Model):
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="animations")
     nom_fichier = models.CharField(max_length=160)
     formateur_id = models.CharField(max_length=128, blank=True, default="")
+    # Hors du centre de formation (autre ville, constructeur, tolerie-peinture...).
+    # Fixe a l'import, corrige par l'administrateur ; sans effet sur le rapport.
+    externe = models.BooleanField(default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["session", "nom_fichier"], name="animation_unique")]
@@ -176,3 +184,62 @@ class ImportReferentiel(models.Model):
 
     class Meta:
         ordering = ["-le"]
+
+
+# ── Compte rendu partage (lot L2) ──────────────────────────────────────
+
+class Verrou(models.Model):
+    """Le formateur qui modifie le compte rendu partage d'une session.
+
+    Libre apres un delai sans signe de vie ou sans saisie (reglages du
+    serveur) : le serveur n'attend jamais un poste en veille ou coupe.
+    """
+    brouillon = models.OneToOneField(Brouillon, on_delete=models.CASCADE, related_name="verrou")
+    detenteur = models.CharField(max_length=128)
+    detenteur_nom = models.CharField(max_length=160, blank=True, default="")
+    pris_le = models.DateTimeField()
+    signe_de_vie = models.DateTimeField()
+    derniere_saisie = models.DateTimeField()
+
+
+class HistoriqueEnAjoutSeul(Exception):
+    """Une ligne d'historique ne se modifie ni ne se supprime."""
+
+
+class _HistoriqueQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise HistoriqueEnAjoutSeul("historique en ajout seul")
+
+    def delete(self):
+        raise HistoriqueEnAjoutSeul("historique en ajout seul")
+
+
+class HistoriqueCompteRendu(models.Model):
+    """Un enregistrement accepte d'un compte rendu : qui, quand, quels changements.
+
+    Ajout seul. `ident` est recopie : la trace survit a la suppression du
+    compte rendu (le lien passe alors a vide).
+    `changements` : [{"rubrique", "avant", "apres"}], textes tronques,
+    photos par identifiant.
+    """
+    brouillon = models.ForeignKey(Brouillon, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="historique")
+    ident = models.CharField(max_length=80)
+    revision = models.PositiveIntegerField()
+    auteur = models.CharField(max_length=128)
+    auteur_nom = models.CharField(max_length=160, blank=True, default="")
+    le = models.DateTimeField(auto_now_add=True, db_index=True)
+    changements = models.JSONField(default=list, blank=True)
+
+    objects = _HistoriqueQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-le", "-id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise HistoriqueEnAjoutSeul("historique en ajout seul")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise HistoriqueEnAjoutSeul("historique en ajout seul")
