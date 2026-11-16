@@ -108,7 +108,7 @@ def test_deux_prises_sur_un_verrou_libre_un_seul_gagne(client, cree):
 
 def test_l_administrateur_libere_a_la_main_et_c_est_trace(client, cree):
     assert client("adm").delete(v_url()).json()["libre"] is True
-    h = HistoriqueCompteRendu.objects.get()
+    h = HistoriqueCompteRendu.objects.get(auteur="adm")
     assert (h.auteur, h.ident, h.revision) == ("adm", "cr1", cree["revision"])
     assert h.changements == [{"rubrique": "verrou", "avant": "Marie Fictive", "apres": "libere a la main"}]
     assert client("f-b").post(v_url()).status_code == 200

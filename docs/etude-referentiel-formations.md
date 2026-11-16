@@ -331,3 +331,16 @@ Go du 16/11 sur les choix par défaut ci-dessous, **retenus pour avancer mais à
 - L'administrateur du référentiel libère à la main le verrou d'un autre (action Cerbos `deverrouiller`),
   tracé dans l'historique ; il n'écrit pas dans le compte rendu. Les brouillons à un seul auteur n'ont pas
   de verrou (404).
+
+### Réalisé L2.4 (16/11/2026)
+
+- Historique (`historique.py`) : une ligne par enregistrement accepté d'un compte rendu partagé, création
+  comprise, avec les seules rubriques changées (avant, après). Les champs techniques (`revision`,
+  `modifieLe`…) sont ignorés, les textes tronqués à 2 000 caractères, les photos notées par identifiant.
+  Rien n'est noté pour un envoi refusé (409, 423) ou sans changement. Ajout seul.
+- `GET /cr-donnees/brouillons/<id>/historique` : suit le droit de lecture du compte rendu (formateurs de la
+  session, lecteur) ; 404 pour un brouillon à un seul auteur.
+- Formateur externe à l'import : vrai si le nom ne correspond à aucun compte du centre, ou si le compte porte
+  `categorie: externe` ; un compte sans catégorie est interne. La carte de session expose `formateurs[].externe`.
+- Hors catalogue : `horsCatalogue: true` est accepté même avec le référentiel rempli ; le compte rendu reste
+  à un seul auteur, sans verrou ni historique. Avec une session du référentiel : 400.

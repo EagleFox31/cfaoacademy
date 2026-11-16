@@ -14,6 +14,7 @@ Memes routes, memes corps JSON et memes codes que le service precedent
     /cr-donnees/connexion|session|deconnexion
     /cr-donnees/brouillons[/<id>]          les comptes rendus en cours
     /cr-donnees/brouillons/<id>/verrou     le verrou d'un compte rendu partage
+    GET  /cr-donnees/brouillons/<id>/historique  qui a change quoi, et quand
     GET  /cr-donnees/photos/<id>.jpg       une photo envoyee
 
 Chaque route qui touche une donnee appelle le PEP Cerbos
@@ -42,7 +43,7 @@ from moteur_fiche import rediger_appreciation
 from moteur_session import rediger_acquisition, rediger_bilan, rediger_progression
 from service import CACHE, MODELE, SOFFICE, document, image_de, rapport
 
-from . import erreurs, referentiel, stockage, taches, verrou
+from . import erreurs, historique, referentiel, stockage, taches, verrou
 from .models import Brouillon, Erreur, Photo, TacheRapport
 from .perimetre import perimetre_du_contenu
 
@@ -294,7 +295,11 @@ class BrouillonDetail(APIView):
         origine = b
         if not origine and _voit_tout(request):
             origine = Brouillon.objects.filter(ident=ident).order_by("-modifie_le").first()
-        if not lie and referentiel.referentiel_impose(origine):
+        # Hors catalogue : saisie libre, a un seul auteur, meme referentiel rempli.
+        hors_catalogue = contenu.get("horsCatalogue") is True
+        if hors_catalogue and lie:
+            return _erreur("un compte rendu hors catalogue n'a pas de session du referentiel", 400)
+        if not lie and not hors_catalogue and referentiel.referentiel_impose(origine):
             return _erreur("choisissez une session du referentiel", 400)
         if b and b.session_id and (not lie or lie.pk != b.session_id):
             return _erreur("un compte rendu partage reste sur sa session", 400)
@@ -307,6 +312,7 @@ class BrouillonDetail(APIView):
             autre = Brouillon.objects.filter(session=session).exclude(pk=b.pk if b else None).first()
             if autre:
                 return self._adoption(request, autre)
+        avant = dict(b.contenu) if b else {}
         try:
             garde, ecrit = stockage.ecrire(b.owner if b else request.user.id, ident, contenu, session=session)
         except IntegrityError:
@@ -325,6 +331,7 @@ class BrouillonDetail(APIView):
                 verrou.signe_de_vie(b, request.user.id, saisie=True)
             else:
                 verrou.prendre(Brouillon.objects.get(session=session), request.user)
+            historique.noter(Brouillon.objects.get(session=session), request.user, avant)
         return Response({"ecrit": ecrit, "brouillon": garde})
 
     def delete(self, request, ident):
@@ -399,6 +406,17 @@ class VerrouDetail(APIView):
             _autoriser_brouillon(request, b, "deverrouiller")
             verrou.liberer_a_la_main(b, request.user)
         return Response(verrou.etat(b, request.user.id))
+
+
+class HistoriqueDetail(APIView):
+    """L'historique d'un compte rendu partage, en lecture seule, pour qui peut le lire."""
+
+    def get(self, request, ident):
+        b = VerrouDetail()._partage(request, ident)
+        if not b:
+            return _erreur("introuvable", 404)
+        _autoriser_brouillon(request, b, "read")
+        return Response({"historique": historique.lire(b)})
 
 
 # ── Photos ─────────────────────────────────────────────────────────────

@@ -192,7 +192,7 @@ def session_json(session, avancement=None, aujourdhui=None):
         "fin": session.fin.isoformat(),
         "nbJours": jours_retenus(session),
         "formateur": ", ".join(a.nom_fichier for a in animations),
-        "formateurs": [{"nom": a.nom_fichier, "id": a.formateur_id} for a in animations],
+        "formateurs": [{"nom": a.nom_fichier, "id": a.formateur_id, "externe": a.externe} for a in animations],
         "seuil": formation.seuil if formation else 70,
         "statut": statut(c, valide, session.fin, aujourdhui),
         "completion": c,

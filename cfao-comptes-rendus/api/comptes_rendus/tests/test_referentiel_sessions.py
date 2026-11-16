@@ -55,7 +55,8 @@ def test_une_session_est_decrite_pour_le_portail(client, pdp_fidele, referentiel
     assert (a["codeFormation"], a["moduleFormation"], a["marque"]) == ("ABC-101", "Diagnostic moteur fictif", "Toyota")
     assert (a["paysHote"], a["lieu"], a["debut"], a["fin"]) == ("Cameroun", "Douala, Cameroun", "2026-02-02", "2026-02-04")
     assert a["formateur"] == "Marie FICTIVE, Jean INCONNU"
-    assert a["formateurs"] == [{"nom": "Marie FICTIVE", "id": "f-a"}, {"nom": "Jean INCONNU", "id": ""}]
+    assert a["formateurs"] == [{"nom": "Marie FICTIVE", "id": "f-a", "externe": False},
+                              {"nom": "Jean INCONNU", "id": "", "externe": True}]
     assert (a["seuil"], a["completion"]) == (70, 0)
     assert [(p["nom"], p["prenom"], p["absent"], p["present"]) for p in a["participants"]] == [
         ("DUPONT", "Alice", False, True), ("DURAND", "Bob", True, False)]

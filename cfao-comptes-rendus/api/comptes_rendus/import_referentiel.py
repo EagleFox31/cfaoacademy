@@ -374,6 +374,16 @@ def _index_profils():
     return index
 
 
+def _ids_externes():
+    """Comptes locaux marques `categorie: externe` ; sans categorie, un compte est du centre."""
+    return {str(p["id"]) for p in _profils_locaux() if p.get("id") and p.get("categorie") == "externe"}
+
+
+def _externe(fid, externes):
+    """Interne si le nom correspond a un compte du centre, externe sinon (l'administrateur corrige)."""
+    return not fid or fid in externes
+
+
 def _formateur_id(nom, profils):
     ids = profils.get(normaliser(nom), set())
     return next(iter(ids)) if len(ids) == 1 else ""
@@ -383,6 +393,7 @@ def _executer(lignes, ecrire, nom_fichier=""):
     """Un seul chemin pour l'essai et l'application : le rapport est celui de ce qui est fait."""
     sessions, anomalies = _grouper(lignes)
     profils = _index_profils()
+    externes = _ids_externes()
     formations = {f.code: f for f in Formation.objects.all()}
     existantes = {(s.numero, s.debut): s for s in Session.objects.select_related("formation")}
     stagiaires = {s.cle: s for s in Stagiaire.objects.all()}
@@ -478,11 +489,13 @@ def _executer(lignes, ecrire, nom_fichier=""):
             if existante is None:
                 animations_neuves += 1
                 if ecrire:
-                    Animation.objects.create(session=session, nom_fichier=nom, formateur_id=fid)
+                    Animation.objects.create(session=session, nom_fichier=nom, formateur_id=fid,
+                                             externe=_externe(fid, externes))
             elif fid and not existante.formateur_id:
                 animations_neuves += 1
                 if ecrire:
                     existante.formateur_id = fid
+                    existante.externe = _externe(fid, externes)
                     existante.save()
 
         if etat == "inchangee" and (nouvelles or animations_neuves):
