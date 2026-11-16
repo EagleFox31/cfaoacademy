@@ -117,7 +117,7 @@ export default function TrainerReportNew() {
       }
       if (b) {
         setBrouillon(b)
-        setPhase(b.phase || 0)
+        setPhase(b.atteinte ?? b.phase ?? 0)
       }
       synchro.current = true
     })
@@ -265,15 +265,25 @@ export default function TrainerReportNew() {
     synchro.current = false
     const local = recuperer(s.id)
     setBrouillon(local || depuisSession(s))
+    setPhase(local?.atteinte ?? local?.phase ?? 0)
     recupererDuServeur(s.id).then(distant => {
-      if (distant) setBrouillon(distant)
+      if (distant) {
+        setBrouillon(distant)
+        setPhase(distant.atteinte ?? distant.phase ?? 0)
+      }
       synchro.current = true
     })
   }
 
+  // L'etape la plus avancee deja atteinte : le fil d'etapes y mene
+  // librement, dans les deux sens, sans repasser par « Suivant ».
+  const atteinte = Math.max(phase, brouillon.atteinte ?? brouillon.phase ?? 0)
+
   function aller(i) {
+    const cible = Math.max(0, Math.min(i, PHASES.length - 1))
     setAlerteNotes(false)
-    setPhase(Math.max(0, Math.min(i, PHASES.length - 1)))
+    setPhase(cible)
+    if (cible > (brouillon.atteinte ?? 0)) setBrouillon(b => ({ ...b, atteinte: Math.max(b.atteinte ?? 0, cible) }))
     haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -312,10 +322,10 @@ export default function TrainerReportNew() {
                   <button key={p.cle} type="button" role="tab"
                     aria-selected={i === phase}
                     className={`cr-phase${i === phase ? ' cr-phase--on' : ''}`
-                      + `${i < phase ? ' cr-phase--done' : ''}`}
-                    onClick={() => i <= phase && aller(i)}
-                    disabled={i > phase && !pret}>
-                    <span className="cr-phase-num">{i < phase ? '✓' : i + 1}</span>
+                      + `${i !== phase && i < atteinte ? ' cr-phase--done' : ''}`}
+                    onClick={() => i <= atteinte && aller(i)}
+                    disabled={i > atteinte}>
+                    <span className="cr-phase-num">{i !== phase && i < atteinte ? '✓' : i + 1}</span>
                     <span className="cr-phase-texte">
                       <span className="cr-phase-titre">{p.titre}</span>
                       <span className="cr-phase-resume">

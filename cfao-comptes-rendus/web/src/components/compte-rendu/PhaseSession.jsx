@@ -148,10 +148,8 @@ export default function PhaseSession({
             return (
               <CarteCompteRendu key={s.id} carte={carteDeSession(s)} onClick={() => choisir(s)}
                 badge={referentiel ? (
-                  <>
-                    {commence && <BadgeCompteRendu phase={commence.phase} etat="en_cours_redaction" />}
-                    <BadgeStatutSession statut={s.statut} completion={s.completion} />
-                  </>
+                  <BadgeStatutSession statut={s.statut} completion={s.completion}
+                    etape={commence ? (commence.phase ?? 0) + 1 : null} />
                 ) : (
                   <BadgeCompteRendu phase={commence?.phase}
                     etat={commence ? 'en_cours_redaction'

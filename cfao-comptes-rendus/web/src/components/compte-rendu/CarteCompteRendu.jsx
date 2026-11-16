@@ -60,13 +60,13 @@ const STATUTS_SESSION = {
 }
 
 /** Le statut d'une session du referentiel et l'avancement de son compte rendu, en %. */
-export function BadgeStatutSession({ statut, completion }) {
+export function BadgeStatutSession({ statut, completion, etape }) {
   const [ton, libelle] = STATUTS_SESSION[statut] || STATUTS_SESSION.a_venir
   const pct = Number.isFinite(Number(completion)) ? Math.round(Number(completion)) : 0
   return (
     <span className={`cr-badge cr-badge--${ton}`}
-      title={`Compte rendu rempli à ${pct} %`}>
-      {libelle} · {pct} %
+      title={`${libelle}${etape ? ` — reprendre à l’étape ${etape}` : ''} : compte rendu rempli à ${pct} %`}>
+      {etape && statut !== 'termine' ? `Étape ${etape}` : libelle} · {pct} %
     </span>
   )
 }

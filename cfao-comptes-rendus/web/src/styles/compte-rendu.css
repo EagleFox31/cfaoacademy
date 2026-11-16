@@ -3601,7 +3601,10 @@
 .cr-panel-head--suite { margin-top: 28px; }
 
 /* Carte commune : le badge d'etat et, pour une saisie en cours, sa corbeille. */
-.cr-session-etat { display: inline-flex; align-items: center; gap: 6px; }
+.cr-session-etat { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cr-session-etat .cr-badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cr-session-top { min-width: 0; }
+.cr-session-top .cr-session-code { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cr-carte-suppr { padding: 3px 5px; }
 
 /* Page « à documenter » : deux groupes de cartes dans un même panneau.
