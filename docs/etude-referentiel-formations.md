@@ -228,3 +228,79 @@ formation`. Colonnes de frais, vols, hébergement et notes ignorées.
 | Statut et % | Statut calculé (À rédiger / En cours / Terminé) ; % provisoire = parties remplies du brouillon, pondération § 7 en L5 | La pondération reste à valider (§ 12) |
 
 Tests : fichier Excel fictif construit dans les tests, jamais le fichier réel.
+
+## 15. Cadrage du lot L2 (16/11/2026)
+
+Périmètre : étape 4 (§ 13) et la demande CR-34 de la direction (09/11), formateurs internes et externes.
+
+### Besoin CR-34 (réponse du 16/11)
+
+Un **formateur interne** appartient au centre de formation et en dépend. Un **formateur externe** est hors du
+centre : formateurs d'autres villes, formateurs constructeurs, formateurs de tôlerie-peinture et d'autres
+formations qui ne sont pas au catalogue.
+
+### État de l'existant
+
+| Élément | Aujourd'hui | Fichier |
+|---|---|---|
+| Compte rendu | `Brouillon` unique par (compte, id) : chaque formateur a le sien, même pour une session commune | `models.py:10` |
+| Révision | Déjà numérotée ; une copie périmée est refusée (409) avec la version gardée, **par compte** | `stockage.py:69` |
+| Formateurs d'une session | `Animation` : nom lu dans le fichier, compte rattaché si le nom correspond | `models.py:153` |
+| Formateur dans le rapport | Nom, fonction, portrait, saisis librement | `EditeurParticipants.jsx:28` |
+| Formation hors fichier | Refusée dès que le référentiel est rempli (« choisissez une session du référentiel ») | `views.py:259` |
+| Verrou, historique | Absents | — |
+
+### Options pour le compte rendu partagé
+
+| Option | Pour | Contre |
+|---|---|---|
+| **`Brouillon` + lien unique vers la session** | Une migration légère ; révision, suppression, photos et brouillons existants inchangés | Deux formateurs peuvent avoir commencé chacun une copie : il faut une règle d'adoption |
+| Nouveau modèle `CompteRendu` | Modèle propre | Tout le parcours d'enregistrement et la reprise des brouillons à refaire : hors délai du 2/12 |
+
+### Choix
+
+| Sujet | Décision |
+|---|---|
+| Un compte rendu par session | `Brouillon.session` (lien unique, vide pour les anciens). Le premier formateur qui l'enregistre le crée ; un second qui choisit la même session ouvre celui-là (le serveur répond 409 avec le compte rendu existant, le navigateur l'adopte ; sa copie locale reste téléchargeable). |
+| Droits | Lire et écrire : les formateurs rattachés à la session (`Animation.formateur_id`), via Cerbos (`formateurs` dans les attributs de `compte_rendu`). Le créateur n'a pas plus de droits qu'un autre. Lecteurs et administrateur : lecture. |
+| Verrou | Table `Verrou` (compte rendu, détenteur, pris le, signe de vie, dernière saisie). Prise et signe de vie toutes les 30 s, libération à la fermeture ; libre après 2 min sans signe de vie ou 15 min sans saisie (validé le 16/11, réglages serveur). Écrire sans détenir le verrou : 423. Les autres formateurs voient « En cours de modification par X depuis 10 h 12 » et lisent en lecture seule. L'administrateur libère à la main, tracé dans l'historique. Les anciens brouillons non liés (un seul auteur) n'ont pas de verrou. |
+| Révision | Inchangée (409 sur copie périmée), désormais à l'échelle de la session. |
+| Veille, coupure réseau | Le poste ne répond plus : le serveur ne l'attend pas, le verrou se libère seul après 2 min sans signe de vie. Côté poste, un signe de vie en échec (ou un réveil détecté : écart d'horloge, `visibilitychange`, `online`) bascule en « Connexion perdue : votre saisie est gardée sur ce poste » ; la frappe continue en local. Au retour : si le verrou est encore à lui, rien ne change ; s'il est libre et que la révision n'a pas bougé, le poste le reprend et envoie sa saisie ; si un collègue a écrit entre-temps (révision plus récente) ou détient le verrou, le poste passe en lecture seule sur la version du serveur et propose sa copie locale (téléchargement, recopie manuelle), jamais écrasée ni fusionnée en silence. |
+| Historique | Table `HistoriqueCompteRendu` : compte rendu, révision, auteur, date, liste des changements (rubrique, avant, après ; textes longs tronqués à 2 000 caractères, photos par identifiant). Ajout seul : modification et suppression refusées par le modèle et absentes de l'API comme de l'admin Django. Lecture : `GET …/brouillons/<id>/historique` pour qui peut lire le compte rendu ; panneau « Historique » en lecture seule dans le parcours (qui, quand, quelles rubriques). |
+| Interne / externe | `Animation.externe` (oui/non). À l'import : interne si le nom correspond à un compte du centre, externe sinon ; l'administrateur corrige. Le compte local porte `categorie: interne|externe`. Affiché sur la carte de session et filtrable ; **aucun effet sur le rapport** (la fonction reste saisie librement). |
+| Formation hors catalogue | Un formateur peut ouvrir un compte rendu « hors catalogue » (saisie libre du code et des stagiaires, marqué `horsCatalogue`) même quand le référentiel est rempli. Il n'est pas partagé (un seul auteur, pas de verrou) ; lecteurs et administrateur le voient, signalé « hors catalogue ». |
+
+### Impacts
+
+| Domaine | Impact |
+|---|---|
+| Données | Migration 0005 : `Brouillon.session`, `Animation.externe`, tables `Verrou`, `HistoriqueCompteRendu`. Réversible. Brouillons existants : non liés tant que la reprise (étape 8) ne les rattache pas. |
+| Sécurité | Policy `compte_rendu` : lien par la liste des formateurs ; tests négatifs (formateur d'une autre session, lecteur qui écrit, écriture sans verrou, suppression d'historique). |
+| Navigateur | Bandeau de verrou, lecture seule, signe de vie, adoption du compte rendu existant, panneau Historique, choix « hors catalogue », badge Externe. |
+| Performance | 1 requête toutes les 30 s par onglet en saisie ; historique : une ligne par enregistrement accepté. |
+
+### Risques
+
+| Risque | Parade |
+|---|---|
+| Deux formateurs ont déjà chacun commencé une copie hors ligne | Le second adopte celui du serveur ; sa copie reste en local, téléchargeable, jamais fusionnée sans lui |
+| Historique volumineux (enregistrement toutes les quelques secondes) | Une ligne par enregistrement, seuls les champs changés ; mesuré en recette |
+| Externe sans compte | Il ne peut pas écrire : l'administrateur lui rattache un compte (point à trancher 1) |
+
+### Points à trancher
+
+Go du 16/11 sur les choix par défaut ci-dessous, **retenus pour avancer mais à faire valider** (direction) avant la recette.
+
+1. Les formateurs externes reçoivent-ils tous un compte pour rédiger eux-mêmes ? **À valider** — défaut retenu : oui, même
+   droits qu'un interne sur leurs sessions.
+2. Une formation hors catalogue doit-elle pouvoir être ajoutée au référentiel par l'administrateur (et
+   devenir partagée) ? **À valider** — défaut retenu : non en L2, saisie libre par un seul formateur.
+
+### Étapes L2
+
+1. Migration et modèles (`session`, `externe`, `Verrou`, `HistoriqueCompteRendu` en ajout seul) ; tests.
+2. API : compte rendu unique par session (adoption 409), droits par formateurs de la session (Cerbos) ; tests négatifs.
+3. API : verrou (prise, signe de vie, libération, expiration 2/15 min, libération administrateur) ; 423 sans verrou ; tests de concurrence, dont poste en veille ou coupé qui revient après qu'un collègue a écrit.
+4. API : historique (diff à l'enregistrement, lecture) ; `externe` à l'import ; hors catalogue accepté.
+5. Navigateur : signe de vie, perte de connexion et réveil de veille (saisie gardée, reprise ou lecture seule), bandeau et lecture seule, adoption, panneau Historique, badge Externe, choix hors catalogue ; vitest.
+6. Vérification : pytest, vitest, build /cr/, essai /cr/ à deux comptes fictifs (Playwright), revue du code.
