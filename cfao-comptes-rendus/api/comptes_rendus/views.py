@@ -220,7 +220,7 @@ class BrouillonsListe(APIView):
     def get(self, request):
         _autoriser(request, COMPTE_RENDU, "*", "list")
         brouillons, supprimes, revisions = stockage.lister(request.user.id)
-        vus = {b.get("id") for b in brouillons}
+        vus = {b.ident for b in Brouillon.objects.filter(owner=request.user.id)}
         for b in _partages(request).order_by("-modifie_le"):
             if b.ident not in vus:
                 vus.add(b.ident)

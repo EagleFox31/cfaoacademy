@@ -137,3 +137,10 @@ def test_le_createur_retire_de_la_session_perd_ses_droits(client, s, cree):
 def test_le_lecteur_ne_l_ecrit_pas(client, s, cree):
     assert client("lect").put(url("cr1"), corps(s, revision=cree["revision"]), format="json").status_code == 403
     assert Brouillon.objects.get(ident="cr1").contenu["revision"] == cree["revision"]
+
+
+def test_la_liste_ne_double_pas_un_id_deja_a_soi(client, s, cree):
+    """Un brouillon a soi du meme id masque le partage, comme pour l'equipe technique."""
+    stockage.ecrire("f-b", "cr1", {"_id": "cr1", "textes": {"objectifs.objectifs": "Le mien"}})
+    contenus = client("f-b").get("/cr-donnees/brouillons").json()["brouillons"]
+    assert [b["textes"] for b in contenus] == [{"objectifs.objectifs": "Le mien"}]
