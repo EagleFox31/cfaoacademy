@@ -125,9 +125,12 @@ export function suivreVerrou(id, quand, { horloge = Date } = {}) {
     if (mode !== 'horsLigne') emettre({ mode: 'horsLigne', detient: detient || creation })
   }
 
+  // Le premier envoi qui cree le compte rendu donne le verrou a ce poste avant
+  // le prochain signe de vie : une revision connue suffit a le savoir.
   async function liberer() {
-    if (!detient) return
+    if (!detient && !(creation && baseDe(id) > 0)) return
     detient = false
+    creation = false
     try {
       await fetch(adresseVerrou(id), { method: 'DELETE', credentials: 'same-origin', keepalive: true })
     } catch { /* le verrou expirera de lui-meme */ }

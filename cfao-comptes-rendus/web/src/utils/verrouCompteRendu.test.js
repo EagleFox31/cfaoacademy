@@ -148,6 +148,16 @@ describe('le demarrage', () => {
     arreter()
     expect(methodes()).toEqual(['GET'])
   })
+
+  it('le createur qui part avant le premier signe de vie rend le verrou que son envoi lui a donne', async () => {
+    const { verrou } = await onglet()
+    verrou.suivreVerrou('42', vi.fn())
+    await attendre(0)
+    stockage.set('cfao.comptes-rendus.f1', JSON.stringify({ 42: LIE }))
+    ecouteurs.pagehide.forEach(f => f({ persisted: false }))
+    await attendre(0)
+    expect(methodes()).toEqual(['GET', 'DELETE'])
+  })
 })
 
 describe('le signe de vie', () => {
