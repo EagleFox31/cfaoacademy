@@ -8,6 +8,7 @@ import { syntheseSatisfaction, satisfactionStagiaire, afficherTaux, detailParCri
   CRITERES_FORMATION, CRITERES_ACCUEIL } from '../../utils/satisfactionCfao'
 import { nomCompteRendu } from '../../utils/exportEvaluation'
 import ApercuReel from './ApercuReel'
+import { useLectureSeule } from './lectureSeule'
 import { signalerErreur } from '../../utils/journalErreurs'
 import Consigne from './Consigne'
 import EditeurObjectifs from './EditeurObjectifs'
@@ -116,7 +117,11 @@ export default function PhaseVerification({
   // Deux modes plutot qu'une page a moitie editable : on remplit, ou
   // on regarde le resultat. Un texte cliquable dans un apercu ne dit
   // pas qu'il l'est, et un apercu qu'on modifie n'est plus un apercu.
-  const [mode, setMode] = useState('edition')
+  const [modeChoisi, setMode] = useState('edition')
+  // En lecture seule, seul l'apercu est offert : on tourne les pages et on
+  // exporte, sans champ a modifier.
+  const lecture = useLectureSeule()
+  const mode = lecture ? 'apercu' : modeChoisi
   const page = pages[active]
 
   // Les drapeaux transmis au service d'apercu. Memorises : une nouvelle
@@ -436,8 +441,9 @@ export default function PhaseVerification({
     return (
       <div className="cr-panel cr-fin">
         <Consigne
-          faire={termine ? 'Votre compte rendu est terminé.' : 'Votre version de travail est téléchargée.'}
-          ensuite={termine
+          faire={lecture ? 'Le compte rendu est téléchargé.'
+            : termine ? 'Votre compte rendu est terminé.' : 'Votre version de travail est téléchargée.'}
+          ensuite={lecture ? 'Vous le consultez en lecture : rien n’a été modifié.' : termine
             ? 'Il est rangé dans « Mes comptes rendus » : vous pourrez le rouvrir et le modifier à tout moment.'
             : `${resteAFaire} page${resteAFaire > 1 ? 's restent' : ' reste'} à remplir : le compte rendu reste « non terminé » tant que tout n’est pas rempli.`} />
 
@@ -448,7 +454,7 @@ export default function PhaseVerification({
             Télécharger à nouveau
           </button>
         </p>
-        {termine && (
+        {termine && !lecture && (
           <PropositionFormateur session={session}
             formateur={(brouillon.formateurs || formateursInitiaux(session))[0]} />
         )}
@@ -535,6 +541,7 @@ export default function PhaseVerification({
               <button key={cle} type="button" role="tab"
                 aria-selected={mode === cle}
                 className={`cr-mode${mode === cle ? ' cr-mode--on' : ''}`}
+                disabled={lecture && cle === 'edition'}
                 onClick={() => setMode(cle)}>
                 <span aria-hidden="true">{signe}</span> {libelle}
               </button>

@@ -96,6 +96,10 @@ async function serveur(chemin, options = {}) {
     })
     if (r.status === 404) return undefined
     if (r.status === 409) return { ...(await r.json()), conflit: true }
+    // Tenu par un autre poste : la saisie n'est pas perdue, elle reste ici.
+    if (r.status === 423) {
+      try { return { ...(await r.json()), verrouille: true } } catch { return { verrouille: true, verrou: null } }
+    }
     if (options.method === 'PUT' && (r.status === 400 || r.status === 403)) {
       return { refus: true, statut: r.status, message: await motifDuRefus(r) }
     }
@@ -162,9 +166,59 @@ const bases = new Map()
 const vus = new Map()
 const signer = b => JSON.stringify({
   ...b, _id: undefined, modifieLe: undefined, revision: undefined, ecrivain: undefined,
+  identServeur: undefined,
 })
 const rev = b => Number(b?.revision) || 0
 const base = (id, b) => (bases.has(id) ? bases.get(id) : rev(b))
+/** La revision dont la saisie de cet onglet est partie. */
+export const baseDe = id => (bases.has(id) ? bases.get(id) : rev(lire()[id]))
+
+/**
+ * L'identifiant du brouillon cote serveur : celui du compte rendu deja
+ * ouvert pour la session par un autre formateur (adoption), a defaut le
+ * meme que dans ce navigateur.
+ */
+export const identServeur = id => lire()[id]?.identServeur || id
+
+// Les envois qui n'ont pas abouti (panne, verrou tenu ailleurs) : la saisie
+// reste ici et repart au retour (`renvoyer`).
+const nonEnvoyes = new Set()
+// Les postes dont le dernier envoi est reste sans reponse.
+const horsConnexion = new Set()
+
+// Un canal d'ecoute par brouillon, meme patron que `surveillerRefus`.
+function canal() {
+  const parId = new Map()
+  return {
+    prevenir: (id, valeur) => (parId.get(id) || new Set()).forEach(f => f(valeur)),
+    surveiller: (id, quand) => {
+      if (!id) return () => {}
+      if (!parId.has(id)) parId.set(id, new Set())
+      parId.get(id).add(quand)
+      return () => parId.get(id)?.delete(quand)
+    },
+  }
+}
+const canalVerrou = canal()
+const canalAdoption = canal()
+const canalConnexion = canal()
+
+/** Previent `quand(verrou)` quand un envoi est refuse faute du verrou. */
+export const surveillerVerrou = canalVerrou.surveiller
+/** Previent `quand(brouillonDistant)` quand un autre compte rendu existe deja pour la session. */
+export const surveillerAdoption = canalAdoption.surveiller
+/** Previent `quand(false)` quand le serveur ne repond plus, `quand(true)` au premier envoi reussi ensuite. */
+export const surveillerConnexion = canalConnexion.surveiller
+
+function signalerConnexion(id, ok) {
+  if (ok === !horsConnexion.has(id)) return
+  if (ok) horsConnexion.delete(id)
+  else horsConnexion.add(id)
+  canalConnexion.prevenir(id, ok)
+}
+
+/** Une saisie attend d'etre envoyee : en file, ou restee sans reponse. */
+export const aEnvoyer = id => nonEnvoyes.has(id) || enFile.has(id)
 
 // Version, puis date : la date ne departage que deux copies d'une meme
 // version — une saisie faite ici hors connexion, par exemple.
@@ -223,25 +277,50 @@ function reprendre(id, copie, envoye, distant) {
   if (signer(copie) !== signer(envoye) || String(distant?.sessionId ?? '') !== String(envoye?.sessionId ?? '')) {
     return copie
   }
-  return signer(distant) === signer(envoye) ? copie : { ...distant, _id: copie._id ?? id, ecrivain: ECRIVAIN }
+  if (signer(distant) === signer(envoye)) return copie
+  return {
+    ...distant, _id: copie._id ?? id, ecrivain: ECRIVAIN,
+    ...(copie.identServeur ? { identServeur: copie.identServeur } : {}),
+  }
 }
 
 // Les envois au serveur, un par brouillon : la saisie en declenche un
 // toutes les secondes et demie, inutile d'en empiler.
 const enAttente = new Map()
-const aEnvoyer = new Map()
+const enFile = new Map()
+// Chaque adoption ouvre une nouvelle generation : la reponse d'un envoi
+// parti avant elle ne concerne plus la version affichee.
+const generations = new Map()
+const nouvelleGeneration = id => generations.set(id, (generations.get(id) || 0) + 1)
 async function partir(id) {
   clearTimeout(enAttente.get(id))
   enAttente.delete(id)
-  const brouillon = aEnvoyer.get(id)
-  aEnvoyer.delete(id)
+  const brouillon = enFile.get(id)
+  enFile.delete(id)
   if (!brouillon) return
-  const corps = { ...brouillon, revision: base(id, brouillon), ecrivain: ECRIVAIN }
+  // Un compte rendu adopte s'ecrit sous son identifiant serveur ; la cle
+  // d'ici (`identServeur`) reste locale et n'arrive jamais au serveur.
+  const { identServeur: _local, ...envoye } = brouillon
+  const generation = generations.get(id)
+  const corps = { ...envoye, _id: identServeur(id), revision: base(id, brouillon), ecrivain: ECRIVAIN }
   // `keepalive` : l'envoi aboutit meme si l'onglet se ferme.
-  const r = await serveur(`/${encodeURIComponent(id)}`,
+  const r = await serveur(`/${encodeURIComponent(identServeur(id))}`,
     { method: 'PUT', body: JSON.stringify(corps), keepalive: true })
-  if (r?.refus) {
+  if (generations.get(id) !== generation) return
+  if (r === null) {
+    // Le serveur ne repond pas : la saisie reste ici, en souffrance.
+    nonEnvoyes.add(id)
+    signalerConnexion(id, false)
+  } else if (r?.verrouille) {
+    nonEnvoyes.add(id)
+    signalerConnexion(id, true)
+    canalVerrou.prevenir(id, r)
+  } else if (r?.refus) {
     signalerRefus(id, r.message)
+  } else if (r?.conflit && r.adoption) {
+    // Un autre compte rendu existe deja pour cette session : l'ecran
+    // propose de l'adopter, ce n'est pas un conflit de versions.
+    canalAdoption.prevenir(id, r.brouillon)
   } else if (r?.conflit) {
     signaler(id, r.brouillon)
   } else if (r && r.ecrit === false && !r.brouillon) {
@@ -256,6 +335,8 @@ async function partir(id) {
     }
     envoyer(id, { ...brouillon, revision: 0 })
   } else if (r?.ecrit && r.brouillon) {
+    nonEnvoyes.delete(id)
+    signalerConnexion(id, true)
     signalerRefus(id, null)
     const n = rev(r.brouillon)
     bases.set(id, Math.max(n, bases.get(id) || 0))
@@ -279,14 +360,27 @@ async function partir(id) {
 }
 function envoyer(id, brouillon) {
   clearTimeout(enAttente.get(id))
-  aEnvoyer.set(id, brouillon)
+  enFile.set(id, brouillon)
   enAttente.set(id, setTimeout(() => partir(id), 800))
 }
+
+/**
+ * Renvoie tout de suite la copie d'ici : au retour du verrou ou de la
+ * connexion, la saisie gardee en souffrance repart. Vrai si le serveur l'a prise.
+ */
+export async function renvoyer(id) {
+  const copie = lire()[id]
+  if (!copie) return false
+  envoyer(id, { ...copie, revision: base(id, copie) })
+  await partir(id)
+  return !nonEnvoyes.has(id)
+}
+
 // Onglet ferme ou masque : ce qui attendait part tout de suite.
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => [...aEnvoyer.keys()].forEach(partir))
+  window.addEventListener('pagehide', () => [...enFile.keys()].forEach(partir))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') [...aEnvoyer.keys()].forEach(partir)
+    if (document.visibilityState === 'hidden') [...enFile.keys()].forEach(partir)
   })
 }
 
@@ -322,6 +416,8 @@ export function enregistrer(id, brouillon) {
     ...brouillon, _id: id, modifieLe: new Date().toISOString(),
     revision: bases.get(id), ecrivain: ECRIVAIN,
   }
+  // L'identifiant cote serveur d'une adoption survit aux saisies suivantes.
+  if (tout[id]?.identServeur && !date.identServeur) date.identServeur = tout[id].identServeur
   tout[id] = date
   vus.set(id, signature)
   envoyer(id, date)
@@ -338,7 +434,7 @@ export function recuperer(id) {
  * recente — celle d'un autre poste. Renvoie `null` si rien de mieux.
  */
 export async function recupererDuServeur(id) {
-  const distant = await serveur(`/${encodeURIComponent(id)}`)
+  const distant = await serveur(`/${encodeURIComponent(identServeur(id))}`)
   const local = recuperer(id)
   if (!distant || (local && !plusRecent(distant, local))) {
     // La saisie de cet onglet repart de la copie d'ici.
@@ -356,8 +452,19 @@ export function adopter(id, version) {
   bases.set(id, rev(version))
   vus.set(id, signer(version))
   const tout = lire()
+  // L'identifiant cote serveur d'une adoption passee survit a la version reprise.
+  const ident = tout[id]?.identServeur
+  if (ident && !version.identServeur) version = { ...version, identServeur: ident }
   tout[id] = version
   ecrire(tout)
+  // La version reprise remplace la saisie : plus rien ne reste a renvoyer,
+  // ni en attente d'envoi, ni en souffrance.
+  clearTimeout(enAttente.get(id))
+  enAttente.delete(id)
+  enFile.delete(id)
+  nonEnvoyes.delete(id)
+  nouvelleGeneration(id)
+  signalerConnexion(id, true)
   return version
 }
 
@@ -372,11 +479,85 @@ export function garder(id, brouillon, recente) {
     revision: rev(recente), ecrivain: ECRIVAIN,
   }
   const tout = lire()
+  if (tout[id]?.identServeur && !date.identServeur) date.identServeur = tout[id].identServeur
   tout[id] = date
   ecrire(tout)
   vus.set(id, signer(brouillon))
   envoyer(id, date)
   return date
+}
+
+/**
+ * Un autre compte rendu existe deja pour la session : cet onglet reprend
+ * le sien. La saisie d'ici n'est pas jetee, elle est mise de cote.
+ */
+export function adopterAdoption(id, distant) {
+  const locale = lire()[id]
+  // La copie mise de cote par cette adoption seule (`null` sans saisie).
+  const copie = aDuContenu(locale) ? locale : null
+  if (copie) mettreDeCote(id, copie)
+  const v = { ...distant, identServeur: distant._id || id }
+  bases.set(id, rev(distant))
+  vus.set(id, signer(v))
+  clearTimeout(enAttente.get(id))
+  enAttente.delete(id)
+  enFile.delete(id)
+  nonEnvoyes.delete(id)
+  nouvelleGeneration(id)
+  signalerConnexion(id, true)
+  const tout = lire()
+  tout[id] = v
+  ecrire(tout)
+  return { version: v, copie }
+}
+
+/*
+ * Les copies mises de cote : une saisie que la version du serveur remplace
+ * (adoption, verrou perdu) n'est jamais ecrasee, le formateur peut la
+ * telecharger. Cinq par compte rendu, les plus recentes.
+ */
+const cleCopies = () => `${cle()}.copies`
+
+function lireCopies() {
+  try {
+    return JSON.parse(localStorage.getItem(cleCopies()) || '{}') || {}
+  } catch {
+    return {}
+  }
+}
+
+/** Garde `copie` a part ; deux fois la meme de suite ne compte qu'une fois. */
+export function mettreDeCote(id, copie) {
+  if (!id || !copie) return
+  const tout = lireCopies()
+  const liste = tout[id] || []
+  if (liste.length && signer(liste[liste.length - 1].copie) === signer(copie)) return
+  tout[id] = [...liste, { le: new Date().toISOString(), copie }].slice(-5)
+  try { localStorage.setItem(cleCopies(), JSON.stringify(tout)) } catch { /* quota plein */ }
+}
+
+/** Les copies mises de cote pour ce compte rendu, de la plus ancienne a la plus recente. */
+export const copiesDeCote = id => lireCopies()[id] || []
+
+/** Fait telecharger `copie` par le navigateur, en fichier JSON. */
+export function telechargerCopie(copie, nom) {
+  if (typeof document === 'undefined') return
+  const blob = new Blob([JSON.stringify(copie, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const lien = document.createElement('a')
+  lien.href = url
+  lien.download = nom
+  document.body.appendChild(lien)
+  lien.click()
+  lien.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+/** Charge l'historique des modifications ; `[]` sans historique, `null` si le serveur ne repond pas. */
+export async function chargerHistorique(id) {
+  const r = await serveur(`/${encodeURIComponent(identServeur(id))}/historique`)
+  if (r === undefined) return []
+  return r && Array.isArray(r.historique) ? r.historique : null
 }
 
 /**
@@ -396,7 +577,7 @@ export function surveiller(id, quand) {
   }
   const retour = async () => {
     if (document.visibilityState !== 'visible') return
-    const distant = await serveur(`/${encodeURIComponent(id)}`)
+    const distant = await serveur(`/${encodeURIComponent(identServeur(id))}`)
     if (distant && !distant.conflit && depassePar(id, distant)) quand(distant)
   }
   window.addEventListener('storage', autreOnglet)
@@ -408,17 +589,30 @@ export function surveiller(id, quand) {
   }
 }
 
-/** Efface un brouillon, ici et sur le serveur. */
-export function oublier(id) {
+const SUPPRESSION_REFUSEE = 'Un collègue modifie ce compte rendu : il ne peut pas être supprimé maintenant.'
+
+/**
+ * Efface un brouillon, ici et sur le serveur. Un compte rendu qu'un autre
+ * formateur modifie (423) n'est pas effacé : renvoie alors le motif, que
+ * `surveillerRefus` reçoit aussi ; sinon `null`.
+ */
+export async function oublier(id) {
+  const ident = identServeur(id)
+  const r = await serveur(`/${encodeURIComponent(ident)}`, { method: 'DELETE' })
+  if (r?.verrouille) {
+    signalerRefus(id, SUPPRESSION_REFUSEE)
+    return SUPPRESSION_REFUSEE
+  }
   const tout = lire()
   delete tout[id]
   ecrire(tout)
   clearTimeout(enAttente.get(id))
   enAttente.delete(id)
-  aEnvoyer.delete(id)
+  enFile.delete(id)
+  nonEnvoyes.delete(id)
   bases.delete(id)
   vus.delete(id)
-  serveur(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  return null
 }
 
 /**
@@ -441,28 +635,30 @@ export async function synchroniser() {
     const perimee = revisions[id] != null
       ? base(id, tout[id]) > 0
       : String(tout[id].modifieLe || '') <= le
-    if (perimee && aEnvoyer.has(id)) {
+    if (perimee && enFile.has(id)) {
       // Une saisie d'ici attend de partir : elle repart comme un nouveau
       // brouillon, comme dans `partir`.
       bases.set(id, 0)
       tout[id] = { ...tout[id], revision: 0 }
-      aEnvoyer.set(id, { ...aEnvoyer.get(id), revision: 0 })
+      enFile.set(id, { ...enFile.get(id), revision: 0 })
     } else if (perimee) {
       delete tout[id]
       clearTimeout(enAttente.get(id))
       enAttente.delete(id)
-      aEnvoyer.delete(id)
+      enFile.delete(id)
       bases.delete(id)
       vus.delete(id)
     }
   })
   const presents = new Set()
   distants.forEach(d => {
-    const id = d._id || d.sessionId
+    // Un compte rendu adopte garde sa cle d'ici, differente de son identifiant serveur.
+    const id = Object.keys(tout).find(k => d._id && tout[k]?.identServeur === d._id) || d._id || d.sessionId
     if (!id) return
     presents.add(id)
-    if (!tout[id] || plusRecent(d, tout[id])) tout[id] = d
-    else if (plusRecent(tout[id], d)) envoyer(id, tout[id])
+    if (!tout[id] || plusRecent(d, tout[id])) {
+      tout[id] = tout[id]?.identServeur ? { ...d, identServeur: tout[id].identServeur } : d
+    } else if (plusRecent(tout[id], d)) envoyer(id, tout[id])
   })
   Object.entries(tout).forEach(([id, b]) => {
     if (!presents.has(id) && aDuContenu(b)) envoyer(id, { ...b, _id: id })
@@ -497,6 +693,7 @@ export function brouillonsEnregistres() {
         effectif: presents.length,
         notes: presents.filter(aDesNotes).length,
         certification: b.type === 'certification',
+        horsCatalogue: !!b.horsCatalogue,
         modifieLe: b.modifieLe,
         phase: b.phase ?? 0,
         // Termine : toutes les pages remplies, selon la regle du sommaire

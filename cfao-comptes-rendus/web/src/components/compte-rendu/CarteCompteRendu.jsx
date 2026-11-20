@@ -82,6 +82,7 @@ export function carteDeSession(s) {
     marque: s.marque,
     lieu: s.lieu,
     certification: Boolean(certificationDe(s.codeFormation)),
+    formateurs: s.formateurs || [],
   }
 }
 
@@ -98,6 +99,7 @@ export function carteDeBrouillon(b) {
     marque: b.marque || s?.marque,
     lieu: b.lieu || s?.lieu,
     certification: b.certification || Boolean(certificationDe(b.code)),
+    horsCatalogue: Boolean(b.horsCatalogue),
   }
 }
 
@@ -133,7 +135,18 @@ export default function CarteCompteRendu({ carte, badge, onClick, onSupprimer, a
       <div className="cr-session-meta">
         {carte.debut && <span>{periodeLongue(carte.debut, carte.fin)}</span>}
         <span>{carte.effectif} {carte.certification ? 'candidat' : 'stagiaire'}{pluriel}</span>
+        {carte.horsCatalogue && <span className="cr-badge cr-badge--muted">Hors catalogue</span>}
       </div>
+      {carte.formateurs?.length > 0 && (
+        <div className="cr-session-formateurs">
+          {carte.formateurs.map((f, i) => (
+            <span key={f.id ?? `${f.nom}-${i}`}>
+              {i > 0 && ', '}{f.nom}
+              {f.externe && <span className="cr-badge cr-badge--muted">Externe</span>}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="cr-session-meta cr-session-pied">
         {carte.marque && <span>{carte.marque}</span>}
         <span className="cr-session-lieu" title={carte.lieu || ''}>{carte.lieu}</span>

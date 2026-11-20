@@ -59,11 +59,15 @@ export default function TrainerReportsEnCours({ aDocumenterAussi = false }) {
 
   const reprendre = b => naviguer(`/portail/compte-rendu/nouveau?session=${b.id}`, { state: { depuis } })
 
-  function supprimer(b) {
+  // Le motif d'un refus (un collegue modifie ce compte rendu) reste affiche.
+  const [refusSuppression, setRefusSuppression] = useState(null)
+  async function supprimer(b) {
     const titre = b.session || 'ce compte rendu'
     if (!window.confirm(`Supprimer « ${titre} » ? Les notes, textes et photos déjà `
       + 'saisis seront perdus.')) return
-    oublier(b.id)
+    setRefusSuppression(null)
+    const motif = await oublier(b.id)
+    if (motif) setRefusSuppression(motif)
     setTous(brouillonsEnregistres())
   }
 
@@ -94,6 +98,11 @@ export default function TrainerReportsEnCours({ aDocumenterAussi = false }) {
                   <p className="cr-panel-hint">{indication}</p>
                 </div>
 
+                {refusSuppression && (
+                  <div className="cr-alerte" role="alert">
+                    <p className="cr-alerte-texte">{refusSuppression}</p>
+                  </div>
+                )}
                 {total > 0 && (
                   <div className="cr-session-grid">
                     {brouillons.map(b => (

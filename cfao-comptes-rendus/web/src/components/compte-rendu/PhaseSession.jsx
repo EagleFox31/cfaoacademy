@@ -8,6 +8,7 @@ import { brouillonsEnregistres, estTermine, synchroniser } from '../../utils/bro
 import { CERTIFICATION, FORMATION, champsDeType, estCertification } from '../../utils/certification'
 import { identiteVerrouillee } from '../../utils/brouillonSession'
 import { SOURCE_API } from '../../data/sessionsReferentiel'
+import { useLectureSeule } from './lectureSeule'
 
 /**
  * Phase 1 — quelle formation, et qui l'a suivie.
@@ -20,10 +21,10 @@ import { SOURCE_API } from '../../data/sessionsReferentiel'
  *     client, session d'un autre centre. Le formateur saisit alors les
  *     details lui-meme.
  *
- * Referentiel des formations renseigne : seules ses sessions se
- * documentent. Leur code et l'identite des stagiaires viennent du
- * referentiel et se lisent sans se modifier ; la saisie libre n'existe
- * que referentiel vide.
+ * Referentiel des formations renseigne : les sessions se choisissent
+ * dans la liste. Leur code et l'identite des stagiaires viennent du
+ * referentiel et se lisent sans se modifier ; une formation absente du
+ * catalogue se saisit a la main, marquee « hors catalogue ».
  *
  * Le second cas reste visible en permanence, sous la liste, comme le
  * « Je n'ai pas de compte » d'un formulaire de connexion. Presente en
@@ -35,7 +36,7 @@ import { SOURCE_API } from '../../data/sessionsReferentiel'
  * decide de toute la suite —, puis les participants.
  */
 export default function PhaseSession({
-  brouillon, maj, onChoisirSession, onSaisieManuelle, onListeVide,
+  brouillon, maj, onChoisirSession, onSaisieManuelle, onHorsCatalogue, onListeVide,
   liste, filtres, onFiltres, user,
 }) {
   const { sessions, source, chargement, erreur, options, recharger } = liste
@@ -163,8 +164,19 @@ export default function PhaseSession({
         {/* Sous la liste, comme le « Je n'ai pas de compte » d'un
             formulaire de connexion : la ou le regard arrive quand il
             n'a rien trouve au-dessus, et jamais noye dans la grille.
-            Referentiel renseigne : pas de saisie libre ; service en erreur :
-            pas non plus, la liste n'est pas connue. */}
+            Referentiel renseigne : seule la saisie hors catalogue est
+            proposee ; service en erreur : aucune, la liste n'est pas connue. */}
+        {referentiel && !erreur && !mode && (
+          <div className="cr-echappee">
+            <span className="cr-echappee-texte">
+              Formation absente du catalogue ?
+            </span>
+            <button type="button" className="cr-echappee-lien"
+              onClick={() => onHorsCatalogue?.()}>
+              La saisir hors catalogue →
+            </button>
+          </div>
+        )}
         {!referentiel && !erreur && (
           <div className="cr-echappee">
             <span className="cr-echappee-texte">
@@ -315,7 +327,9 @@ function SuiteVolet({ onClick, children }) {
 }
 
 /** Un volet depliable, ouvert ou non selon le parent : le meme qu'a l'etape des notes. */
-function Bloc({ titre, resume, valeur, ton, ouvert, onOuvrir, children }) {
+export function Bloc({ titre, resume, valeur, ton, ouvert, onOuvrir, children }) {
+  // En lecture seule, le titre reste cliquable : seul le corps se bloque.
+  const lecture = useLectureSeule()
   return (
     <div className={`cr-bloc${ouvert ? ' cr-bloc--ouvert' : ''}`}>
       <h3 className="cr-bloc-titre">
@@ -329,7 +343,7 @@ function Bloc({ titre, resume, valeur, ton, ouvert, onOuvrir, children }) {
           </span>
         </button>
       </h3>
-      {ouvert && <div className="cr-bloc-corps">{children}</div>}
+      {ouvert && <fieldset className="cr-bloc-corps" disabled={lecture}>{children}</fieldset>}
     </div>
   )
 }

@@ -12,6 +12,7 @@ import { exporterResultats } from '../../utils/exportResultats'
 import { lireEvaluation, lireResultats, appliquerEvaluation } from '../../utils/importEvaluation'
 import Consigne from './Consigne'
 import MenuExcel from './MenuExcel'
+import { useLectureSeule } from './lectureSeule'
 import SaisieCertification from './SaisieCertification'
 import { estCertification } from '../../utils/certification'
 import {
@@ -81,6 +82,7 @@ export default function PhaseResultats({
   // Une certification se note module par module : seul le premier volet
   // change, les deux questionnaires restent les memes.
   const certif = estCertification(brouillon)
+  const lecture = useLectureSeule()
 
   // Un seul volet ouvert a la fois : les trois saisies sont
   // independantes, et trois tableaux deplies obligeaient a chercher
@@ -313,7 +315,7 @@ export default function PhaseResultats({
           : 'La formation puis l’accueil, dans le même tableau. Ensuite : le choix des pages.'}>
         <div className="cr-export-groupe">
           <MenuExcel className="cr-import" icone={<IconeImport />} libelle="Reprendre d’un fichier Excel"
-            disabled={exportEnCours}
+            disabled={exportEnCours || lecture}
             choix={[
               { libelle: 'Importer un fichier Excel',
                 detail: 'Résultats ou évaluation, reconnu automatiquement',
@@ -609,7 +611,9 @@ function Indicateur({ valeur, legende, ton }) {
  *  est la saisie. Un seul volet est ouvert a la fois — les trois
  *  chiffres restent lisibles en permanence dans les en-tetes.
  */
-function Bloc({ titre, resume, valeur, ton, valeurs, ouvert, onOuvrir, children }) {
+export function Bloc({ titre, resume, valeur, ton, valeurs, ouvert, onOuvrir, children }) {
+  // En lecture seule, le titre reste cliquable : seul le corps se bloque.
+  const lecture = useLectureSeule()
   return (
     <div className={`cr-bloc${ouvert ? ' cr-bloc--ouvert' : ''}`}>
       <h3 className="cr-bloc-titre">
@@ -626,7 +630,7 @@ function Bloc({ titre, resume, valeur, ton, valeurs, ouvert, onOuvrir, children 
           ))}
         </button>
       </h3>
-      {ouvert && <div className="cr-bloc-corps">{children}</div>}
+      {ouvert && <fieldset className="cr-bloc-corps" disabled={lecture}>{children}</fieldset>}
     </div>
   )
 }

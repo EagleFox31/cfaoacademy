@@ -356,3 +356,225 @@ describe('un envoi accepte dont le serveur a reimpose le contenu', () => {
     expect(local()['42']).toMatchObject({ intitule: 'Autre', revision: 5 })
   })
 })
+
+describe('un envoi refuse faute du verrou', () => {
+  const LIE = { ...V1, sessionId: '42' }
+
+  it('previent l\'ecran, garde la saisie et la renvoie sur demande', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    reponse = () => ({ status: 423, json: { verrou: { detenteurNom: 'Awa K.' } } })
+    const prevenu = vi.fn()
+    a.surveillerVerrou('42', prevenu)
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    await envoyer()
+    expect(prevenu).toHaveBeenCalledWith(expect.objectContaining({ verrou: { detenteurNom: 'Awa K.' } }))
+    expect(local()['42'].textes.a).toBe('saisie')
+    expect(a.aEnvoyer('42')).toBe(true)
+
+    // Le verrou revient : la saisie gardee repart.
+    reponse = corps => ({ status: 200, json: { ecrit: true, brouillon: { ...corps, revision: corps.revision + 1 } } })
+    envois = []
+    expect(await a.renvoyer('42')).toBe(true)
+    expect(envois).toMatchObject([{ textes: { a: 'saisie' } }])
+    expect(a.aEnvoyer('42')).toBe(false)
+  })
+
+  it('un 423 sans corps lisible previent quand meme', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    const put = globalThis.fetch
+    vi.stubGlobal('fetch', async (url, options = {}) => (options.method === 'PUT'
+      ? { ok: false, status: 423, json: async () => { throw new Error('vide') } }
+      : put(url, options)))
+    const prevenu = vi.fn()
+    a.surveillerVerrou('42', prevenu)
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    await envoyer()
+    expect(prevenu).toHaveBeenCalledWith({ verrouille: true, verrou: null })
+  })
+})
+
+describe('un compte rendu deja ouvert pour la session', () => {
+  const LIE = { ...V1, sessionId: '42' }
+  const DISTANT = { ...LIE, _id: 'srv-9', textes: { a: 'poste B' }, revision: 4 }
+  const adoption = () => ({ status: 409, json: { ecrit: false, conflit: true, adoption: true, brouillon: DISTANT } })
+
+  it('previent l\'adoption, pas le conflit de versions', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    reponse = adoption
+    const adopte = vi.fn()
+    const conflit = vi.fn()
+    a.surveillerAdoption('42', adopte)
+    a.surveiller('42', conflit)
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    await envoyer()
+    expect(adopte).toHaveBeenCalledWith(expect.objectContaining({ _id: 'srv-9' }))
+    expect(conflit).not.toHaveBeenCalled()
+  })
+
+  it('adopter met la saisie d\'ici de cote et les envois suivants visent le compte rendu adopte', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    const { version: v, copie } = a.adopterAdoption('42', DISTANT)
+    expect(v).toMatchObject({ identServeur: 'srv-9', textes: { a: 'poste B' } })
+    expect(copie.textes.a).toBe('saisie')
+    expect(a.identServeur('42')).toBe('srv-9')
+    expect(a.copiesDeCote('42')).toHaveLength(1)
+    expect(a.copiesDeCote('42')[0].copie.textes.a).toBe('saisie')
+
+    // L'envoi differe de l'ancienne saisie est annule.
+    await envoyer()
+    expect(envois).toEqual([])
+
+    const urls = []
+    const put = globalThis.fetch
+    vi.stubGlobal('fetch', async (url, options = {}) => { urls.push(url); return put(url, options) })
+    a.enregistrer('42', { ...LIE, textes: { a: 'suite' } })
+    await envoyer()
+    expect(urls).toHaveLength(1)
+    expect(urls[0]).toMatch(/\/srv-9$/)
+    expect(envois[0].revision).toBe(4)
+  })
+})
+
+describe('les corrections apres audit', () => {
+  const LIE = { ...V1, sessionId: '42' }
+  const DISTANT = { ...LIE, _id: 'srv-9', textes: { a: 'poste B' }, revision: 4 }
+
+  it('adopter purge l\'envoi differe : la saisie en attente ne part pas par-dessus la version reprise', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    expect(a.aEnvoyer('42')).toBe(true)
+    a.mettreDeCote('42', a.recuperer('42'))
+    a.adopter('42', DISTANT)
+    expect(a.aEnvoyer('42')).toBe(false)
+    await envoyer()
+    expect(envois).toEqual([])
+    expect(a.copiesDeCote('42')[0].copie.textes.a).toBe('saisie')
+  })
+
+  it('la reponse d\'un envoi parti avant l\'adoption est ignoree : rien ne reste a renvoyer', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    const put = globalThis.fetch
+    let repondre
+    vi.stubGlobal('fetch', (url, options = {}) => (options.method === 'PUT'
+      ? new Promise(r => { repondre = () => r({ ok: false, status: 423, json: async () => ({ verrou: null }) }) })
+      : put(url, options)))
+    const prevenu = vi.fn()
+    a.surveillerVerrou('42', prevenu)
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(repondre).toBeTypeOf('function')
+    a.adopter('42', DISTANT)
+    repondre()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(a.aEnvoyer('42')).toBe(false)
+    expect(prevenu).not.toHaveBeenCalled()
+  })
+
+  it('adopterAdoption remet la connexion a connecte', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    const etats = []
+    a.surveillerConnexion('42', ok => etats.push(ok))
+    reponse = () => ({ status: 500, json: {} })
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    await envoyer()
+    expect(etats).toEqual([false])
+    a.adopterAdoption('42', DISTANT)
+    expect(etats).toEqual([false, true])
+  })
+
+  it('adopterAdoption sans saisie locale ne rend aucune copie', async () => {
+    const a = await onglet()
+    const { copie } = a.adopterAdoption('42', DISTANT)
+    expect(copie).toBeNull()
+    expect(a.copiesDeCote('42')).toEqual([])
+  })
+
+  it('le PUT d\'un brouillon adopte vise l\'identifiant serveur sans identServeur', async () => {
+    const a = await onglet()
+    a.adopterAdoption('42', DISTANT)
+    a.enregistrer('42', { ...LIE, textes: { a: 'suite' } })
+    await envoyer()
+    expect(envois).toHaveLength(1)
+    expect(envois[0]._id).toBe('srv-9')
+    expect(envois[0]).not.toHaveProperty('identServeur')
+  })
+
+  it('oublier sur un refus 423 n\'efface rien et le signale', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    stockage.set('cfao.comptes-rendus.f1', JSON.stringify({ 42: LIE }))
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 423, json: async () => ({ verrou: { detenteurNom: 'Awa K.' } }) }))
+    const refus = vi.fn()
+    a.surveillerRefus('42', refus)
+    const motif = await a.oublier('42')
+    expect(motif).toMatch(/ne peut pas être supprimé/)
+    expect(refus).toHaveBeenCalledWith(motif)
+    expect(local()['42']).toBeTruthy()
+  })
+
+  it('oublier efface en local quand le serveur accepte ou ne connait pas le compte rendu', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    expect(await a.oublier('42')).toBeNull()
+    expect(local()['42']).toBeUndefined()
+  })
+})
+
+describe('un serveur qui ne repond plus', () => {
+  const LIE = { ...V1, sessionId: '42' }
+
+  it('previent de la panne puis du retour, la saisie repart avec renvoyer', async () => {
+    const a = await onglet()
+    a.adopter('42', LIE)
+    const etats = []
+    a.surveillerConnexion('42', ok => etats.push(ok))
+    reponse = () => ({ status: 500, json: {} })
+    a.enregistrer('42', { ...LIE, textes: { a: 'saisie' } })
+    await envoyer()
+    expect(etats).toEqual([false])
+    expect(a.aEnvoyer('42')).toBe(true)
+    expect(local()['42'].textes.a).toBe('saisie')
+
+    reponse = corps => ({ status: 200, json: { ecrit: true, brouillon: { ...corps, revision: corps.revision + 1 } } })
+    expect(await a.renvoyer('42')).toBe(true)
+    expect(etats).toEqual([false, true])
+    expect(a.aEnvoyer('42')).toBe(false)
+  })
+
+  it('renvoyer sans copie locale ne fait rien', async () => {
+    const a = await onglet()
+    expect(await a.renvoyer('42')).toBe(false)
+    expect(envois).toEqual([])
+  })
+})
+
+describe('les copies mises de cote', () => {
+  it('ne gardent que les cinq plus recentes et ignorent une copie identique de suite', async () => {
+    const a = await onglet()
+    for (let i = 0; i < 7; i++) a.mettreDeCote('42', { ...V1, sessionId: '42', textes: { a: `v${i}` } })
+    a.mettreDeCote('42', { ...V1, sessionId: '42', textes: { a: 'v6' } })
+    const liste = a.copiesDeCote('42')
+    expect(liste.map(c => c.copie.textes.a)).toEqual(['v2', 'v3', 'v4', 'v5', 'v6'])
+  })
+})
+
+describe('l\'historique d\'un compte rendu', () => {
+  it('rend la liste, vide sans historique, null si le serveur ne repond pas', async () => {
+    const a = await onglet()
+    const repondre = (status, json) => vi.stubGlobal('fetch', async () => ({ ok: status >= 200 && status < 300, status, json: async () => json }))
+    repondre(200, { historique: [{ revision: 2 }] })
+    expect(await a.chargerHistorique('42')).toEqual([{ revision: 2 }])
+    repondre(404, {})
+    expect(await a.chargerHistorique('42')).toEqual([])
+    repondre(500, {})
+    expect(await a.chargerHistorique('42')).toBeNull()
+  })
+})

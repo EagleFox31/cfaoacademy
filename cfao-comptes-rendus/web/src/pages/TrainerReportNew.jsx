@@ -8,16 +8,22 @@ import { FILTRES_VIDES, chargerSession, trouverSession } from '../data/sessionsR
 import { syntheseGroupe, seuilDe } from '../utils/baremeCfao'
 import { estCertification, syntheseCertification } from '../utils/certification'
 import {
-  adopter, enregistrer, garder, inchangeDepuis, recuperer, recupererDuServeur, surveiller, surveillerRefus,
-  surveillerReprise,
+  adopter, adopterAdoption, enregistrer, garder, inchangeDepuis, recuperer, recupererDuServeur,
+  surveillerAdoption, surveillerConnexion, surveiller, surveillerRefus, surveillerReprise, surveillerVerrou,
+  telechargerCopie,
 } from '../utils/brouillonsCompteRendu'
 import {
-  brouillonVide, depuisSession, estSessionReferentiel, sessionDepuisBrouillon,
+  noterSaisie, prendre, repriseEnCours, reprendreMaintenant, suivreVerrou,
+} from '../utils/verrouCompteRendu'
+import {
+  brouillonVide, depuisSession, estSessionReferentiel, identiteVerrouillee, sessionDepuisBrouillon,
 } from '../utils/brouillonSession'
 import PhaseSession from '../components/compte-rendu/PhaseSession'
 import PhaseResultats from '../components/compte-rendu/PhaseResultats'
 import PhaseStructure from '../components/compte-rendu/PhaseStructure'
 import PhaseVerification from '../components/compte-rendu/PhaseVerification'
+import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
+import { LectureSeule, enLectureSeule } from '../components/compte-rendu/lectureSeule'
 import '../styles/compte-rendu.css'
 
 /**
@@ -45,6 +51,9 @@ const PHASES = [
   { cle: 'structure', titre: 'Les pages', resume: 'Choisir les pages' },
   { cle: 'edition', titre: 'Compléter', resume: 'Remplir, puis terminer' },
 ]
+
+/** Une heure a la francaise : « 10 h 12 ». */
+const heure = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
 
 /** Libelle du bouton qui mene a l'etape suivante : il dit ou l'on va. */
 const VERS_SUIVANTE = ['Passer aux notes →', 'Passer au choix des pages →', 'Passer aux pages →']
@@ -76,8 +85,11 @@ export default function TrainerReportNew() {
   // Sans formation a proposer, la saisie s'ouvre d'elle-meme : revenir
   // au choix n'aurait plus de sens, le retour ramene donc au tableau de bord.
   const [sansListe, setSansListe] = useState(false)
-  const saisieManuelle = useCallback(() => setBrouillon({
+  // `horsCatalogue` : la formation est saisie a la main alors que le
+  // referentiel est rempli, le service l'accepte a cette condition.
+  const saisieManuelle = useCallback((horsCatalogue = false) => setBrouillon({
     ...brouillonVide(), manuel: true, participants: [],
+    ...(horsCatalogue === true ? { horsCatalogue: true } : {}),
     // Un id propre a cette saisie : sans lui, toutes les
     // saisies manuelles partageaient la cle 'manuel' et
     // s'ecrasaient l'une l'autre dans le stockage local.
@@ -143,7 +155,21 @@ export default function TrainerReportNew() {
   const idCourant = brouillon.sessionId || (brouillon.manuel ? 'manuel' : null)
   useEffect(() => {
     setConflit(null)
-    return surveiller(idCourant, setConflit)
+    // En lecture seule, la version d'un collegue se reprend sans alerte.
+    // Pendant que ce poste redemande l'etat du verrou, l'alerte attend la
+    // fin de la reprise : seul un poste qui garde la main la voit.
+    let attente = null
+    const arreter = surveiller(idCourant, b => {
+      if (enLecture.current) return
+      if (!repriseEnCours(idCourant)) return setConflit(b)
+      clearInterval(attente)
+      attente = setInterval(() => {
+        if (repriseEnCours(idCourant)) return
+        clearInterval(attente)
+        if (!enLecture.current && verrouActuel.current?.mode !== 'perime') setConflit(b)
+      }, 200)
+    })
+    return () => { clearInterval(attente); arreter() }
   }, [idCourant])
 
   // Un envoi refuse par le service (stagiaire hors session, droit
@@ -164,14 +190,102 @@ export default function TrainerReportNew() {
     setBrouillon(contenu)
   }), [idCourant])
 
+  // Un compte rendu partage n'est modifiable que par celui qui tient le
+  // verrou ; les autres le lisent. Sans nouvelles du verrou, la saisie
+  // reste ouverte : le service refuse l'envoi si un autre le tient.
+  const partage = identiteVerrouillee(brouillon)
+  const [verrou, setVerrou] = useState(null)
+  // Hors ligne, la saisie reste ouverte seulement pour celui qui tenait le verrou.
+  const lectureSeule = enLectureSeule(partage, verrou)
+  const enLecture = useRef(false)
+  enLecture.current = lectureSeule
+  const verrouActuel = useRef(null)
+  verrouActuel.current = verrou
+  // Un conflit n'a plus de sens quand on ne fait que lire.
+  useEffect(() => { if (lectureSeule) setConflit(null) }, [lectureSeule])
+  useEffect(() => {
+    setVerrou(null)
+    if (!partage || !estSessionReferentiel(idCourant)) return undefined
+    return suivreVerrou(idCourant, setVerrou)
+  }, [idCourant, partage])
+
+  // Un envoi refuse faute de verrou : on redemande l'etat tout de suite.
+  useEffect(() => surveillerVerrou(idCourant, () => reprendreMaintenant(idCourant)), [idCourant])
+
+  // Un autre compte rendu existe deja pour cette session : l'ecran reprend
+  // le sien, la saisie d'ici est mise de cote et reste telechargeable.
+  const [adoption, setAdoption] = useState(null)
+  useEffect(() => {
+    setAdoption(null)
+    return surveillerAdoption(idCourant, distant => {
+      const { version: v, copie } = adopterAdoption(idCourant, distant)
+      setBrouillon(v)
+      setPhase(v.atteinte ?? v.phase ?? 0)
+      setAdoption({ copie })
+      // Le compte rendu adopte a son propre verrou : on le redemande.
+      reprendreMaintenant(idCourant)
+    })
+  }, [idCourant])
+
+  // Le serveur ne repond plus a un envoi : la saisie est gardee ici.
+  const [connecte, setConnecte] = useState(true)
+  useEffect(() => {
+    setConnecte(true)
+    return surveillerConnexion(idCourant, setConnecte)
+  }, [idCourant])
+
+  // Version perimee : la derniere version du serveur s'affiche, la saisie
+  // d'ici est deja a part.
+  useEffect(() => {
+    if (verrou?.mode !== 'perime' || !verrou.distant) return
+    const v = adopter(idCourant, verrou.distant)
+    setBrouillon(v)
+    setPhase(v.atteinte ?? v.phase ?? 0)
+  }, [verrou, idCourant])
+
+  // En lecture, les envois de celui qui modifie s'affichent au fil de l'eau.
+  const modeVerrou = verrou?.mode
+  useEffect(() => {
+    if (!partage || !['lecture', 'libre'].includes(modeVerrou)) return undefined
+    const relire = () => recupererDuServeur(idCourant).then(v => { if (v) setBrouillon(v) })
+    relire()
+    const minuteur = setInterval(relire, 30000)
+    return () => clearInterval(minuteur)
+  }, [idCourant, partage, modeVerrou])
+
+  // « Modifier » : prendre le verrou, puis repartir de la version du serveur.
+  // Le bouton reste grise pendant la demande : un second clic n'en lance pas une autre.
+  const [prise, setPrise] = useState(false)
+  async function modifier() {
+    if (prise) return
+    setPrise(true)
+    try {
+      const etat = await prendre(idCourant)
+      if (etat.mode === 'edition') {
+        const distant = await recupererDuServeur(idCourant)
+        if (distant) {
+          setBrouillon(distant)
+          setPhase(distant.atteinte ?? distant.phase ?? 0)
+        }
+      }
+      // Hors ligne sans verrou, la saisie reste fermee (voir `lectureSeule`).
+      setVerrou(etat)
+    } finally {
+      setPrise(false)
+    }
+  }
+
+  const [historique, setHistorique] = useState(false)
+
   const sauver = useCallback(() => {
-    if (!synchro.current || enConflit.current) return
+    if (!synchro.current || enConflit.current || enLecture.current) return
     const { brouillon: b, phase: p } = dernier.current
     const id = b.sessionId || (b.manuel ? 'manuel' : null)
     if (id && enregistrer(id, { ...b, phase: p })) setEnregistreA(new Date())
   }, [])
 
   function reprendreLaPlusRecente() {
+    if (lectureSeule) return
     const v = adopter(idCourant, conflit)
     setConflit(null)
     setBrouillon(v)
@@ -179,6 +293,7 @@ export default function TrainerReportNew() {
   }
 
   function garderCetteVersion() {
+    if (lectureSeule) return
     garder(idCourant, { ...brouillon, phase }, conflit)
     setConflit(null)
     setEnregistreA(new Date())
@@ -196,7 +311,9 @@ export default function TrainerReportNew() {
   // stockage. Un court differe apres chaque modification couvre ce cas
   // sans ecrire a chaque caractere tape.
   useEffect(() => {
-    const minuteur = setTimeout(sauver, 1500)
+    const minuteur = setTimeout(() => {
+      sauver()
+    }, 1500)
     return () => clearTimeout(minuteur)
   }, [brouillon, sauver])
 
@@ -240,9 +357,14 @@ export default function TrainerReportNew() {
   // Un patch, ou une fonction de l'etat courant quand la modification
   // arrive apres un appel reseau : elle se compose alors avec ce qui a
   // ete saisi entre-temps au lieu de l'ecraser.
-  const maj = useCallback(patch => setBrouillon(b => ({
-    ...b, ...(typeof patch === 'function' ? patch(b) : patch),
-  })), [])
+  const maj = useCallback(patch => {
+    if (enLecture.current) return
+    // Le signe de vie du verrou dit au serveur que le formateur ecrit
+    // vraiment : un verrou sans saisie finit par etre libere.
+    const { brouillon: courant } = dernier.current
+    if (identiteVerrouillee(courant)) noterSaisie(courant.sessionId)
+    setBrouillon(b => ({ ...b, ...(typeof patch === 'function' ? patch(b) : patch) }))
+  }, [])
 
   // Quitter les notes incompletes se fait en connaissance de cause : sans
   // notes, les pages de resultats et les fiches sortent vides, et on ne
@@ -283,7 +405,7 @@ export default function TrainerReportNew() {
     const cible = Math.max(0, Math.min(i, PHASES.length - 1))
     setAlerteNotes(false)
     setPhase(cible)
-    if (cible > (brouillon.atteinte ?? 0)) setBrouillon(b => ({ ...b, atteinte: Math.max(b.atteinte ?? 0, cible) }))
+    if (!enLecture.current && cible > (brouillon.atteinte ?? 0)) setBrouillon(b => ({ ...b, atteinte: Math.max(b.atteinte ?? 0, cible) }))
     haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -340,13 +462,19 @@ export default function TrainerReportNew() {
                   ✓ Enregistré à {enregistreA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}
                 </p>
               )}
+              {partage && idCourant && (
+                <button type="button" className="cr-btn cr-btn--ghost cr-histo-ouvrir"
+                  onClick={() => setHistorique(true)}>
+                  Historique
+                </button>
+              )}
             </div>
           </div>
         </header>
 
         <section className="cr-etape">
           <div className="container" style={{ padding: '12px 32px 20px' }}>
-            {conflit && (
+            {conflit && !lectureSeule && (
               <div className="cr-alerte" role="alert">
                 <p className="cr-alerte-texte">
                   <strong>Ce compte rendu a été modifié ailleurs</strong>
@@ -367,6 +495,88 @@ export default function TrainerReportNew() {
                 </div>
               </div>
             )}
+            {partage && verrou?.mode === 'lecture' && (
+              <div className="cr-alerte cr-alerte--info" role="status">
+                <p className="cr-alerte-texte">
+                  En cours de modification par <strong>{verrou.detenteurNom || 'un autre formateur'}</strong>
+                  {verrou.prisLe && !Number.isNaN(new Date(verrou.prisLe).getTime())
+                    && ` depuis ${heure(new Date(verrou.prisLe))}`}
+                  {' '}— vous le consultez en lecture seule.
+                </p>
+              </div>
+            )}
+            {partage && verrou?.mode === 'libre' && (
+              <div className="cr-alerte cr-alerte--info" role="status">
+                <p className="cr-alerte-texte">Personne ne modifie ce compte rendu.</p>
+                <div className="cr-alerte-actions">
+                  <button type="button" className="cr-btn cr-btn--primary" onClick={modifier} disabled={prise}>
+                    Modifier
+                  </button>
+                </div>
+              </div>
+            )}
+            {partage && verrou?.mode === 'perime' && (
+              <div className="cr-alerte" role="alert">
+                <p className="cr-alerte-texte">
+                  {!verrou.distant ? (
+                    <>
+                      <strong>Le service ne répond pas pour le moment :</strong>
+                      {' '}ce compte rendu est en lecture seule. Votre saisie est gardée sur ce poste ;
+                      {' '}elle sera proposée au retour du service.
+                    </>
+                  ) : verrou.ailleurs ? (
+                    <>
+                      <strong>Ce compte rendu a été modifié ailleurs pendant votre absence :</strong>
+                      {' '}voici sa dernière version, en lecture seule. Votre saisie est gardée sur ce poste.
+                    </>
+                  ) : (
+                    <>
+                      <strong>{verrou.detenteurNom || 'Un collègue'} a pris la main pendant votre absence :</strong>
+                      {' '}ce compte rendu est en lecture seule. Votre saisie est gardée sur ce poste.
+                    </>
+                  )}
+                </p>
+                <div className="cr-alerte-actions">
+                  {verrou.copie && (
+                    <button type="button" className="cr-btn cr-btn--ghost"
+                      onClick={() => telechargerCopie(verrou.copie, `compte-rendu-${idCourant}.json`)}>
+                      Télécharger ma copie
+                    </button>
+                  )}
+                  <button type="button" className="cr-btn cr-btn--primary" onClick={modifier} disabled={prise}>
+                    Modifier
+                  </button>
+                </div>
+              </div>
+            )}
+            {partage && verrou?.mode !== 'perime' && (verrou?.mode === 'horsLigne' || !connecte) && (
+              <div className="cr-alerte" role="alert">
+                <p className="cr-alerte-texte">
+                  {lectureSeule
+                    ? 'Connexion perdue : vous consultez la dernière version reçue, en lecture seule.'
+                    : 'Connexion perdue : votre saisie est gardée sur ce poste.'}
+                </p>
+              </div>
+            )}
+            {adoption && (
+              <div className="cr-alerte cr-alerte--info" role="status">
+                <p className="cr-alerte-texte">
+                  <strong>Un compte rendu existait déjà pour cette session.</strong>
+                  {' '}Vous travaillez maintenant sur celui-ci ; votre saisie est gardée sur ce poste.
+                </p>
+                <div className="cr-alerte-actions">
+                  {adoption.copie && (
+                    <button type="button" className="cr-btn cr-btn--ghost"
+                      onClick={() => telechargerCopie(adoption.copie, `compte-rendu-${idCourant}.json`)}>
+                      Télécharger ma copie
+                    </button>
+                  )}
+                  <button type="button" className="cr-btn cr-btn--ghost" onClick={() => setAdoption(null)}>
+                    Fermer
+                  </button>
+                </div>
+              </div>
+            )}
             {refus && (
               <div className="cr-alerte" role="alert">
                 <p className="cr-alerte-texte">
@@ -379,35 +589,42 @@ export default function TrainerReportNew() {
                 <p className="cr-alerte-texte">{erreurOuverture}</p>
               </div>
             )}
-            {phase === 0 && (
-              <PhaseSession
-                brouillon={brouillon} maj={maj}
-                liste={liste} filtres={filtres} onFiltres={setFiltres} user={user}
-                onChoisirSession={reprendreOuCommencer}
-                onSaisieManuelle={saisieManuelle}
-                onListeVide={listeVide}
-              />
-            )}
-            {phase === 1 && (
-              <PhaseResultats
-                brouillon={brouillon} maj={maj}
-                session={session} synthese={synthese}
-                onEnregistrer={sauver}
-              />
-            )}
-            {phase === 2 && (
-              <PhaseStructure
-                brouillon={brouillon} maj={maj}
-                session={session} synthese={synthese}
-              />
-            )}
-            {phase === 3 && (
-              <PhaseVerification
-                brouillon={brouillon} maj={maj}
-                session={session} synthese={synthese}
-                onTerminer={() => naviguer('/')}
-              />
-            )}
+            {/* Les volets de saisie des autres etapes se bloquent d'eux-memes
+                (voir `LectureSeule`) : la navigation reste libre. */}
+            <fieldset className="cr-lecture-seule" disabled={lectureSeule && phase === 2}>
+              <LectureSeule.Provider value={lectureSeule}>
+              {phase === 0 && (
+                <PhaseSession
+                  brouillon={brouillon} maj={maj}
+                  liste={liste} filtres={filtres} onFiltres={setFiltres} user={user}
+                  onChoisirSession={reprendreOuCommencer}
+                  onSaisieManuelle={saisieManuelle}
+                  onHorsCatalogue={() => saisieManuelle(true)}
+                  onListeVide={listeVide}
+                />
+              )}
+              {phase === 1 && (
+                <PhaseResultats
+                  brouillon={brouillon} maj={maj}
+                  session={session} synthese={synthese}
+                  onEnregistrer={sauver}
+                />
+              )}
+              {phase === 2 && (
+                <PhaseStructure
+                  brouillon={brouillon} maj={maj}
+                  session={session} synthese={synthese}
+                />
+              )}
+              {phase === 3 && (
+                <PhaseVerification
+                  brouillon={brouillon} maj={maj}
+                  session={session} synthese={synthese}
+                  onTerminer={() => naviguer('/')}
+                />
+              )}
+              </LectureSeule.Provider>
+            </fieldset>
 
             {alerteNotes && (
               <div className="cr-alerte" role="alert">
@@ -458,6 +675,7 @@ export default function TrainerReportNew() {
           </div>
         </section>
       </main>
+      {historique && <PanneauHistorique id={idCourant} onFermer={() => setHistorique(false)} />}
     </>
   )
 }
