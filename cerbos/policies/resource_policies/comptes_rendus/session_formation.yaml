@@ -17,20 +17,21 @@ resourcePolicy:
       effect: EFFECT_ALLOW
       roles: ["trainer", "ki", "pic", "lecteur_cr", "admin_referentiel", "superadmin"]
 
-    # Lecteurs et administrateurs voient toutes les sessions.
-    - actions: ["read"]
+    # Lecteurs et administrateurs voient toutes les sessions et leurs appels.
+    - actions: ["read", "lire_appel"]
       effect: EFFECT_ALLOW
       roles: ["lecteur_cr", "admin_referentiel", "superadmin"]
 
     # Un formateur ne voit que les sessions qu'il anime.
-    - actions: ["read", "marquer_absent"]
+    - actions: ["read", "marquer_absent", "lire_appel", "faire_appel"]
       effect: EFFECT_ALLOW
       roles: ["trainer", "ki", "pic"]
       condition:
         match:
           expr: request.principal.id in request.resource.attr.formateurs
 
-    # Marquer un stagiaire absent : l'administrateur du referentiel, partout.
-    - actions: ["marquer_absent"]
+    # Marquer un stagiaire absent, faire l'appel : l'administrateur du referentiel, partout.
+    # Il peut aussi faire l'appel a la place du formateur (point a valider).
+    - actions: ["marquer_absent", "faire_appel"]
       effect: EFFECT_ALLOW
       roles: ["admin_referentiel"]

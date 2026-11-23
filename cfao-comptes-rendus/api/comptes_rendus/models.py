@@ -243,3 +243,45 @@ class HistoriqueCompteRendu(models.Model):
 
     def delete(self, *args, **kwargs):
         raise HistoriqueEnAjoutSeul("historique en ajout seul")
+
+
+# ── Appel quotidien (lot L3) ───────────────────────────────────────────
+
+class Appel(models.Model):
+    """L'appel d'une journee de session : un par jour, enregistre puis valide.
+
+    Independant du compte rendu (ni verrou, ni contenu JSON). `revision`
+    croit a chaque enregistrement : une copie perimee est refusee.
+    """
+    EN_COURS, VALIDE = "en_cours", "valide"
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="appels")
+    jour = models.DateField()
+    etat = models.CharField(max_length=10, default=EN_COURS)
+    revision = models.PositiveIntegerField(default=0)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_par = models.CharField(max_length=128, blank=True, default="")
+    modifie_par_nom = models.CharField(max_length=160, blank=True, default="")
+    modifie_le = models.DateTimeField(auto_now=True)
+    valide_par = models.CharField(max_length=128, blank=True, default="")
+    valide_par_nom = models.CharField(max_length=160, blank=True, default="")
+    valide_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["jour"]
+        constraints = [models.UniqueConstraint(fields=["session", "jour"], name="appel_unique")]
+
+
+class Presence(models.Model):
+    """Le statut d'un inscrit pour un appel (vide : pas encore saisi)."""
+    PRESENT, RETARD, ABSENT, ABSENT_EXCUSE = "present", "retard", "absent", "absent_excuse"
+    STATUTS = (PRESENT, RETARD, ABSENT, ABSENT_EXCUSE)
+
+    appel = models.ForeignKey(Appel, on_delete=models.CASCADE, related_name="presences")
+    # RESTRICT : une inscription deja appelee ne disparait pas seule ; la
+    # suppression de la session emporte tout.
+    inscription = models.ForeignKey(Inscription, on_delete=models.RESTRICT, related_name="presences")
+    statut = models.CharField(max_length=15, blank=True, default="")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["appel", "inscription"], name="presence_unique")]

@@ -101,6 +101,8 @@ COOKIE_SECURE = env("COOKIE_SECURE")
 # signe de vie du poste, ou sans saisie.
 CR_VERROU_SIGNE_DE_VIE = env.int("CR_VERROU_SIGNE_DE_VIE", default=120)
 CR_VERROU_SAISIE = env.int("CR_VERROU_SAISIE", default=900)
+# Appel quotidien : fuseau des sites de formation (le serveur tourne en UTC). Défaut à valider.
+CR_FUSEAU_APPEL = env("CR_FUSEAU_APPEL", default="Africa/Douala")
 
 # Origines des pages autorisees a ecrire (POST/PUT/PATCH/DELETE) avec le
 # cookie de session : passerelle du module, serveur de dev de l'interface et

@@ -213,3 +213,46 @@ tests:
       - principal: superadmin
         resource: de_f_a
         actions: { update: EFFECT_DENY, delete: EFFECT_DENY, export: EFFECT_DENY }
+
+  # ── Appel quotidien (L3) ──
+  - name: les formateurs de la session lisent et font l'appel
+    input:
+      principals: ["formateur", "suppleant_ki", "suppleant_pic"]
+      resources: ["de_f_a", "de_k_1_et_p_1"]
+      actions: ["lire_appel", "faire_appel"]
+    expected:
+      - { principal: formateur, resource: de_f_a, actions: { lire_appel: EFFECT_ALLOW, faire_appel: EFFECT_ALLOW } }
+      - { principal: formateur, resource: de_k_1_et_p_1, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+      - { principal: suppleant_ki, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+      - { principal: suppleant_ki, resource: de_k_1_et_p_1, actions: { lire_appel: EFFECT_ALLOW, faire_appel: EFFECT_ALLOW } }
+      - { principal: suppleant_pic, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+      - { principal: suppleant_pic, resource: de_k_1_et_p_1, actions: { lire_appel: EFFECT_ALLOW, faire_appel: EFFECT_ALLOW } }
+
+  - name: NEGATIF un formateur ne fait pas l'appel d'une session qu'il n'anime pas
+    input:
+      principals: ["autre_formateur"]
+      resources: ["de_f_a", "sans_animateur"]
+      actions: ["lire_appel", "faire_appel"]
+    expected:
+      - { principal: autre_formateur, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+      - { principal: autre_formateur, resource: sans_animateur, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+
+  - name: lecteur et super-administrateur lisent l'appel sans le faire, l'administrateur du referentiel le fait
+    input:
+      principals: ["lecteur", "superadmin", "admin_referentiel"]
+      resources: ["de_f_a"]
+      actions: ["lire_appel", "faire_appel"]
+    expected:
+      - { principal: lecteur, resource: de_f_a, actions: { lire_appel: EFFECT_ALLOW, faire_appel: EFFECT_DENY } }
+      - { principal: superadmin, resource: de_f_a, actions: { lire_appel: EFFECT_ALLOW, faire_appel: EFFECT_DENY } }
+      - { principal: admin_referentiel, resource: de_f_a, actions: { lire_appel: EFFECT_ALLOW, faire_appel: EFFECT_ALLOW } }
+
+  - name: NEGATIF l'apprenant, le role inconnu et l'anonyme n'ont aucun acces a l'appel
+    input:
+      principals: ["apprenant", "role_inconnu", "anonyme"]
+      resources: ["de_f_a"]
+      actions: ["lire_appel", "faire_appel"]
+    expected:
+      - { principal: apprenant, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+      - { principal: role_inconnu, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+      - { principal: anonyme, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
