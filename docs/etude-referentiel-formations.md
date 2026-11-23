@@ -344,3 +344,94 @@ Go du 16/11 sur les choix par défaut ci-dessous, **retenus pour avancer mais à
   `categorie: externe` ; un compte sans catégorie est interne. La carte de session expose `formateurs[].externe`.
 - Hors catalogue : `horsCatalogue: true` est accepté même avec le référentiel rempli ; le compte rendu reste
   à un seul auteur, sans verrou ni historique. Avec une session du référentiel : 400.
+
+## 16. Cadrage du lot L3 — appel quotidien (CR-35, 20/11/2026)
+
+### Besoin
+
+Le formateur fait l'appel de chaque journée sur son téléphone : la liste des inscrits vient du référentiel, il
+saisit un statut par stagiaire, enregistre, puis valide. Un jour à venir ne se valide pas. Les appels des jours
+précédents restent consultables. Livrable : appel fait sur téléphone pour une session fictive de 5 jours.
+Hors L3 : justificatif photo et correction avec motif (L4), assiduité et reprise dans le rapport (L5).
+
+### Existant
+
+- `Session` et `Inscription` (L1) portent la liste des inscrits ; `Inscription.absent` marque un stagiaire
+  absent de toute la session (`PATCH …/inscriptions/<id>`, action `marquer_absent`) ; le compte rendu garde
+  par ailleurs `present` par participant dans son contenu JSON. Deux sources, que l'appel ne remplace pas
+  encore : leur unification est l'objet de L5 (assiduité).
+- Droits : ressource Cerbos `session_formation` (attribut `formateurs`), formateurs de la session et
+  administrateur du référentiel ; PEP par vue (`_exiger`). Concurrence : révision + 409, comme le compte rendu.
+- Jours de la session : `jours_retenus` (jours ouvrés, au plus `JOURS_MAX`).
+
+### Options
+
+| Option | Pour | Contre |
+|---|---|---|
+| A. Appel rangé dans le contenu JSON du compte rendu | Rien de neuf côté serveur | Suit le verrou du compte rendu (un formateur bloque l'appel de l'autre) ; pas d'appel sans compte rendu ; L4 (traçabilité) et L5 (calcul) difficiles |
+| B. Tables dédiées `Appel` (session, jour) et `Presence` (appel, inscription, statut) | Indépendant du compte rendu ; contraintes en base (un appel par jour, une ligne par inscrit) ; L4/L5 s'y greffent | Une migration, des routes et un écran nouveaux |
+
+**Choix : B.** L'appel est un fait de la journée, pas une rubrique du rapport ; il doit vivre sans compte rendu
+et sans verrou.
+
+### Règles retenues
+
+- Jours d'appel : les jours ouvrés de la session, du premier au `jours_retenus`-ième. Tout autre jour : 404.
+- Statuts : Présent, Retard, Absent, Absent excusé (D4, **à valider**). Appel par jour, pas par demi-journée
+  (D4, **à valider**).
+- Enregistrer : statuts partiels permis, jour à venir permis (préparation). Valider : jour passé ou du jour
+  (date du serveur), tous les inscrits renseignés, sinon 400 explicite.
+- Un appel validé ne se modifie plus en L3 (409 `appel_valide`) ; sa correction avec motif arrive en L4.
+- Révision : chaque enregistrement l'incrémente ; une copie périmée est refusée (409 avec l'appel du serveur).
+- Un stagiaire ajouté au référentiel après l'appel apparaît sans statut ; un appel validé le garde tel quel.
+- Auteur et heure de chaque enregistrement et de la validation sont conservés.
+
+### Droits (Cerbos `session_formation`)
+
+| Action | Qui |
+|---|---|
+| `lire_appel` | formateurs de la session ; lecteur, administrateur du référentiel, super-administrateur |
+| `faire_appel` (enregistrer, valider) | formateurs de la session ; administrateur du référentiel |
+
+### API
+
+- `GET /cr-donnees/sessions/<id>/appels` : les jours d'appel avec leur état (`a_faire`, `en_cours`, `valide`).
+- `GET /cr-donnees/sessions/<id>/appels/<AAAA-MM-JJ>` : les inscrits et leur statut, état, révision.
+- `PUT` même adresse `{revision, statuts: {inscription: statut|null}}` : enregistre.
+- `POST …/<AAAA-MM-JJ>/validation` `{revision}` : valide.
+
+### Écran
+
+Page « Appel » conçue pour le téléphone : choix de la session (celles du formateur), puis des jours (état de
+chacun), puis la liste des stagiaires avec quatre boutons larges par ligne, une barre fixe en bas
+(Enregistrer, Valider l'appel), un compteur des stagiaires restant à renseigner. Appel validé : lecture seule.
+Accès depuis l'accueil et la carte de session. Jetons et composants du module existant.
+
+### Impacts et risques
+
+- Données : migration 0006 (deux tables, sans reprise). Aucune donnée réelle en test.
+- Sécurité : PEP sur chaque route, tests négatifs (formateur d'une autre session, lecteur qui écrit).
+- Risque : date du téléphone différente du serveur → le serveur seul juge du « jour à venir ».
+- Risque : réseau faible en salle → la saisie reste à l'écran en cas d'échec, nouvel essai possible.
+
+### Points à trancher (défauts appliqués, **à valider**)
+
+1. D4 : liste des statuts ; appel par jour plutôt que par demi-journée.
+2. Correction d'un appel validé : motif obligatoire (L4).
+3. Administrateur du référentiel autorisé à faire l'appel à la place du formateur.
+
+### Étapes L3
+
+1. Modèles `Appel`/`Presence`, migration 0006 ; tests.
+2. API (liste, lecture, enregistrement, validation) + Cerbos `lire_appel`/`faire_appel` ; tests négatifs.
+3. Écran web mobile, accès depuis l'accueil et la carte ; vitest.
+4. Vérification : pytest, vitest, build /cr/, Cerbos, essai /cr/ sur téléphone simulé (session fictive de 5 jours).
+
+### Réalisé L3 (23/11/2026)
+
+- Modèles `Appel`/`Presence` (migration 0006), API `…/sessions/<id>/appels[/<jour>[/validation]]`, Cerbos
+  `lire_appel`/`faire_appel`, écran « Appel » pour téléphone (saisie gardée sur l'appareil, hors ligne, conflit).
+- Revue de code : 8 écarts corrigés (registre `docs/revues/l3-appel.md`). Défauts ajoutés, **à valider** :
+  fuseau des sites `CR_FUSEAU_APPEL` = `Africa/Douala` ; un stagiaire marqué absent de la session arrive
+  « Absent » dans l'appel ; lecteur et superadmin voient l'appel en lecture seule.
+- Preuves : pytest 507, Cerbos 470, vitest 235, build /cr/, Playwright 390 px sur ESSAI-2611 : 21/21.

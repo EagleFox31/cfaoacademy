@@ -88,6 +88,7 @@ export default function Accueil() {
   useSiteEffects()
   const { user } = useAuth()
   const naviguer = useNavigate()
+  const appelPossible = s => /^\d+$/.test(String(s.id))
   const headerRef = useRef(null)
 
   // Le fond hero suit le portail : la page le porte elle-meme.
@@ -118,6 +119,8 @@ export default function Accueil() {
   const nbADocumenter = aCommencer.length + enCours.length
   // Equipe technique : le journal des erreurs, que Cerbos reserve au superadmin.
   const superadmin = (user?.roles ?? []).includes('superadmin')
+  // Lecteur ou superadmin sans role de formateur : l'appel s'ouvre en lecture seule.
+  const faitAppel = (user?.roles ?? []).some(r => ['trainer', 'ki', 'pic', 'admin_referentiel'].includes(r))
   // Journal vide (ou illisible) : 0.
   const [nbErreurs, setNbErreurs] = useState(0)
   useEffect(() => {
@@ -298,11 +301,11 @@ export default function Accueil() {
                       }
                       title={s.moduleFormation}
                       meta={`${periodeLongue(s.debut, s.fin)} · ${s.participants.length} stagiaires · ${s.lieu}`}
-                      cta="Voir la session de formation"
-                      hoverHint="Voir la session de formation"
-                      // La fiche de session n'existe pas encore : la carte
-                      // reagit au clic, sans rediriger.
-                      onClick={() => {}}
+                      cta={appelPossible(s) ? (faitAppel ? 'Faire l’appel' : 'Voir l’appel') : 'Voir la session de formation'}
+                      hoverHint={appelPossible(s) ? (faitAppel ? 'Faire l’appel' : 'Voir l’appel') : 'Voir la session de formation'}
+                      // Session du referentiel : la carte ouvre l'appel du
+                      // jour ; une session d'essai n'a pas d'appel.
+                      onClick={appelPossible(s) ? () => naviguer(`/portail/appel/${s.id}`) : () => {}}
                       corner
                     />
                   </div>
