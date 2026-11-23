@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { chargerSession } from '../data/sessionsReferentiel'
@@ -51,6 +51,16 @@ export default function AppelQuotidien() {
   const [justifEnCours, setJustifEnCours] = useState(null)
 
   const jour = jourDemande || jourParDefaut(jours, aujourdhuiIso())
+  // Jour affiche : une reponse arrivee apres un changement de jour est ignoree.
+  // La generation change a chaque chargement : un aller-retour vers le meme jour ne la reprend pas.
+  const courant = useRef('')
+  courant.current = `${session}/${jour}`
+  const generation = useRef(0)
+  const surCeJour = () => {
+    const cle = courant.current
+    const g = generation.current
+    return () => courant.current === cle && generation.current === g
+  }
 
   const rafraichirJours = useCallback(() => {
     lireJours(session).then(setJours).catch(() => {})
@@ -69,7 +79,9 @@ export default function AppelQuotidien() {
   useEffect(() => {
     if (!jour) return undefined
     let actif = true
+    generation.current += 1
     setAppel(undefined)
+    setJustifEnCours(null)
     setMessage(null)
     setErreurPage(null)
     setEdition(false)
@@ -121,7 +133,8 @@ export default function AppelQuotidien() {
     else if (!lecture) changerSaisie({ ...saisie, [id]: statut })
   }
 
-  const refus = e => {
+  const refus = (e, ici = () => true) => {
+    if (!ici()) return
     if (e.appel) setAppel(e.appel)
     if (e.code === 'appel_valide') changerSaisie({})
     if (e.code === 'pas_valide') setEdition(false)
@@ -144,13 +157,16 @@ export default function AppelQuotidien() {
   const enregistrerCorrection = async () => {
     if (!correctionValide(changements, motif)) return
     setEnvoi(true)
+    const ici = surCeJour()
     try {
       const statuts = Object.fromEntries(changements.map(c => [c.id, c.apres]))
-      setAppel(await corrigerAppel(session, jour, appel.revision, statuts, motif.trim()))
+      const a = await corrigerAppel(session, jour, appel.revision, statuts, motif.trim())
+      if (!ici()) return
+      setAppel(a)
       fermerCorrection()
       setMessage({ ton: 'ok', texte: 'Correction enregistrée.' })
     } catch (e) {
-      refus(e)
+      refus(e, ici)
     } finally {
       setEnvoi(false)
     }
@@ -160,15 +176,16 @@ export default function AppelQuotidien() {
     if (!fichier) return
     setJustifEnCours(id)
     setMessage(null)
+    const ici = surCeJour()
     try {
-      setAppel(await deposerJustificatif(session, jour, id, fichier))
+      const a = await deposerJustificatif(session, jour, id, fichier)
+      if (!ici()) return
+      setAppel(a)
       setMessage({ ton: 'ok', texte: 'Justificatif enregistré.' })
     } catch (e) {
-      refus(e.statut === 404
-        ? Object.assign(e, { message: 'Enregistrez d’abord le statut de ce stagiaire, puis joignez le justificatif.' })
-        : e)
+      refus(e, ici)
     } finally {
-      setJustifEnCours(null)
+      if (ici()) setJustifEnCours(null)
     }
   }
 
@@ -176,33 +193,40 @@ export default function AppelQuotidien() {
     if (!window.confirm(`Retirer le justificatif de ${nom} ?`)) return
     setJustifEnCours(id)
     setMessage(null)
+    const ici = surCeJour()
     try {
-      setAppel(await retirerJustificatif(session, jour, id))
+      const a = await retirerJustificatif(session, jour, id)
+      if (!ici()) return
+      setAppel(a)
       setMessage({ ton: 'ok', texte: 'Justificatif retiré.' })
     } catch (e) {
-      refus(e)
+      refus(e, ici)
     } finally {
-      setJustifEnCours(null)
+      if (ici()) setJustifEnCours(null)
     }
   }
 
   // Envoie les choix en attente ; rend l'appel du serveur.
-  const envoyer = async () => {
+  const envoyer = async ici => {
     if (!nbEnAttente) return appel
     const a = await enregistrerAppel(session, jour, appel.revision, enAttente)
-    setAppel(a)
-    changerSaisie({})
+    oublierSaisie(session, jour)
+    if (ici()) {
+      setAppel(a)
+      setSaisie({})
+    }
     return a
   }
 
   const enregistrer = async () => {
     setEnvoi(true)
+    const ici = surCeJour()
     try {
-      await envoyer()
-      setMessage({ ton: 'ok', texte: 'Appel enregistré.' })
+      await envoyer(ici)
       rafraichirJours()
+      if (ici()) setMessage({ ton: 'ok', texte: 'Appel enregistré.' })
     } catch (e) {
-      refus(e)
+      refus(e, ici)
     } finally {
       setEnvoi(false)
     }
@@ -211,20 +235,24 @@ export default function AppelQuotidien() {
   const valider = async () => {
     if (!window.confirm(`Valider l’appel du ${jourLong(jour)} ? Il ne pourra plus être modifié.`)) return
     setEnvoi(true)
+    const ici = surCeJour()
     try {
       let a
       try {
-        a = await envoyer()
+        a = await envoyer(ici)
       } catch (e) {
-        refus(e)
+        refus(e, ici)
         return
       }
       try {
-        setAppel(await validerAppel(session, jour, a.revision))
-        setMessage({ ton: 'ok', texte: 'Appel validé.' })
+        const v = await validerAppel(session, jour, a.revision)
+        if (ici()) {
+          setAppel(v)
+          setMessage({ ton: 'ok', texte: 'Appel validé.' })
+        }
       } catch (e) {
-        refus(e)
-        if (a !== appel) {
+        refus(e, ici)
+        if (a !== appel && ici()) {
           setMessage({ ton: 'erreur', texte: `Choix enregistrés, mais l’appel n’est pas validé : ${e.message}` })
         }
       }
@@ -304,7 +332,8 @@ export default function AppelQuotidien() {
                   {vue.inscrits.map(i => {
                     const nom = `${i.nom} ${i.prenom}`.trim()
                     const justif = enregistres[i.id]?.justificatif || null
-                    const justifiable = !edition && peutJustifier(enregistres[i.id]?.statut)
+                    // Un changement de statut pas encore enregistre masque « Joindre » : le serveur juge le statut enregistre.
+                    const justifiable = !edition && !i.modifie && peutJustifier(enregistres[i.id]?.statut)
                     const occupe = justifEnCours === i.id
                     const changee = edition ? lignesChangees.has(i.id) : i.modifie
                     return (

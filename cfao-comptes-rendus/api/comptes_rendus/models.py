@@ -296,13 +296,17 @@ class Presence(models.Model):
 class HistoriqueAppel(models.Model):
     """Une correction d'appel valide ou un depot/retrait de justificatif : qui, quand, pourquoi.
 
-    Ajout seul, comme `HistoriqueCompteRendu`.
+    Ajout seul, comme `HistoriqueCompteRendu` : session et jour sont recopies,
+    la trace survit a la suppression de l'appel (le lien passe alors a vide).
     `changements` : [{"inscription", "nom", "avant", "apres"}] pour une correction,
-    [{"inscription", "nom", "action"}] pour un justificatif.
+    [{"inscription", "nom", "action"[, "statut"]}] pour un justificatif ("statut" : retire
+    parce que le statut enregistre n'est plus un retard ni une absence).
     """
     CORRECTION, JUSTIFICATIF = "correction", "justificatif"
 
-    appel = models.ForeignKey(Appel, on_delete=models.CASCADE, related_name="historique")
+    appel = models.ForeignKey(Appel, null=True, blank=True, on_delete=models.SET_NULL, related_name="historique")
+    session_ref = models.CharField(max_length=20)
+    jour = models.DateField()
     auteur = models.CharField(max_length=128)
     auteur_nom = models.CharField(max_length=160, blank=True, default="")
     le = models.DateTimeField(auto_now_add=True, db_index=True)

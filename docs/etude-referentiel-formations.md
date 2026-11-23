@@ -470,10 +470,13 @@ Choix : **B + D**.
   (auteur, date, motif, changements `{nom, avant, après}`).
 - Justificatif : déposable sur une ligne dont le statut **enregistré** est retard, absent ou absent excusé,
   que l'appel soit en cours ou validé ; remplaçable, retirable ; chaque dépôt/retrait est tracé dans l'historique.
-  Ne change pas la révision (ne heurte pas une saisie en cours). Passer la ligne à « présent » par correction
-  retire le justificatif (tracé).
+  Ne change pas la révision (ne heurte pas une saisie en cours). Enregistrer ou corriger la ligne vers un statut
+  qui n'est plus retard ni absence retire le justificatif (tracé). Un inscrit marqué absent de la session peut
+  recevoir un justificatif avant la validation : sa ligne « Absent » est alors créée.
 - Lecture du justificatif sous `lire_appel` ; dépôt, retrait et correction sous `faire_appel` (défaut **à valider**).
-- L'image n'est pas effacée du disque au retrait (identifiant par empreinte, partageable).
+- Retirer, remplacer ou rendre non justifiable un justificatif efface son image du disque, sauf si une autre
+  ligne ou une photo de compte rendu désigne la même image (stockage par empreinte).
+- L'historique garde la session et le jour : il survit à la suppression de l'appel.
 
 ### Impacts et risques
 
@@ -487,9 +490,23 @@ Choix : **B + D**.
 
 1. Qui corrige : les mêmes que ceux qui font l'appel (formateurs de la session, admin référentiel).
 2. Justificatif photo seulement (pas de PDF).
-3. Durée de conservation des justificatifs (aucune purge pour l'instant).
+3. Durée de conservation des justificatifs : effacés au retrait ; sinon gardés tant que l'appel existe.
 
 ### Étapes L4
 
 1. Modèle + migration 0007 ; 2. API correction / justificatif + tests négatifs ; 3. écran (« Corriger l'appel »,
 « Justificatif » / « Voir », historique) + vitest ; 4. revue, Playwright 390 px, commit.
+
+### Réalisé L4 (23/11/2026)
+
+- `Presence.justificatif*`, `HistoriqueAppel` (ajout seul, migration 0007) ; API `…/appels/<jour>/correction`,
+  `…/justificatifs/<inscription>` (PUT/DELETE, image `.jpg` sous `lire_appel`) ; écran « Corriger l'appel »
+  (motif ≤ 500 caractères), « Joindre / Remplacer / Voir / Retirer », historique.
+- Revue de code : 8 écarts corrigés (registre `docs/revues/l4-justificatif.md`), dont : image effacée au retrait
+  (remplace « aucune purge ») ; justificatif retiré quand le statut enregistré n'est plus justifiable ; dépôt
+  sans statut enregistré refusé (409 `sans_statut`) ; réponse tardive ignorée après changement de jour.
+- Contre-revue (passe 2) : 10 écarts corrigés — refus du justificatif codés (`introuvable`, `image`) ;
+  image libérée à la suppression d'une session ; image réécrite si un effacement concurrent l'a emportée ;
+  échec d'effacement ou exception imprévue sans 500 ni fichier orphelin ; statut effectif (ligne vide d'un
+  absent de session = absent) ; aller-retour de jour sans réponse tardive appliquée.
+- Preuves : pytest 568, vitest 247, build /cr/, Playwright 390 px sur ESSAI-2611 : 21/21 (après passe 2).

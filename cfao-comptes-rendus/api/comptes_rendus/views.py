@@ -438,6 +438,9 @@ class PhotoEnvoi(APIView):
             journal.info("photo refusee", exc_info=True)
             return _erreur("image illisible", 400)
         Photo.objects.get_or_create(owner=request.user.id, ident=sortie["id"])
+        if not photos._chemin(sortie["id"]):
+            # Un justificatif de meme empreinte a pu etre efface entre l'ecriture et la ligne `Photo`.
+            photos.enregistrer(donnees, CACHE)
         return Response(sortie)
 
 

@@ -57,8 +57,9 @@ def peut_lire(request, session):
     return _permis(request, SESSION, str(session.pk), "read", formateurs=formateurs_ids(session))
 
 
-def _erreur(message, code):
-    return Response({"erreur": message}, status=code)
+def _erreur(message, code, motif=None):
+    """Refus simple ; `motif` est le code lu par l'ecran (son message a lui)."""
+    return Response({"erreur": message, **({"code": motif} if motif else {})}, status=code)
 
 
 # ── Avancement du compte rendu (fonctions pures) ───────────────────────

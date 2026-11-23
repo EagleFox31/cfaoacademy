@@ -8,7 +8,8 @@ import io
 import pytest
 from PIL import Image
 
-from comptes_rendus.models import Appel, HistoriqueAppel, HistoriqueEnAjoutSeul, Inscription, Presence
+import photos
+from comptes_rendus.models import Appel, HistoriqueAppel, HistoriqueEnAjoutSeul, Inscription, Photo, Presence
 
 JOUR = "2026-03-09"
 
@@ -265,12 +266,14 @@ def test_un_depot_est_possible_sur_un_appel_en_cours(client, pdp_fidele, s2602):
     assert c.put(url(s2602), {"revision": 1, "statuts": {i["ZOLA"]: "present"}}, format="json").status_code == 200
 
 
-def test_un_depot_sans_ligne_de_presence_est_introuvable(client, pdp_fidele, s2602, referentiel):
+def test_un_depot_sans_statut_est_refuse(client, pdp_fidele, s2602, referentiel):
     i = ids(s2602)
     c = client("f-a")
-    assert deposer(c, s2602, i["KONE"]).status_code == 404  # pas d'appel du tout
+    r = deposer(c, s2602, i["KONE"])  # pas d'appel du tout
+    assert r.status_code == 409 and r.json()["code"] == "sans_statut"
     c.put(url(s2602), {"revision": 0, "statuts": {i["KONE"]: "absent"}}, format="json")
-    assert deposer(c, s2602, i["ZOLA"]).status_code == 404  # pas de ligne pour ZOLA
+    r = deposer(c, s2602, i["ZOLA"])  # pas de ligne pour ZOLA
+    assert r.status_code == 409 and r.json()["code"] == "sans_statut"
     assert deposer(c, s2602, ids(referentiel["S-2601"])["DUPONT"]).status_code == 404
     assert deposer(c, s2602, "abc").status_code == 404
     assert deposer(c, s2602, i["KONE"], jour="2026-03-14").status_code == 404
@@ -347,3 +350,187 @@ def test_negatif_un_anonyme_est_refuse(anonyme, s2602):
     assert anonyme.post(url(s2602, suffixe="/correction"), {}, format="json").status_code in (401, 403)
     assert anonyme.get(url(s2602, suffixe="/justificatifs/1.jpg")).status_code in (401, 403)
     assert anonyme.delete(url(s2602, suffixe="/justificatifs/1")).status_code in (401, 403)
+
+
+# ── Revue L4 (docs/revues/l4-justificatif.md) ──────────────────────────
+
+def fichiers():
+    return sorted(f.stem for f in photos.PERMANENT.glob("*.jpg"))
+
+
+def test_enregistrer_present_retire_le_justificatif_d_un_appel_en_cours(
+        client, pdp_fidele, s2602, django_capture_on_commit_callbacks):
+    i = ids(s2602)
+    c = client("f-a")
+    c.put(url(s2602), {"revision": 0, "statuts": {i["KONE"]: "absent"}}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        deposer(c, s2602, i["KONE"])
+    assert len(fichiers()) == 1
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.put(url(s2602), {"revision": 1, "statuts": {i["KONE"]: "present"}}, format="json")
+    assert r.status_code == 200
+    kone = next(x for x in r.json()["inscrits"] if x["id"] == i["KONE"])
+    assert kone["justificatif"] is None
+    h = r.json()["historique"][0]
+    assert h["type"] == "justificatif"
+    assert h["changements"] == [{"inscription": i["KONE"], "nom": "KONE Zoé", "action": "retire", "statut": "present"}]
+    assert fichiers() == []
+    assert lire_image(c, s2602, i["KONE"]).status_code == 404
+
+
+def test_enregistrer_un_autre_motif_d_absence_garde_le_justificatif(client, pdp_fidele, s2602):
+    i = ids(s2602)
+    c = client("f-a")
+    c.put(url(s2602), {"revision": 0, "statuts": {i["KONE"]: "absent"}}, format="json")
+    deposer(c, s2602, i["KONE"])
+    r = c.put(url(s2602), {"revision": 1, "statuts": {i["KONE"]: "retard"}}, format="json")
+    assert next(x for x in r.json()["inscrits"] if x["id"] == i["KONE"])["justificatif"] is not None
+
+
+def test_un_absent_de_la_session_recoit_un_justificatif_avant_la_validation(client, pdp_fidele, s2602):
+    i = ids(s2602)
+    Inscription.objects.filter(pk=int(i["KONE"])).update(absent=True)
+    c = client("f-a")
+    r = deposer(c, s2602, i["KONE"])  # aucun appel encore
+    assert r.status_code == 200
+    a = r.json()
+    assert (a["etat"], a["revision"]) == ("en_cours", 0)
+    kone = next(x for x in a["inscrits"] if x["id"] == i["KONE"])
+    assert kone["statut"] == "absent" and kone["justificatif"] is not None
+    # La validation ne double pas sa ligne et garde le justificatif.
+    c.put(url(s2602), {"revision": 0, "statuts": {i["ZOLA"]: "present"}}, format="json")
+    r = c.post(url(s2602, suffixe="/validation"), {"revision": 1}, format="json")
+    assert r.status_code == 200
+    assert Presence.objects.filter(inscription_id=int(i["KONE"])).count() == 1
+    assert next(x for x in r.json()["inscrits"] if x["id"] == i["KONE"])["justificatif"] is not None
+
+
+def test_retirer_efface_l_image_sauf_si_une_photo_de_compte_rendu_la_partage(
+        client, pdp_fidele, s2602, valide, django_capture_on_commit_callbacks):
+    c = client("f-a")
+    with django_capture_on_commit_callbacks(execute=True):
+        deposer(c, s2602, valide["KONE"])
+    ident = Presence.objects.get(inscription_id=int(valide["KONE"])).justificatif
+    Photo.objects.create(owner="f-a", ident=ident)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert retirer(c, s2602, valide["KONE"]).status_code == 200
+    assert fichiers() == [ident]
+    Photo.objects.all().delete()
+    with django_capture_on_commit_callbacks(execute=True):
+        deposer(c, s2602, valide["KONE"])
+        assert retirer(c, s2602, valide["KONE"]).status_code == 200
+    assert fichiers() == []
+
+
+def test_remplacer_efface_l_ancienne_image(client, pdp_fidele, s2602, valide, django_capture_on_commit_callbacks):
+    c = client("f-a")
+    with django_capture_on_commit_callbacks(execute=True):
+        deposer(c, s2602, valide["KONE"], png((10, 10, 10)))
+        deposer(c, s2602, valide["KONE"], png((250, 250, 250)))
+    assert fichiers() == [Presence.objects.get(inscription_id=int(valide["KONE"])).justificatif]
+
+
+def test_un_depot_refuse_ne_laisse_pas_d_image(client, pdp_fidele, s2602, valide, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        r = deposer(client("f-a"), s2602, valide["ZOLA"])  # present
+    assert r.status_code == 409 and r.json()["code"] == "statut"
+    assert fichiers() == []
+
+
+def test_corriger_en_present_efface_l_image(client, pdp_fidele, s2602, valide, django_capture_on_commit_callbacks):
+    c = client("f-a")
+    with django_capture_on_commit_callbacks(execute=True):
+        deposer(c, s2602, valide["KONE"])
+        assert corriger(c, s2602, {valide["KONE"]: "present"}).status_code == 200
+    assert fichiers() == []
+
+
+def test_un_motif_trop_long_est_refuse(client, pdp_fidele, s2602, valide):
+    r = corriger(client("f-a"), s2602, {valide["KONE"]: "retard"}, "x" * 501)
+    assert r.status_code == 400 and r.json()["code"] == "motif"
+    assert corriger(client("f-a"), s2602, {valide["KONE"]: "retard"}, "x" * 500).status_code == 200
+
+
+def test_l_historique_survit_a_la_suppression_de_l_appel(client, pdp_fidele, s2602, valide):
+    corriger(client("f-a"), s2602, {valide["KONE"]: "retard"})
+    Appel.objects.all().delete()
+    h = HistoriqueAppel.objects.get()
+    assert h.appel_id is None and h.session_ref == str(s2602.pk) and h.jour.isoformat() == JOUR
+
+
+# ── Contre-revue passe 2 (J4b, J6b, N1–N3, N6) ─────────────────────────
+
+def _fichier(ident):
+    return photos._chemin(ident)
+
+
+def test_les_refus_du_justificatif_portent_un_code(client, pdp_fidele, s2602, valide):
+    c = client("f-a")
+    r = retirer(c, s2602, valide["KONE"])
+    assert r.status_code == 404 and r.json()["code"] == "introuvable" and r.json()["appel"]["etat"] == "valide"
+    assert deposer(c, s2602, "999999").json()["code"] == "introuvable"
+    assert deposer(c, s2602, valide["KONE"], b"pas une image").json()["code"] == "image"
+    assert deposer(c, s2602, valide["KONE"], b"").json()["code"] == "image"
+
+
+def test_supprimer_la_session_efface_l_image_du_justificatif(client, pdp_fidele, s2602, valide, django_capture_on_commit_callbacks):
+    deposer(client("f-a"), s2602, valide["KONE"])
+    ident = Presence.objects.exclude(justificatif="").get().justificatif
+    assert _fichier(ident)
+    with django_capture_on_commit_callbacks(execute=True):
+        Appel.objects.filter(session=s2602).delete()
+    assert not Presence.objects.exists() and not _fichier(ident)
+
+
+def test_un_effacement_concurrent_est_rattrape_apres_le_depot(client, pdp_fidele, s2602, valide, monkeypatch):
+    from comptes_rendus import appel
+    joindre = appel.AppelJustificatif._joindre
+
+    def puis_effacer(self, *args):
+        r = joindre(self, *args)
+        _fichier(args[-1]).unlink()  # un `_liberer` concurrent est passe avant notre validation
+        return r
+    monkeypatch.setattr(appel.AppelJustificatif, "_joindre", puis_effacer)
+    assert deposer(client("f-a"), s2602, valide["KONE"]).status_code == 200
+    assert _fichier(Presence.objects.exclude(justificatif="").get().justificatif)
+
+
+def test_un_echec_d_effacement_ne_fait_pas_echouer_le_retrait(client, pdp_fidele, s2602, valide, monkeypatch):
+    c = client("f-a")
+    deposer(c, s2602, valide["KONE"])
+    import pathlib
+
+    def refuse(self, missing_ok=False):
+        raise PermissionError("verrouille")
+    monkeypatch.setattr(pathlib.Path, "unlink", refuse)
+    assert retirer(c, s2602, valide["KONE"]).status_code == 200
+    assert not Presence.objects.exclude(justificatif="").exists()
+
+
+def test_une_exception_imprevue_ne_laisse_pas_d_image_orpheline(client, pdp_fidele, s2602, valide, monkeypatch):
+    from comptes_rendus import appel
+
+    def casse(*args, **kwargs):
+        raise RuntimeError("imprevu")
+    monkeypatch.setattr(appel.AppelJustificatif, "_tracer", casse)
+    avant = set(photos.PERMANENT.glob("*.jpg"))
+    c = client("f-a")
+    c.raise_request_exception = False
+    assert deposer(c, s2602, valide["KONE"]).status_code == 500
+    assert set(photos.PERMANENT.glob("*.jpg")) == avant
+    assert not Presence.objects.exclude(justificatif="").exists()
+
+
+def test_une_ligne_vide_d_un_absent_de_session_se_justifie_et_le_garde(client, pdp_fidele, s2602):
+    i = ids(s2602)
+    Inscription.objects.filter(pk=i["KONE"]).update(absent=True)
+    c = client("f-a")
+    c.put(url(s2602), {"revision": 0, "statuts": {i["ZOLA"]: "present"}}, format="json")
+    appel_ = Appel.objects.get()
+    Presence.objects.create(appel=appel_, inscription_id=int(i["KONE"]), statut="")
+    assert deposer(c, s2602, i["KONE"]).status_code == 200
+    Presence.objects.filter(inscription_id=int(i["KONE"])).update(statut="absent")
+    r = c.put(url(s2602), {"revision": appel_.revision, "statuts": {i["KONE"]: ""}}, format="json")
+    assert r.status_code == 200, r.json()
+    assert Presence.objects.get(inscription_id=int(i["KONE"])).statut == ""
+    assert Presence.objects.get(inscription_id=int(i["KONE"])).justificatif

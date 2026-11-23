@@ -95,6 +95,10 @@ describe('messageAppel', () => {
     expect(messageAppel(400, 'jour_a_venir')).toMatch(/jour à venir/)
     expect(messageAppel(400, 'incomplet')).toMatch(/Chaque stagiaire/)
     expect(messageAppel(409, 'appel_valide')).toMatch(/déjà été validé/)
+    expect(messageAppel(409, 'sans_statut')).toMatch(/Enregistrez d’abord le statut/)
+    expect(messageAppel(404, 'introuvable')).toMatch(/n’existe plus/)
+    expect(messageAppel(400, 'image')).toMatch(/photo n’a pas pu être lue/)
+    expect(messageAppel(400, 'motif')).toMatch(/500 caractères/)
   })
   it('a defaut, le statut HTTP', () => {
     expect(messageAppel(403)).toMatch(/ne faites pas l’appel/)

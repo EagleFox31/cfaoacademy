@@ -26,11 +26,14 @@ const MESSAGES = {
   jour_a_venir: 'Un jour à venir ne se valide pas encore.',
   incomplet: 'Chaque stagiaire doit avoir un statut avant la validation.',
   pas_valide: 'Seul un appel validé se corrige.',
-  motif: 'Le motif de la correction est obligatoire (3 caractères au moins).',
+  motif: 'Le motif de la correction est obligatoire (entre 3 et 500 caractères).',
   aucun_changement: 'Aucun statut ne change : rien à corriger.',
   inscrit: 'Ce stagiaire ne fait pas partie de cet appel.',
   statut_inconnu: 'Ce statut n’existe pas.',
   statut: 'Un justificatif ne se joint qu’à un retard ou une absence.',
+  sans_statut: 'Enregistrez d’abord le statut de ce stagiaire, puis joignez le justificatif.',
+  introuvable: 'Ce justificatif ou ce stagiaire n’existe plus : l’appel affiché a été mis à jour.',
+  image: 'La photo n’a pas pu être lue : reprenez-la (format JPEG ou PNG).',
 }
 
 /** Le motif d'un refus, dit comme le formateur le lit. */

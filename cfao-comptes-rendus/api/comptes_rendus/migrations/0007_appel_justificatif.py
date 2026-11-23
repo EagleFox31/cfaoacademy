@@ -41,7 +41,9 @@ class Migration(migrations.Migration):
                 ('type', models.CharField(max_length=15)),
                 ('motif', models.TextField(blank=True, default='')),
                 ('changements', models.JSONField(blank=True, default=list)),
-                ('appel', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='historique', to='comptes_rendus.appel')),
+                ('session_ref', models.CharField(max_length=20)),
+                ('jour', models.DateField()),
+                ('appel', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='historique', to='comptes_rendus.appel')),
             ],
             options={
                 'ordering': ['-le', '-id'],
