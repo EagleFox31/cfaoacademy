@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  aujourdhuiIso, enregistrerAppel, ErreurAppel, garderSaisie, jourCourt, jourParDefaut, lireAppel,
-  lireJours, lireSaisie, messageAppel, oublierSaisie, saisieUtile, tousPresents, validerAppel, vueAppel,
+  adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel,
+  deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie, jourCourt, jourParDefaut,
+  libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
+  retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
 } from './appelQuotidien'
 
 const APPEL = {
@@ -156,5 +158,101 @@ describe('calculs de l’ecran', () => {
   it('formate les dates', () => {
     expect(jourCourt('2026-03-09')).toMatch(/^lun\.? 09\/03$/)
     expect(aujourdhuiIso(new Date(2026, 2, 9, 23, 30))).toBe('2026-03-09')
+  })
+})
+
+describe('correction d’un appel valide', () => {
+  it('changementsCorrection ne garde que les vrais changements', () => {
+    const saisie = { 1: 'present', 2: 'absent', 3: null, 99: 'retard' }
+    expect(changementsCorrection(APPEL.inscrits, saisie)).toEqual([{ id: '2', avant: null, apres: 'absent' }])
+    expect(changementsCorrection(APPEL.inscrits, { 1: 'retard' }))
+      .toEqual([{ id: '1', avant: 'present', apres: 'retard' }])
+    expect(changementsCorrection(undefined, saisie)).toEqual([])
+    expect(changementsCorrection(APPEL.inscrits, undefined)).toEqual([])
+  })
+
+  it('correctionValide exige un changement et un motif de 3 caracteres', () => {
+    const un = [{ id: '1', avant: 'present', apres: 'absent' }]
+    expect(correctionValide(un, 'Erreur')).toBe(true)
+    expect(correctionValide(un, '  ab ')).toBe(false)
+    expect(correctionValide(un, '')).toBe(false)
+    expect(correctionValide([], 'Erreur de saisie')).toBe(false)
+    expect(correctionValide(undefined, 'Erreur de saisie')).toBe(false)
+  })
+
+  it('corrigerAppel envoie la revision, les statuts et le motif', async () => {
+    await corrigerAppel('7', '2026-03-10', 4, { 2: 'absent' }, 'Arrive en retard')
+    expect(appels[0].url).toMatch(/appels\/2026-03-10\/correction$/)
+    expect(appels[0].method).toBe('POST')
+    expect(JSON.parse(appels[0].body)).toEqual({ revision: 4, statuts: { 2: 'absent' }, motif: 'Arrive en retard' })
+  })
+
+  it('les refus de correction se disent clairement', () => {
+    expect(messageAppel(409, 'pas_valide')).toMatch(/Seul un appel validé/)
+    expect(messageAppel(400, 'motif')).toMatch(/motif/)
+    expect(messageAppel(400, 'aucun_changement')).toMatch(/rien à corriger/)
+    expect(messageAppel(400, 'inscrit')).toMatch(/ne fait pas partie/)
+    expect(messageAppel(400, 'statut_inconnu')).toMatch(/n’existe pas/)
+  })
+})
+
+describe('justificatif d’absence', () => {
+  it('peutJustifier : retard et absences seulement', () => {
+    expect(['retard', 'absent', 'absent_excuse'].every(peutJustifier)).toBe(true)
+    expect(peutJustifier('present')).toBe(false)
+    expect(peutJustifier(null)).toBe(false)
+    expect(peutJustifier(undefined)).toBe(false)
+  })
+
+  it('deposerJustificatif envoie l’image telle quelle', async () => {
+    const fichier = new Blob(['x'], { type: 'image/png' })
+    await deposerJustificatif('7', '2026-03-10', '2', fichier)
+    expect(appels[0].url).toMatch(/appels\/2026-03-10\/justificatifs\/2$/)
+    expect(appels[0].method).toBe('PUT')
+    expect(appels[0].body).toBe(fichier)
+    expect(appels[0].headers['Content-Type']).toBe('image/png')
+  })
+
+  it('retirerJustificatif appelle DELETE', async () => {
+    await retirerJustificatif('7', '2026-03-10', '2')
+    expect(appels[0].method).toBe('DELETE')
+    expect(appels[0].url).toMatch(/justificatifs\/2$/)
+  })
+
+  it('un justificatif refuse rend le message du code', async () => {
+    reponse = { status: 409, corps: { code: 'statut' } }
+    const e = await deposerJustificatif('7', '2026-03-10', '1', new Blob(['x'])).catch(x => x)
+    expect(e.message).toMatch(/retard ou une absence/)
+  })
+
+  it('adresseJustificatif termine par .jpg et porte la version', () => {
+    expect(adresseJustificatif('7', '2026-03-10', '2'))
+      .toMatch(/appels\/2026-03-10\/justificatifs\/2\.jpg$/)
+    expect(adresseJustificatif('7', '2026-03-10', '2', '2026-03-10T08:00:00Z'))
+      .toMatch(/justificatifs\/2\.jpg\?v=2026-03-10T08%3A00%3A00Z$/)
+  })
+})
+
+describe('libelleHistorique', () => {
+  it('decrit une correction avec son motif', () => {
+    const entree = {
+      type: 'correction', motif: 'Erreur de saisie',
+      changements: [{ id: '2', nom: 'ZOLA Max', avant: 'absent', apres: 'present', justificatifRetire: true }],
+    }
+    expect(libelleHistorique(entree))
+      .toBe('Correction : ZOLA Max absent → présent (justificatif retiré) — Erreur de saisie')
+  })
+
+  it('decrit un statut vide avant correction', () => {
+    const entree = { type: 'correction', motif: 'Oubli', changements: [{ nom: 'KONE Zoé', avant: null, apres: 'retard' }] }
+    expect(libelleHistorique(entree)).toBe('Correction : KONE Zoé — → en retard — Oubli')
+  })
+
+  it('decrit un justificatif depose, remplace ou retire', () => {
+    const f = action => libelleHistorique({ type: 'justificatif', changements: [{ nom: 'ZOLA Max', action }] })
+    expect(f('depose')).toBe('Justificatif déposé : ZOLA Max')
+    expect(f('remplace')).toBe('Justificatif remplacé : ZOLA Max')
+    expect(f('retire')).toBe('Justificatif retiré : ZOLA Max')
+    expect(libelleHistorique({ type: 'justificatif', changements: [] })).toBe('Justificatif modifié')
   })
 })

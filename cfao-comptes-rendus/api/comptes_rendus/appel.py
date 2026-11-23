@@ -3,21 +3,29 @@
 Un appel par jour de session : le formateur enregistre un statut par
 inscrit (autant de fois qu'il veut), puis le valide. Le serveur seul juge du
 jour : un jour a venir ne se valide pas. Un appel valide ne se modifie plus
-ici (sa correction avec motif est l'objet du lot L4).
+par l'enregistrement : il se corrige par une route a part (lot L4), avec un
+motif et une trace en ajout seul. Une absence ou un retard peut recevoir un
+justificatif photographie (photo re-encodee en JPEG, stockage permanent).
 
 Droits : Cerbos `session_formation`, actions `lire_appel` et `faire_appel`,
-demandees a chaque route avec les formateurs de la session.
+demandees a chaque route avec les formateurs de la session. Lire un
+justificatif releve de `lire_appel` ; le deposer, le retirer ou corriger un
+appel valide, de `faire_appel`.
 """
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.http import FileResponse
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Appel, Presence
+import photos
+from service import CACHE
+
+from .models import Appel, HistoriqueAppel, Presence
 from .referentiel import SESSION, _erreur, _exiger, _permis, _sessions, formateurs_ids, jours_retenus
 from .verrou import nom_de
 
@@ -60,10 +68,12 @@ def appel_json(session, jour, appel=None, peut=False):
     et un stagiaire marque absent de la session y arrive deja « absent ».
     `peutFaire` dit a l'ecran s'il propose la saisie (le serveur refuse de toute facon)."""
     statuts = _statuts(appel) if appel else {}
+    lignes = {p.inscription_id: p for p in appel.presences.all()} if appel else {}
     valide = bool(appel and appel.etat == Appel.VALIDE)
     inscriptions = [i for i in _inscrits(session) if i.pk in statuts] if valide else _inscrits(session)
     inscrits = [{"id": str(i.pk), "nom": i.stagiaire.nom, "prenom": i.stagiaire.prenom, "pays": i.stagiaire.pays,
-                 "statut": (statuts.get(i.pk) or None) if valide else _statut(i, statuts)}
+                 "statut": (statuts.get(i.pk) or None) if valide else _statut(i, statuts),
+                 "justificatif": _justificatif(lignes.get(i.pk))}
                 for i in inscriptions]
     return {
         "session": str(session.pk),
@@ -78,7 +88,17 @@ def appel_json(session, jour, appel=None, peut=False):
         "valideLe": appel.valide_le.isoformat() if appel and appel.valide_le else None,
         "validePar": appel.valide_par_nom if appel else "",
         "peutFaire": peut,
+        "historique": [{"type": h.type, "le": h.le.isoformat(), "auteur": h.auteur_nom, "motif": h.motif,
+                        "changements": h.changements} for h in appel.historique.all()] if appel else [],
     }
+
+
+def _justificatif(ligne):
+    """`{par, le}` si la ligne porte un justificatif, sinon None (l'image se lit par sa route)."""
+    if not ligne or not ligne.justificatif:
+        return None
+    return {"par": ligne.justificatif_par_nom,
+            "le": ligne.justificatif_le.isoformat() if ligne.justificatif_le else None}
 
 
 def _statuts(appel):
@@ -108,7 +128,7 @@ def _appel(session, jour, verrouiller=False):
     qs = Appel.objects.filter(session=session, jour=jour)
     if verrouiller:
         qs = qs.select_for_update()
-    return qs.prefetch_related("presences").first()
+    return qs.prefetch_related("presences", "historique").first()
 
 
 def _refus(message, code, session, jour, appel, statut=409):
@@ -119,6 +139,10 @@ def _refus(message, code, session, jour, appel, statut=409):
 def _revision(donnees):
     revision = donnees.get("revision") if isinstance(donnees, dict) else None
     return revision if isinstance(revision, int) and not isinstance(revision, bool) and revision >= 0 else None
+
+
+def _nom_complet(inscription):
+    return f"{inscription.stagiaire.nom} {inscription.stagiaire.prenom}".strip()
 
 
 class AppelsListe(APIView):
@@ -230,3 +254,157 @@ class AppelValidation(APIView):
             appel.valide_le = timezone.now()
             appel.save()
         return Response(appel_json(session, j, _appel(session, j), True))
+
+
+class AppelCorrection(APIView):
+    """Corrige les statuts d'un appel valide : motif obligatoire, trace en ajout seul."""
+
+    def post(self, request, pk, jour):
+        session, erreur = _session(request, pk, "faire_appel")
+        if erreur:
+            return erreur
+        j = _jour(session, jour)
+        if not j:
+            return _erreur("introuvable", 404)
+        donnees = request.data if isinstance(request.data, dict) else {}
+        revision = _revision(donnees)
+        statuts = donnees.get("statuts")
+        if revision is None or not isinstance(statuts, dict):
+            return _erreur("« revision » et « statuts » sont attendus", 400)
+        motif = donnees.get("motif")
+        motif = motif.strip() if isinstance(motif, str) else ""
+        with transaction.atomic():
+            appel = _appel(session, j, verrouiller=True)
+            if not appel or appel.etat != Appel.VALIDE:
+                return _refus("seul un appel valide se corrige", "pas_valide", session, j, appel)
+            if revision != appel.revision:
+                return _refus("l'appel a change entre-temps", "conflit", session, j, appel)
+            if len(motif) < 3:
+                return _refus("le motif de la correction est obligatoire", "motif", session, j, appel, 400)
+            lignes = {str(p.inscription_id): p for p in appel.presences.select_related("inscription__stagiaire")}
+            for cle, valeur in statuts.items():
+                if cle not in lignes:
+                    return _refus("stagiaire absent de cet appel", "inscrit", session, j, appel, 400)
+                if valeur not in Presence.STATUTS:
+                    return _refus(f"statut inconnu : {valeur}", "statut_inconnu", session, j, appel, 400)
+            modifiees = []
+            for cle, valeur in statuts.items():
+                ligne = lignes[cle]
+                if ligne.statut == valeur:
+                    continue
+                changement = {"inscription": cle, "nom": _nom_complet(ligne.inscription),
+                              "avant": ligne.statut, "apres": valeur}
+                ligne.statut = valeur
+                champs = ["statut"]
+                if valeur == Presence.PRESENT and ligne.justificatif:
+                    _vider_justificatif(ligne)
+                    champs += CHAMPS_JUSTIFICATIF
+                    changement["justificatifRetire"] = True
+                modifiees.append((ligne, champs, changement))
+            if not modifiees:
+                return _refus("aucun statut ne change", "aucun_changement", session, j, appel, 400)
+            for ligne, champs, _ in modifiees:
+                ligne.save(update_fields=champs)
+            appel.revision += 1
+            appel.modifie_par, appel.modifie_par_nom = request.user.id, nom_de(request.user)
+            appel.save()
+            HistoriqueAppel.objects.create(
+                appel=appel, auteur=request.user.id, auteur_nom=nom_de(request.user),
+                type=HistoriqueAppel.CORRECTION, motif=motif, changements=[c for _, _, c in modifiees])
+        return Response(appel_json(session, j, _appel(session, j), True))
+
+
+JUSTIFIABLES = (Presence.RETARD, Presence.ABSENT, Presence.ABSENT_EXCUSE)
+CHAMPS_JUSTIFICATIF = ["justificatif", "justificatif_par", "justificatif_par_nom", "justificatif_le"]
+
+
+def _vider_justificatif(ligne):
+    ligne.justificatif, ligne.justificatif_par, ligne.justificatif_par_nom = "", "", ""
+    ligne.justificatif_le = None
+
+
+def _ligne_justifiable(appel, insc):
+    """La ligne de presence de l'inscrit dans cet appel, ou None."""
+    if not appel or not str(insc).isdigit():
+        return None
+    return (Presence.objects.filter(appel=appel, inscription_id=int(insc))
+            .select_related("inscription__stagiaire").first())
+
+
+class AppelJustificatif(APIView):
+    """Depose, remplace ou retire le justificatif d'une absence ou d'un retard.
+
+    Ne change pas la revision : une saisie en cours chez un collegue n'est pas heurtee."""
+
+    def _tracer(self, request, appel, ligne, action):
+        HistoriqueAppel.objects.create(
+            appel=appel, auteur=request.user.id, auteur_nom=nom_de(request.user),
+            type=HistoriqueAppel.JUSTIFICATIF,
+            changements=[{"inscription": str(ligne.inscription_id), "nom": _nom_complet(ligne.inscription),
+                          "action": action}])
+
+    def put(self, request, pk, jour, insc):
+        session, erreur = _session(request, pk, "faire_appel")
+        if erreur:
+            return erreur
+        j = _jour(session, jour)
+        if not j:
+            return _erreur("introuvable", 404)
+        donnees = request.body
+        with transaction.atomic():
+            appel = _appel(session, j, verrouiller=True)
+            ligne = _ligne_justifiable(appel, insc)
+            if not ligne:
+                return _erreur("introuvable", 404)
+            if ligne.statut not in JUSTIFIABLES:
+                return _refus("un justificatif ne se joint qu'a un retard ou une absence", "statut",
+                              session, j, appel)
+            if not donnees:
+                return _erreur("image attendue", 400)
+            try:
+                sortie = photos.enregistrer(donnees, CACHE)
+            except Exception:  # noqa: BLE001 — fichier illisible
+                return _erreur("image illisible", 400)
+            action = "remplace" if ligne.justificatif else "depose"
+            ligne.justificatif = sortie["id"]
+            ligne.justificatif_par, ligne.justificatif_par_nom = request.user.id, nom_de(request.user)
+            ligne.justificatif_le = timezone.now()
+            ligne.save(update_fields=CHAMPS_JUSTIFICATIF)
+            self._tracer(request, appel, ligne, action)
+        return Response(appel_json(session, j, _appel(session, j), True))
+
+    def delete(self, request, pk, jour, insc):
+        session, erreur = _session(request, pk, "faire_appel")
+        if erreur:
+            return erreur
+        j = _jour(session, jour)
+        if not j:
+            return _erreur("introuvable", 404)
+        with transaction.atomic():
+            appel = _appel(session, j, verrouiller=True)
+            ligne = _ligne_justifiable(appel, insc)
+            if not ligne or not ligne.justificatif:
+                return _erreur("introuvable", 404)
+            _vider_justificatif(ligne)
+            ligne.save(update_fields=CHAMPS_JUSTIFICATIF)
+            self._tracer(request, appel, ligne, "retire")
+        return Response(appel_json(session, j, _appel(session, j), True))
+
+
+class AppelJustificatifImage(APIView):
+    """L'image du justificatif, en lecture (`lire_appel`) ; jamais mise en cache partage."""
+
+    def get(self, request, pk, jour, insc):
+        session, erreur = _session(request, pk, "lire_appel")
+        if erreur:
+            return erreur
+        j = _jour(session, jour)
+        if not j:
+            return _erreur("introuvable", 404)
+        ligne = _ligne_justifiable(_appel(session, j), insc)
+        chemin = photos._chemin(ligne.justificatif, CACHE) if ligne and ligne.justificatif else None
+        if not chemin:
+            return _erreur("introuvable", 404)
+        r = FileResponse(open(chemin, "rb"), content_type="image/jpeg")
+        r["Cache-Control"] = "private, no-cache"
+        return r

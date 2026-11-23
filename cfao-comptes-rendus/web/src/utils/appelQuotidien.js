@@ -1,11 +1,13 @@
 /**
- * L'appel quotidien d'une session (lot L3).
+ * L'appel quotidien d'une session (lots L3 et L4).
  *
  * Le serveur tient l'appel de chaque jour : `revision` pour la concurrence
  * (409 « conflit » si un collegue a enregistre entre-temps), validation
- * definitive, jour a venir non validable. Ce module parle a l'API et garde
- * sur l'appareil les choix pas encore partis : un reseau coupe dans la
- * salle ne fait rien perdre.
+ * definitive, jour a venir non validable. Un appel valide se corrige avec un
+ * motif (trace dans `historique`) ; une absence ou un retard peut recevoir un
+ * justificatif photographie. Ce module parle a l'API et garde sur l'appareil
+ * les choix pas encore partis : un reseau coupe dans la salle ne fait rien
+ * perdre.
  */
 import { adresse } from '../lib/adresse'
 
@@ -23,6 +25,12 @@ const MESSAGES = {
   appel_valide: 'Cet appel a déjà été validé : il ne se modifie plus.',
   jour_a_venir: 'Un jour à venir ne se valide pas encore.',
   incomplet: 'Chaque stagiaire doit avoir un statut avant la validation.',
+  pas_valide: 'Seul un appel validé se corrige.',
+  motif: 'Le motif de la correction est obligatoire (3 caractères au moins).',
+  aucun_changement: 'Aucun statut ne change : rien à corriger.',
+  inscrit: 'Ce stagiaire ne fait pas partie de cet appel.',
+  statut_inconnu: 'Ce statut n’existe pas.',
+  statut: 'Un justificatif ne se joint qu’à un retard ou une absence.',
 }
 
 /** Le motif d'un refus, dit comme le formateur le lit. */
@@ -48,9 +56,9 @@ export class ErreurAppel extends Error {
 
 const racine = session => adresse(`/cr-donnees/sessions/${encodeURIComponent(session)}/appels`)
 
-async function requete(url, options = {}) {
+async function requete(url, { delai = 10000, ...options } = {}) {
   const controle = new AbortController()
-  const minuterie = setTimeout(() => controle.abort(), 10000)
+  const minuterie = setTimeout(() => controle.abort(), delai)
   let r
   try {
     r = await fetch(url, {
@@ -83,6 +91,29 @@ export const enregistrerAppel = (session, jour, revision, statuts) =>
 
 export const validerAppel = (session, jour, revision) =>
   requete(`${racine(session)}/${jour}/validation`, { method: 'POST', body: JSON.stringify({ revision }) })
+
+/** Corrige un appel valide : `statuts` = `{ id: statut }` des seuls changements, `motif` obligatoire. */
+export const corrigerAppel = (session, jour, revision, statuts, motif) =>
+  requete(`${racine(session)}/${jour}/correction`, {
+    method: 'POST', body: JSON.stringify({ revision, statuts, motif }),
+  })
+
+const urlJustificatif = (session, jour, inscription) =>
+  `${racine(session)}/${jour}/justificatifs/${encodeURIComponent(inscription)}`
+
+/** Depose (ou remplace) le justificatif : le corps est l'image elle-meme. Delai large : une photo de telephone est lourde. */
+export const deposerJustificatif = (session, jour, inscription, fichier) =>
+  requete(urlJustificatif(session, jour, inscription), {
+    method: 'PUT', body: fichier, delai: 60000,
+    headers: { 'Content-Type': fichier?.type || 'application/octet-stream' },
+  })
+
+export const retirerJustificatif = (session, jour, inscription) =>
+  requete(urlJustificatif(session, jour, inscription), { method: 'DELETE' })
+
+/** L'adresse de l'image du justificatif ; `version` (date du depot) evite une copie perimee apres remplacement. */
+export const adresseJustificatif = (session, jour, inscription, version = '') =>
+  `${urlJustificatif(session, jour, inscription)}.jpg${version ? `?v=${encodeURIComponent(version)}` : ''}`
 
 // ── Les choix pas encore envoyes, gardes sur l'appareil ─────────────────
 
@@ -136,6 +167,37 @@ export function tousPresents(appel, saisie) {
     if (!i.statut) suite[i.id] = 'present'
   }
   return suite
+}
+
+/** Les statuts qui changent vraiment par rapport a l'appel du serveur : `[{ id, avant, apres }]`. Un statut vide n'est pas une correction. */
+export function changementsCorrection(inscrits, saisie) {
+  return (inscrits || [])
+    .filter(i => saisie && i.id in saisie && saisie[i.id] && saisie[i.id] !== (i.statut || null))
+    .map(i => ({ id: i.id, avant: i.statut || null, apres: saisie[i.id] }))
+}
+
+/** Une correction s'envoie avec au moins un changement et un motif de 3 caracteres. */
+export const correctionValide = (changements, motif) =>
+  Array.isArray(changements) && changements.length > 0 && String(motif || '').trim().length >= 3
+
+/** Un justificatif se joint a un retard ou une absence (excusee ou non). */
+export const peutJustifier = statut => statut === 'retard' || statut === 'absent' || statut === 'absent_excuse'
+
+const ACTIONS_JUSTIFICATIF = { depose: 'déposé', remplace: 'remplacé', retire: 'retiré' }
+const minuscule = statut => (LIBELLE_STATUT[statut] || '—').toLowerCase()
+
+/** Une ligne de l'historique en une phrase courte (auteur et date s'affichent a part). */
+export function libelleHistorique(entree) {
+  const changements = Array.isArray(entree?.changements) ? entree.changements : []
+  if (entree?.type === 'justificatif') {
+    return changements
+      .map(c => `Justificatif ${ACTIONS_JUSTIFICATIF[c.action] || 'modifié'} : ${c.nom}`)
+      .join(' ; ') || 'Justificatif modifié'
+  }
+  const corps = changements
+    .map(c => `${c.nom} ${minuscule(c.avant)} → ${minuscule(c.apres)}${c.justificatifRetire ? ' (justificatif retiré)' : ''}`)
+    .join(', ')
+  return `Correction : ${corps}${entree?.motif ? ` — ${entree.motif}` : ''}`
 }
 
 /** Le jour ouvert par defaut : aujourd'hui s'il fait partie de la session, sinon le dernier jour passe, sinon le premier. */

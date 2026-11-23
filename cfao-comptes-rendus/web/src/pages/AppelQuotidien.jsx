@@ -5,9 +5,10 @@ import { chargerSession } from '../data/sessionsReferentiel'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import {
-  aujourdhuiIso, enregistrerAppel, garderSaisie, jourCourt, jourLong, jourParDefaut,
-  LIBELLE_STATUT, lireAppel, lireJours, lireSaisie, oublierSaisie, saisieUtile, STATUTS,
-  tousPresents, validerAppel, vueAppel,
+  adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel,
+  deposerJustificatif, enregistrerAppel, garderSaisie, jourCourt, jourLong, jourParDefaut,
+  LIBELLE_STATUT, libelleHistorique, lireAppel, lireJours, lireSaisie, oublierSaisie, peutJustifier,
+  retirerJustificatif, saisieUtile, STATUTS, tousPresents, validerAppel, vueAppel,
 } from '../utils/appelQuotidien'
 import '../styles/compte-rendu.css'
 import '../styles/appel.css'
@@ -28,6 +29,9 @@ const heure = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short',
  * les choix, « Valider l'appel » les envoie et fige le jour. Les choix pas
  * encore partis restent sur l'appareil (reseau coupe, page rechargee).
  * Le serveur decide seul des droits et du jour : l'ecran relaie ses refus.
+ * Un appel valide se corrige (« Corriger l'appel » : statuts + motif) ; un
+ * retard ou une absence reçoit un justificatif photographie ; l'historique
+ * des corrections et des justificatifs se deplie sous la liste.
  */
 export default function AppelQuotidien() {
   useEnHautDePage('Appel')
@@ -41,6 +45,10 @@ export default function AppelQuotidien() {
   const [message, setMessage] = useState(null)
   const [envoi, setEnvoi] = useState(false)
   const [erreurPage, setErreurPage] = useState(null)
+  const [edition, setEdition] = useState(false)
+  const [correction, setCorrection] = useState({})
+  const [motif, setMotif] = useState('')
+  const [justifEnCours, setJustifEnCours] = useState(null)
 
   const jour = jourDemande || jourParDefaut(jours, aujourdhuiIso())
 
@@ -64,6 +72,9 @@ export default function AppelQuotidien() {
     setAppel(undefined)
     setMessage(null)
     setErreurPage(null)
+    setEdition(false)
+    setCorrection({})
+    setMotif('')
     lireAppel(session, jour)
       .then(a => {
         if (!actif) return
@@ -88,7 +99,16 @@ export default function AppelQuotidien() {
   const lecture = valide || appel?.peutFaire === false
   const enAttente = useMemo(() => saisieUtile(appel, saisie), [appel, saisie])
   const nbEnAttente = Object.keys(enAttente).length
-  const vue = useMemo(() => vueAppel(appel, enAttente), [appel, enAttente])
+  const vue = useMemo(
+    () => vueAppel(appel, edition ? correction : enAttente), [appel, edition, correction, enAttente])
+  // Les statuts de l'appel tel que le serveur le tient (un justificatif se rattache a celui-la).
+  const enregistres = useMemo(
+    () => Object.fromEntries((appel?.inscrits || []).map(i => [i.id, i])), [appel])
+  const changements = useMemo(
+    () => changementsCorrection(appel?.inscrits, correction), [appel, correction])
+  const lignesChangees = useMemo(() => new Set(changements.map(c => c.id)), [changements])
+  const peutCorriger = valide && appel?.peutFaire === true
+  const choixOuverts = !lecture || edition
 
   const changerSaisie = suite => {
     setSaisie(suite)
@@ -96,14 +116,74 @@ export default function AppelQuotidien() {
   }
 
   const choisir = (id, statut) => {
-    if (lecture || envoi) return
-    changerSaisie({ ...saisie, [id]: statut })
+    if (envoi) return
+    if (edition) setCorrection({ ...correction, [id]: statut })
+    else if (!lecture) changerSaisie({ ...saisie, [id]: statut })
   }
 
   const refus = e => {
     if (e.appel) setAppel(e.appel)
     if (e.code === 'appel_valide') changerSaisie({})
+    if (e.code === 'pas_valide') setEdition(false)
     setMessage({ ton: 'erreur', texte: e.message })
+  }
+
+  const ouvrirCorrection = () => {
+    setCorrection({})
+    setMotif('')
+    setMessage(null)
+    setEdition(true)
+  }
+
+  const fermerCorrection = () => {
+    setEdition(false)
+    setCorrection({})
+    setMotif('')
+  }
+
+  const enregistrerCorrection = async () => {
+    if (!correctionValide(changements, motif)) return
+    setEnvoi(true)
+    try {
+      const statuts = Object.fromEntries(changements.map(c => [c.id, c.apres]))
+      setAppel(await corrigerAppel(session, jour, appel.revision, statuts, motif.trim()))
+      fermerCorrection()
+      setMessage({ ton: 'ok', texte: 'Correction enregistrée.' })
+    } catch (e) {
+      refus(e)
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  const justifier = async (id, fichier) => {
+    if (!fichier) return
+    setJustifEnCours(id)
+    setMessage(null)
+    try {
+      setAppel(await deposerJustificatif(session, jour, id, fichier))
+      setMessage({ ton: 'ok', texte: 'Justificatif enregistré.' })
+    } catch (e) {
+      refus(e.statut === 404
+        ? Object.assign(e, { message: 'Enregistrez d’abord le statut de ce stagiaire, puis joignez le justificatif.' })
+        : e)
+    } finally {
+      setJustifEnCours(null)
+    }
+  }
+
+  const retirerJustif = async (id, nom) => {
+    if (!window.confirm(`Retirer le justificatif de ${nom} ?`)) return
+    setJustifEnCours(id)
+    setMessage(null)
+    try {
+      setAppel(await retirerJustificatif(session, jour, id))
+      setMessage({ ton: 'ok', texte: 'Justificatif retiré.' })
+    } catch (e) {
+      refus(e)
+    } finally {
+      setJustifEnCours(null)
+    }
   }
 
   // Envoie les choix en attente ; rend l'appel du serveur.
@@ -223,17 +303,17 @@ export default function AppelQuotidien() {
                 <ul className="cr-appel-liste">
                   {vue.inscrits.map(i => {
                     const nom = `${i.nom} ${i.prenom}`.trim()
+                    const justif = enregistres[i.id]?.justificatif || null
+                    const justifiable = !edition && peutJustifier(enregistres[i.id]?.statut)
+                    const occupe = justifEnCours === i.id
+                    const changee = edition ? lignesChangees.has(i.id) : i.modifie
                     return (
-                      <li key={i.id} className={`cr-appel-ligne${i.modifie ? ' cr-appel-ligne--modifiee' : ''}`}>
+                      <li key={i.id} className={`cr-appel-ligne${changee ? ' cr-appel-ligne--modifiee' : ''}`}>
                         <div className="cr-appel-nom">
                           <strong>{nom}</strong>
                           {i.pays && <small>{i.pays}</small>}
                         </div>
-                        {lecture ? (
-                          <span className={`cr-appel-statut cr-appel-statut--${i.statut || 'vide'}`}>
-                            {LIBELLE_STATUT[i.statut] || '—'}
-                          </span>
-                        ) : (
+                        {choixOuverts ? (
                           <div className="cr-appel-choix" role="radiogroup" aria-label={`Statut de ${nom}`}>
                             {STATUTS.map(s => (
                               <button key={s.cle} type="button" role="radio"
@@ -245,11 +325,95 @@ export default function AppelQuotidien() {
                               </button>
                             ))}
                           </div>
+                        ) : (
+                          <span className={`cr-appel-statut cr-appel-statut--${i.statut || 'vide'}`}>
+                            {LIBELLE_STATUT[i.statut] || '—'}
+                          </span>
+                        )}
+                        {justifiable && (justif || appel.peutFaire) && (
+                          <div className="cr-appel-justif">
+                            {justif ? (
+                              <>
+                                <a className="cr-appel-justif-lien" target="_blank" rel="noreferrer"
+                                  href={adresseJustificatif(session, jour, i.id, justif.le)}>
+                                  Voir le justificatif
+                                </a>
+                                <small>déposé par {justif.par || '—'} le {heure(justif.le)}</small>
+                              </>
+                            ) : (
+                              <small>Aucun justificatif</small>
+                            )}
+                            {appel.peutFaire && (
+                              <span className="cr-appel-justif-actions">
+                                <label className={`cr-btn cr-btn--ghost cr-btn--petit${occupe ? ' cr-btn--inactif' : ''}`}>
+                                  {occupe ? 'Envoi…' : justif ? 'Remplacer' : 'Joindre un justificatif'}
+                                  <input type="file" accept="image/*" className="cr-appel-fichier"
+                                    disabled={occupe || envoi}
+                                    aria-label={`${justif ? 'Remplacer' : 'Joindre'} le justificatif de ${nom}`}
+                                    onChange={e => {
+                                      const f = e.target.files?.[0]
+                                      e.target.value = ''
+                                      justifier(i.id, f)
+                                    }} />
+                                </label>
+                                {justif && (
+                                  <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit"
+                                    disabled={occupe || envoi} onClick={() => retirerJustif(i.id, nom)}>
+                                    Retirer
+                                  </button>
+                                )}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </li>
                     )
                   })}
                 </ul>
+              )}
+
+              {appel && peutCorriger && !edition && (
+                <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit cr-appel-corriger"
+                  disabled={envoi} onClick={ouvrirCorrection}>
+                  Corriger l’appel
+                </button>
+              )}
+
+              {appel && edition && (
+                <div className="cr-appel-correction">
+                  <label htmlFor="cr-appel-motif"><strong>Motif de la correction</strong></label>
+                  <textarea id="cr-appel-motif" rows={2} maxLength={500} value={motif}
+                    placeholder="Pourquoi corriger cet appel ? (obligatoire)"
+                    onChange={e => setMotif(e.target.value)} />
+                  <small>
+                    {changements.length
+                      ? `${changements.length} statut${changements.length > 1 ? 's' : ''} modifié${changements.length > 1 ? 's' : ''}.`
+                      : 'Choisissez le nouveau statut des stagiaires concernés.'}
+                  </small>
+                  <div className="cr-appel-actions">
+                    <button type="button" className="cr-btn cr-btn--ghost" disabled={envoi} onClick={fermerCorrection}>
+                      Annuler
+                    </button>
+                    <button type="button" className="cr-btn cr-btn--primary"
+                      disabled={envoi || !correctionValide(changements, motif)} onClick={enregistrerCorrection}>
+                      Enregistrer la correction
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {appel?.historique?.length > 0 && (
+                <details className="cr-appel-historique">
+                  <summary>Historique ({appel.historique.length})</summary>
+                  <ul>
+                    {appel.historique.map((h, n) => (
+                      <li key={`${h.le}-${n}`}>
+                        <span>{libelleHistorique(h)}</span>
+                        <small>{h.auteur || '—'} · {heure(h.le)}</small>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </div>
           )}

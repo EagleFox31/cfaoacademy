@@ -282,6 +282,43 @@ class Presence(models.Model):
     # suppression de la session emporte tout.
     inscription = models.ForeignKey(Inscription, on_delete=models.RESTRICT, related_name="presences")
     statut = models.CharField(max_length=15, blank=True, default="")
+    # Justificatif d'absence ou de retard (lot L4) : identifiant d'une photo du
+    # stockage permanent, avec qui l'a depose et quand.
+    justificatif = models.CharField(max_length=16, blank=True, default="")
+    justificatif_par = models.CharField(max_length=128, blank=True, default="")
+    justificatif_par_nom = models.CharField(max_length=160, blank=True, default="")
+    justificatif_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["appel", "inscription"], name="presence_unique")]
+
+
+class HistoriqueAppel(models.Model):
+    """Une correction d'appel valide ou un depot/retrait de justificatif : qui, quand, pourquoi.
+
+    Ajout seul, comme `HistoriqueCompteRendu`.
+    `changements` : [{"inscription", "nom", "avant", "apres"}] pour une correction,
+    [{"inscription", "nom", "action"}] pour un justificatif.
+    """
+    CORRECTION, JUSTIFICATIF = "correction", "justificatif"
+
+    appel = models.ForeignKey(Appel, on_delete=models.CASCADE, related_name="historique")
+    auteur = models.CharField(max_length=128)
+    auteur_nom = models.CharField(max_length=160, blank=True, default="")
+    le = models.DateTimeField(auto_now_add=True, db_index=True)
+    type = models.CharField(max_length=15)
+    motif = models.TextField(blank=True, default="")
+    changements = models.JSONField(default=list, blank=True)
+
+    objects = _HistoriqueQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-le", "-id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise HistoriqueEnAjoutSeul("historique en ajout seul")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise HistoriqueEnAjoutSeul("historique en ajout seul")

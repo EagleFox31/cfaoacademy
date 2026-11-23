@@ -435,3 +435,61 @@ Accès depuis l'accueil et la carte de session. Jetons et composants du module e
   fuseau des sites `CR_FUSEAU_APPEL` = `Africa/Douala` ; un stagiaire marqué absent de la session arrive
   « Absent » dans l'appel ; lecteur et superadmin voient l'appel en lecture seule.
 - Preuves : pytest 507, Cerbos 470, vitest 235, build /cr/, Playwright 390 px sur ESSAI-2611 : 21/21.
+
+## 17. Cadrage du lot L4 — justificatif d'absence et correction d'un appel validé (23/11/2026)
+
+### Besoin
+
+Un appel validé se fige (L3). Il faut pouvoir : (1) le **corriger** après coup (stagiaire arrivé en retard,
+erreur de saisie) avec un **motif** et une trace ; (2) joindre à une absence ou un retard un **justificatif**
+photographié au téléphone (certificat, mot d'employeur).
+
+### Existant réutilisé
+
+- `Appel`/`Presence` (L3, `models.py`), révision anti-conflit, `appel_json`, route par jour.
+- Photos : `rendu/photos.py` `enregistrer()` ré-encode en JPEG ≤ 1600 px et range dans le stockage
+  **permanent** (`CR_DONNEES/photos`), hors du cache : le ménage des aperçus (`*.png` du cache) ne les touche pas.
+- Historique en ajout seul : modèle de `HistoriqueCompteRendu` (`_HistoriqueQuerySet`).
+- Cerbos `session_formation` : `lire_appel` / `faire_appel` (aucune action nouvelle).
+
+### Options comparées
+
+| Option | Pour | Contre |
+|---|---|---|
+| A. Rouvrir l'appel (repasse « en cours ») puis revalider | Réutilise l'écran L3 | Perd la date de validation ; pas de motif ; appel « ouvert » visible par tous |
+| **B. Correction directe d'un appel validé, motif obligatoire, historique** | Reste validé ; trace qui/quand/pourquoi/avant→après | Une route et un mode d'édition de plus |
+| C. Justificatif comme pièce jointe générique (fichier quelconque) | Accepte les PDF | Fichiers non maîtrisés (taille, contenu) ; affichage mobile difficile |
+| **D. Justificatif = photo ré-encodée en JPEG** | Code photo existant, poids maîtrisé, contenu assaini | Un PDF doit être photographié |
+
+Choix : **B + D**.
+
+### Règles retenues
+
+- Correction : appel validé uniquement ; motif ≥ 3 caractères ; au moins un statut changé ; aucun statut vidé ;
+  seulement les inscrits de l'appel ; révision + 1 ; l'appel reste validé. Une ligne `HistoriqueAppel`
+  (auteur, date, motif, changements `{nom, avant, après}`).
+- Justificatif : déposable sur une ligne dont le statut **enregistré** est retard, absent ou absent excusé,
+  que l'appel soit en cours ou validé ; remplaçable, retirable ; chaque dépôt/retrait est tracé dans l'historique.
+  Ne change pas la révision (ne heurte pas une saisie en cours). Passer la ligne à « présent » par correction
+  retire le justificatif (tracé).
+- Lecture du justificatif sous `lire_appel` ; dépôt, retrait et correction sous `faire_appel` (défaut **à valider**).
+- L'image n'est pas effacée du disque au retrait (identifiant par empreinte, partageable).
+
+### Impacts et risques
+
+- Données : migration 0007 (champs justificatif sur `Presence`, table `HistoriqueAppel`), sans reprise.
+- Sécurité : PEP sur chaque route ; image ré-encodée (aucun fichier brut servi) ; tests négatifs
+  (lecteur, formateur d'une autre session, technique).
+- Taille : corps limité à 25 Mo (gateway et Django), réduit à ≤ 1600 px à la réception.
+- Données personnelles : un justificatif peut être médical ; servi en `private, no-cache`, jamais dans le rapport.
+
+### Points à trancher (défauts appliqués, **à valider**)
+
+1. Qui corrige : les mêmes que ceux qui font l'appel (formateurs de la session, admin référentiel).
+2. Justificatif photo seulement (pas de PDF).
+3. Durée de conservation des justificatifs (aucune purge pour l'instant).
+
+### Étapes L4
+
+1. Modèle + migration 0007 ; 2. API correction / justificatif + tests négatifs ; 3. écran (« Corriger l'appel »,
+« Justificatif » / « Voir », historique) + vitest ; 4. revue, Playwright 390 px, commit.
