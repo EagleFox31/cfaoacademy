@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from core.authz import cerbos
 
 from . import import_referentiel
+from .assiduite import assiduites
 from .models import Brouillon, Formation, Inscription
 from .models import Session as SessionFormation
 
@@ -169,15 +170,20 @@ def _avancement_des_sessions(sessions):
 
 # ── Forme JSON d'une session ───────────────────────────────────────────
 
-def _participants(session):
+def _participants(session, assiduite=None):
+    """Les stagiaires de la session ; `assiduite` : {inscription_id: assiduité} déjà calculée, sinon lue ici."""
+    if assiduite is None:
+        assiduite = assiduites([session])[session.pk]
     inscriptions = sorted(session.inscriptions.all(),
                           key=lambda i: (i.stagiaire.nom, i.stagiaire.prenom, i.pk))
     return [{"id": str(i.pk), "nom": i.stagiaire.nom, "prenom": i.stagiaire.prenom,
-             "pays": i.stagiaire.pays, "absent": i.absent, "present": not i.absent}
+             "pays": i.stagiaire.pays, "absent": i.absent, "present": not i.absent,
+             "assiduite": assiduite.get(i.pk)}
             for i in inscriptions]
 
 
-def session_json(session, avancement=None, aujourdhui=None):
+def session_json(session, avancement=None, aujourdhui=None, assiduite=None):
+    """`assiduite` : {inscription_id: assiduité} de la session, calculée une fois pour toute une liste."""
     formation = session.formation
     c, valide = avancement or (0, False)
     animations = list(session.animations.all())
@@ -197,7 +203,7 @@ def session_json(session, avancement=None, aujourdhui=None):
         "seuil": formation.seuil if formation else 70,
         "statut": statut(c, valide, session.fin, aujourdhui),
         "completion": c,
-        "participants": _participants(session),
+        "participants": _participants(session, assiduite),
     }
 
 
@@ -257,7 +263,9 @@ class SessionsListe(APIView):
                                [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in candidates], "read")
         visibles = [s for s in candidates if lisibles.get(str(s.pk))]
         avancement = _avancement_des_sessions(visibles)
-        return Response({"sessions": [session_json(s, avancement.get(str(s.pk))) for s in visibles]})
+        assiduite = assiduites(visibles)
+        return Response({"sessions": [session_json(s, avancement.get(str(s.pk)), assiduite=assiduite[s.pk])
+                                      for s in visibles]})
 
 
 def _session_visible(request, pk):
@@ -352,12 +360,23 @@ def referentiel_impose(existant):
     return existant is None or session_liee(existant.contenu) is not None
 
 
+def _aligner_sur_appel(ligne, assiduite):
+    """Presence et assiduite d'un participant d'apres l'appel ; sans jour releve, la presence reste telle quelle."""
+    if assiduite and assiduite["jours"]:
+        ligne["present"] = assiduite["presences"] > 0
+        ligne["assiduite"] = dict(assiduite)
+    else:
+        ligne.pop("assiduite", None)
+
+
 def reimposer(contenu, session):
     """Le contenu du brouillon, avec les donnees du referentiel reimposees.
 
     Le serveur fait foi pour la formation, les dates, le lieu, le nombre de
     journees (celui de la session, `JOURS_MAX` au plus) et l'identite des
-    stagiaires ; notes, appreciations, presence et textes restent ceux du formateur.
+    stagiaires ; notes, appreciations et textes restent ceux du formateur, ainsi que la
+    presence, sauf si l'appel a releve le stagiaire : la presence est alors
+    celle de l'appel (au moins une presence) et l'assiduite est reportee.
     Le seuil et le type de compte rendu ne sont pas reimposes : le referentiel
     ne fait que les preremplir, le formateur peut les changer.
     Leve `StagiaireHorsSession` si un participant n'est pas inscrit.
@@ -380,6 +399,7 @@ def reimposer(contenu, session):
         raise StagiaireHorsSession("participants invalides")
 
     inscriptions = list(session.inscriptions.all())
+    assiduite = assiduites([session])[session.pk]
     par_id = {str(i.pk): i for i in inscriptions}
     par_nom = {}
     for i in inscriptions:
@@ -399,13 +419,17 @@ def reimposer(contenu, session):
             raise StagiaireHorsSession("stagiaire en double")
         vus.add(inscription.pk)
         s = inscription.stagiaire
-        resultat.append({**p, "id": p.get("id") if _rempli(p.get("id")) else str(inscription.pk),
-                         "nom": s.nom, "prenom": s.prenom, "pays": s.pays})
+        ligne = {**p, "id": p.get("id") if _rempli(p.get("id")) else str(inscription.pk),
+                 "nom": s.nom, "prenom": s.prenom, "pays": s.pays}
+        _aligner_sur_appel(ligne, assiduite.get(inscription.pk))
+        resultat.append(ligne)
     for i in inscriptions:
         if i.pk not in vus:
-            resultat.append({"id": str(i.pk), "nom": i.stagiaire.nom, "prenom": i.stagiaire.prenom,
-                             "pays": i.stagiaire.pays, "present": not i.absent,
-                             "entreeBrut": "", "sortieTheoBrut": "", "sortiePratBrut": "",
-                             "appreciation": ""})
+            ligne = {"id": str(i.pk), "nom": i.stagiaire.nom, "prenom": i.stagiaire.prenom,
+                     "pays": i.stagiaire.pays, "present": not i.absent,
+                     "entreeBrut": "", "sortieTheoBrut": "", "sortiePratBrut": "",
+                     "appreciation": ""}
+            _aligner_sur_appel(ligne, assiduite.get(i.pk))
+            resultat.append(ligne)
     sortie["participants"] = resultat
     return sortie

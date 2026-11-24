@@ -1,6 +1,7 @@
 import { BAREMES } from './baremeCfao'
 import { MENTIONS, CRITERES_FORMATION, CRITERES_ACCUEIL } from './satisfactionCfao'
 import { chargerClasseur } from './chargerClasseur'
+import { presentSaufAppel } from './assiduite'
 
 /**
  * Relit un classeur d'evaluation — celui qu'exporte l'etape 2, ou un
@@ -289,7 +290,7 @@ export function appliquerEvaluation(brouillon, stagiaires) {
     })
     if (change) remplaces++
     const k = participants.findIndex(x => x.id === p.id)
-    participants[k] = { ...p, ...notes, ...(modules.length ? { notesModules } : {}), present: true }
+    participants[k] = { ...p, ...notes, ...(modules.length ? { notesModules } : {}), present: presentSaufAppel(p) }
     if (Object.keys(s.reponses).length) satisfaction[p.id] = { ...satisfaction[p.id], ...s.reponses }
   })
   return { participants, satisfaction, reconnus, ajoutes, remplaces }

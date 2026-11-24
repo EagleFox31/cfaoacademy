@@ -510,3 +510,67 @@ Choix : **B + D**.
   échec d'effacement ou exception imprévue sans 500 ni fichier orphelin ; statut effectif (ligne vide d'un
   absent de session = absent) ; aller-retour de jour sans réponse tardive appliquée.
 - Preuves : pytest 568, vitest 247, build /cr/, Playwright 390 px sur ESSAI-2611 : 21/21 (après passe 2).
+
+## 18. Cadrage du lot L5 — assiduité et reprise dans le rapport (23/11/2026)
+
+### Besoin
+
+L'appel (L3/L4) dit qui était là chaque jour ; le compte rendu garde à part une case « présent » par
+stagiaire (`participants[].present`), pré-remplie par `Inscription.absent`. Deux sources peuvent se
+contredire. L5 : (1) calculer l'assiduité de chaque stagiaire à partir des appels ; (2) en faire la source
+unique de la présence du compte rendu ; (3) la reprendre dans le rapport.
+
+### Existant
+
+- `Appel` (état `valide`), `Presence.statut` ; statut effectif : ligne vide d'un absent de session = absent.
+- `referentiel.reimposer()` réécrit, à chaque enregistrement d'un compte rendu lié, ce qui vient du
+  référentiel ; la copie de l'écran reprend la version corrigée (`surveillerReprise`).
+- `present !== false` filtre les stagiaires partout (résultats, fiches, notes, page 4 du rapport).
+- Page 4 du modèle : tableau « Nom complet | Pays », une ligne répétée par stagiaire présent.
+
+### Options
+
+| Option | Pour | Contre |
+|---|---|---|
+| A. L'écran calcule l'assiduité en lisant les appels | Rien côté serveur | Calcul en double, le rapport dépend de l'écran ouvert |
+| **B. Le serveur calcule et l'impose au compte rendu (`reimposer`) et à la session** | Une seule règle, testée côté serveur ; même chemin que l'identité des stagiaires | La case « présent » n'est plus libre dès qu'un appel est validé |
+| C. Reprise en texte (phrase dans le bilan) | Aucun changement du modèle | Réécrit un texte du formateur (refusé) |
+| **D. Colonne « Assiduité » dans le tableau de la page 4** | Lisible, une valeur par stagiaire, sans comparaison | Modèle modifié ; colonne à retirer sans appel |
+
+Choix : **B + D**.
+
+### Règles retenues (défauts **à valider**)
+
+- Seuls les appels **validés** comptent. Par stagiaire : jours relevés (appels validés où il a un statut
+  effectif), présences (présent + retard), retards, absences, absences excusées.
+- Présence au compte rendu : dès qu'un stagiaire a au moins un jour relevé, `present` = au moins une
+  présence ; la case est alors grisée « d'après l'appel ». Sans jour relevé : règle actuelle (case libre).
+- Rapport : colonne « Assiduité » = « 4 / 5 jours » (« dont 1 retard » si besoin) ; colonne retirée quand
+  aucun stagiaire n'a de jour relevé (session sans appel validé, anciens comptes rendus).
+- Aucun taux ni ordre entre stagiaires (pas de classement).
+
+### Impacts et risques
+
+- Pas de migration (calcul à la volée, une requête par session ou liste de sessions).
+- Modèle PPTX : une colonne ajoutée page 4 (largeurs réparties) ; retrait générique d'une colonne au rendu.
+- Risque : appel validé après le dernier enregistrement du compte rendu → l'écran aligne le brouillon à
+  l'ouverture (si modifiable) ; le serveur le refait à l'enregistrement suivant.
+
+### Étapes L5
+
+1. `assiduite.py` (calcul) + `reimposer` + `session_json` ; pytest.
+2. Écran : alignement à l'ouverture, case grisée et « n / m j » ; vitest.
+3. Rapport : colonne du modèle, `{stagiaire_assiduite}`, retrait de colonne ; tests rendu + vitest.
+4. Vérification : pytest, vitest, build, essai 5186, revue.
+
+### Réalisé L5 (24/11/2026)
+
+- Serveur : `assiduite.py` calcule, par stagiaire, jours relevés, présences, retards, absences (dont
+  excusées) sur les appels validés des jours retenus, en quatre requêtes ; `reimposer` aligne la présence
+  sur l'appel à chaque enregistrement et reporte l'assiduité ; la liste des sessions la fournit.
+- Écran : le brouillon se cale sur l'appel le plus récent (marqueur `maj`), case « présent » grisée et
+  mention « D'après l'appel : n / m j » ; les imports ne forcent plus la présence d'un stagiaire relevé.
+- Rapport : colonne « Assiduité » (`{stagiaire_assiduite}`) dans le modèle, retirée quand aucun stagiaire
+  n'est relevé (`@sans_colonnes`).
+- Revue `docs/revues/l5-assiduite.md` : 4 écarts corrigés, contre-revue sans nouvel écart.
+- Preuves : pytest 592, vitest 264, build, essai 5186 6/6.

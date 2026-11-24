@@ -12,6 +12,7 @@ import {
 } from './certification'
 import { seuilDe } from './baremeCfao'
 import { formateurInitial } from './formateurParDefaut'
+import { libelleAssiduiteRapport } from './assiduite'
 
 /**
  * Le lien entre les pages de l'assistant et les diapositives du modele.
@@ -268,15 +269,25 @@ function formateurDe(b, session) {
   }
 }
 
-/** Les stagiaires presents, une ligne chacun : nom complet et pays. */
+/** Les stagiaires presents, une ligne chacun : nom complet, pays et assiduite. */
 function lignesStagiaires(b) {
   return (b.participants || [])
     .filter(p => p.present !== false)
     .map(p => ({
       '{stagiaire_nom}': [p.prenom, p.nom].filter(Boolean).join(' '),
       '{stagiaire_pays}': p.pays || '',
+      '{stagiaire_assiduite}': libelleAssiduiteRapport(p.assiduite) || '',
     }))
     .filter(l => l['{stagiaire_nom}'])
+}
+
+/**
+ * La colonne « Assiduite » du tableau des participants n'a de sens que si
+ * un appel a releve au moins un stagiaire present : sinon le service la retire.
+ */
+function colonnesSansAssiduite(b) {
+  const releve = (b.participants || []).some(p => p.present !== false && libelleAssiduiteRapport(p.assiduite))
+  return releve ? {} : { '@sans_colonnes': ['{stagiaire_assiduite}'] }
 }
 
 /** Le portrait et la photo de groupe, chacun dans son emplacement. */
@@ -379,6 +390,7 @@ export function valeursDrapeaux(brouillon, session, synthese, page, refsPhotos) 
     // par stagiaire present, que le service repete.
     ...formateurDe(b, session),
     '@lignes': { '{stagiaire_nom}': lignesStagiaires(b) },
+    ...colonnesSansAssiduite(b),
 
     // La page courante, quand c'est une fiche, surcharge les drapeaux
     // communs : le modele repete la meme diapositive par stagiaire.

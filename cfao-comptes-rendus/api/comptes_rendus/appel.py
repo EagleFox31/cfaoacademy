@@ -28,6 +28,7 @@ from rest_framework.views import APIView
 import photos
 from service import CACHE
 
+from .assiduite import statut_effectif
 from .models import Appel, HistoriqueAppel, Photo, Presence
 from .referentiel import SESSION, _erreur, _exiger, _permis, _sessions, formateurs_ids, jours_retenus
 from .verrou import nom_de
@@ -62,9 +63,7 @@ def _statut(inscription, statuts):
     return statuts.get(inscription.pk) or (Presence.ABSENT if inscription.absent else None)
 
 
-def _effectif(statut, inscription):
-    """Le statut que l'ecran montre : une ligne vide d'un stagiaire absent de la session vaut Â« absent Â»."""
-    return statut or (Presence.ABSENT if inscription.absent else "")
+_effectif = statut_effectif
 
 
 def peut_faire(request, session):

@@ -1,3 +1,5 @@
+import { libelleAssiduite } from '../../utils/assiduite'
+
 /**
  * Verification de la liste des participants.
  *
@@ -16,7 +18,8 @@ export default function CrParticipants({ brouillon, maj }) {
   function basculer(id) {
     maj({
       participants: participants.map(p =>
-        p.id === id ? { ...p, present: p.present === false } : p),
+        // Releve par l'appel : la case n'est plus libre.
+        p.id === id && !p.assiduite?.jours ? { ...p, present: p.present === false } : p),
     })
   }
 
@@ -80,8 +83,10 @@ export default function CrParticipants({ brouillon, maj }) {
                     type="checkbox"
                     checked={p.present !== false}
                     onChange={() => basculer(p.id)}
+                    disabled={Boolean(p.assiduite?.jours)}
+                    title={p.assiduite?.jours ? `D'après l'appel : ${libelleAssiduite(p.assiduite)}` : undefined}
                     aria-label={`${p.prenom} ${p.nom} présent`}
-                    style={{ width: 17, height: 17, accentColor: 'var(--red)', cursor: 'pointer' }}
+                    style={{ width: 17, height: 17, accentColor: 'var(--red)', cursor: p.assiduite?.jours ? 'default' : 'pointer' }}
                   />
                 </td>
                 <td>
@@ -96,6 +101,9 @@ export default function CrParticipants({ brouillon, maj }) {
                     <div className="cr-name">
                       {p.prenom} {p.nom}
                     </div>
+                  )}
+                  {p.assiduite?.jours > 0 && (
+                    <small className="cr-assiduite">D'après l'appel : {libelleAssiduite(p.assiduite)}</small>
                   )}
                 </td>
                 <td>

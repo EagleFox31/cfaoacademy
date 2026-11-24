@@ -127,3 +127,29 @@ describe('photo du stagiaire sur sa fiche', () => {
     expect(valeursDrapeaux(cert, null, {}, fiche, { p1: 'f00d' })['@photos'][27]).toBeUndefined()
   })
 })
+
+describe('assiduité sur la page des participants', () => {
+  const stagiaires = (...liste) => ({ participants: liste })
+  const kone = { id: 's1', prenom: 'Awa', nom: 'KONE', pays: 'Côte d’Ivoire' }
+  const zola = { id: 's2', prenom: 'Max', nom: 'ZOLA', pays: 'Cameroun' }
+  const releve = { jours: 5, presences: 4, retards: 1, absences: 1, excusees: 0 }
+
+  it('ajoute le libellé d’assiduité à la ligne de chaque stagiaire relevé', () => {
+    const v = valeursDrapeaux(stagiaires({ ...kone, assiduite: releve }, zola), null, {}, { cle: 'participants' }, {})
+    const lignes = v['@lignes']['{stagiaire_nom}']
+    expect(lignes.map(l => l['{stagiaire_assiduite}'])).toEqual(['4 / 5 jours, dont 1 retard', ''])
+    expect(v['@sans_colonnes']).toBeUndefined()
+  })
+
+  it('demande le retrait de la colonne quand aucun appel n’a relevé les présents', () => {
+    const v = valeursDrapeaux(stagiaires(kone, zola), null, {}, { cle: 'participants' }, {})
+    expect(v['@sans_colonnes']).toEqual(['{stagiaire_assiduite}'])
+  })
+
+  it('ignore l’assiduité d’un stagiaire non présent', () => {
+    const absent = { ...kone, present: false, assiduite: { ...releve, presences: 0 } }
+    const v = valeursDrapeaux(stagiaires(absent, zola), null, {}, { cle: 'participants' }, {})
+    expect(v['@lignes']['{stagiaire_nom}'].map(l => l['{stagiaire_nom}'])).toEqual(['Max ZOLA'])
+    expect(v['@sans_colonnes']).toEqual(['{stagiaire_assiduite}'])
+  })
+})

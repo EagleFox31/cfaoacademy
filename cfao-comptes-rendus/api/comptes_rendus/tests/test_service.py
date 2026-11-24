@@ -6,7 +6,8 @@ import zipfile
 import pytest
 
 import service
-from service import VIDE, colorer, lignes_de, repeter_lignes, retirer_lignes, substituer
+from service import (VIDE, colorer, lignes_de, repeter_lignes, retirer_colonnes, retirer_lignes,
+                     substituer)
 
 
 def run(texte):
@@ -105,6 +106,65 @@ class TestLignesRepetees:
     def test_retire_les_lignes_designees(self):
         xml = '<a:tr h="1"><a:t>{a}</a:t></a:tr><a:tr h="1"><a:t>{b}</a:t></a:tr>'
         assert retirer_lignes(xml, ['{b}']) == '<a:tr h="1"><a:t>{a}</a:t></a:tr>'
+
+
+def tableau_a_trois_colonnes(avec_fusion=False):
+    """Un tableau Nom | Pays | Assiduite : un en-tete, une ligne porteuse des drapeaux."""
+    def ligne(*textes):
+        return '<a:tr h="300000">' + ''.join(case(t) for t in textes) + '</a:tr>'
+    grille = ('<a:tblGrid><a:gridCol w="3000000"><a:extLst/></a:gridCol>'
+              '<a:gridCol w="1500000"/><a:gridCol w="1500000"/></a:tblGrid>')
+    en_tete = ligne('Nom complet', 'Pays', 'Assiduité')
+    if avec_fusion:
+        en_tete = en_tete.replace('<a:tc>', '<a:tc gridSpan="2">', 1)
+    return ('<a:tbl>' + grille + en_tete
+            + ligne('{stagiaire_nom}', '{stagiaire_pays}', '{stagiaire_assiduite}') + '</a:tbl>')
+
+
+class TestRetirerColonnes:
+    REPERE = ['{stagiaire_assiduite}']
+
+    def test_retire_la_colonne_de_la_grille_et_de_chaque_ligne(self):
+        sortie = retirer_colonnes(tableau_a_trois_colonnes(), self.REPERE)
+        assert sortie.count('<a:gridCol') == 2
+        lignes = re.findall(r'<a:tr .*?</a:tr>', sortie, re.S)
+        assert len(lignes) == 2 and all(l.count('<a:tc>') == 2 for l in lignes)
+        assert 'Assiduité' not in sortie and '{stagiaire_assiduite}' not in sortie
+        assert '{stagiaire_nom}' in sortie and '{stagiaire_pays}' in sortie
+
+    def test_redistribue_la_largeur_sans_changer_le_total(self):
+        sortie = retirer_colonnes(tableau_a_trois_colonnes(), self.REPERE)
+        largeurs = [int(w) for w in re.findall(r'<a:gridCol w="(\d+)"', sortie)]
+        assert largeurs == [4000000, 2000000]
+
+    def test_la_somme_reste_exacte_malgre_les_arrondis(self):
+        xml = (tableau_a_trois_colonnes().replace('w="3000000"', 'w="2999999"')
+               .replace('w="1500000"/>', 'w="1500001"/>'))
+        sortie = retirer_colonnes(xml, ['{stagiaire_pays}'])
+        assert sum(int(w) for w in re.findall(r'<a:gridCol w="(\d+)"', sortie)) == 2999999 + 2 * 1500001
+
+    def test_sans_la_cle_la_colonne_reste(self):
+        xml = tableau_a_trois_colonnes()
+        assert retirer_colonnes(xml, []) == xml
+        assert substituer(xml, {}) == xml
+        assert retirer_colonnes(xml, ['{autre}']) == xml
+
+    def test_un_tableau_a_cellules_fusionnees_n_est_pas_touche(self):
+        xml = tableau_a_trois_colonnes(avec_fusion=True)
+        assert retirer_colonnes(xml, self.REPERE) == xml
+
+    def test_substituer_la_retire_avant_de_repeter_les_lignes(self):
+        cadre = ('<p:graphicFrame><p:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="600000"/></p:xfrm>'
+                 + tableau_a_trois_colonnes() + '</p:graphicFrame>')
+        lignes = [{'{stagiaire_nom}': 'Awa K.', '{stagiaire_pays}': 'CI'},
+                  {'{stagiaire_nom}': 'Max Z.', '{stagiaire_pays}': 'CM'}]
+        sortie = substituer(cadre, {'@sans_colonnes': self.REPERE,
+                                    '@lignes': {'{stagiaire_nom}': lignes}})
+        assert sortie.count('<a:gridCol') == 2
+        assert sortie.count('<a:tr ') == 3
+        assert all(l.count('<a:tc>') == 2 for l in re.findall(r'<a:tr .*?</a:tr>', sortie, re.S))
+        assert 'Awa K.' in sortie and 'Max Z.' in sortie and 'CM' in sortie
+        assert '{stagiaire_assiduite}' not in sortie
 
 
 def test_lignes_de_replie_mot_a_mot():

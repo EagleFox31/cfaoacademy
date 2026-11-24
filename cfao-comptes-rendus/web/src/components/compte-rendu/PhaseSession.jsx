@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { periodeLongue } from '../../utils/compteRendu'
+import { libelleAssiduite } from '../../utils/assiduite'
 import CarteCompteRendu, { BadgeCompteRendu, BadgeStatutSession, carteDeSession } from './CarteCompteRendu'
 import Consigne from './Consigne'
 import FiltresSessions from './FiltresSessions'
@@ -508,7 +509,8 @@ function ListeParticipants({ brouillon, maj, modifiable, verrouille = false }) {
   function basculer(id) {
     maj({
       participants: participants.map(p =>
-        p.id === id ? { ...p, present: p.present === false } : p),
+        // Releve par l'appel : la case n'est plus libre.
+        p.id === id && !p.assiduite?.jours ? { ...p, present: p.present === false } : p),
     })
   }
 
@@ -562,8 +564,10 @@ function ListeParticipants({ brouillon, maj, modifiable, verrouille = false }) {
                   <td>
                     <input type="checkbox" checked={p.present !== false}
                       onChange={() => basculer(p.id)}
+                      disabled={Boolean(p.assiduite?.jours)}
+                      title={p.assiduite?.jours ? `D'après l'appel : ${libelleAssiduite(p.assiduite)}` : undefined}
                       aria-label={`${p.prenom} ${p.nom} présent`}
-                      style={{ width: 17, height: 17, accentColor: 'var(--red)', cursor: 'pointer' }} />
+                      style={{ width: 17, height: 17, accentColor: 'var(--red)', cursor: p.assiduite?.jours ? 'default' : 'pointer' }} />
                   </td>
                   <td>
                     {(modifiable || p.ajoute) ? (
@@ -573,6 +577,9 @@ function ListeParticipants({ brouillon, maj, modifiable, verrouille = false }) {
                         })} />
                     ) : (
                       <span className="cr-name">{p.prenom} {p.nom}</span>
+                    )}
+                    {p.assiduite?.jours > 0 && (
+                      <small className="cr-assiduite">D'après l'appel : {libelleAssiduite(p.assiduite)}</small>
                     )}
                   </td>
                   <td>

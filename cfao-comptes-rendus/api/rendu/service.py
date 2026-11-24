@@ -173,6 +173,69 @@ def retirer_lignes(xml, ancres):
         lambda m: '' if any(a in m.group(0) for a in ancres) else m.group(0), xml)
 
 
+RE_TABLEAU = re.compile(r'<a:tbl>.*?</a:tbl>', re.S)
+RE_GRILLE = re.compile(r'<a:tblGrid>.*?</a:tblGrid>', re.S)
+RE_COLONNE = re.compile(r'<a:gridCol w="(\d+)"(?:/>|>.*?</a:gridCol>)', re.S)
+RE_CELLULE = re.compile(r'<a:tc(?: [^>]*)?>.*?</a:tc>', re.S)
+
+
+def retirer_colonnes(xml, reperes):
+    """Retire d'un tableau la colonne dont une cellule porte l'un des `reperes`.
+
+    La colonne disparait de la grille et de chaque ligne ; sa largeur est
+    redistribuee sur les autres, au prorata, de sorte que le tableau garde
+    la meme largeur totale. S'applique avant `repeter_lignes`, qui repete la
+    ligne porteuse avec les colonnes restantes.
+
+    Un tableau a cellules fusionnees, ou dont une ligne n'a pas autant de
+    cellules que la grille n'a de colonnes, reste tel quel.
+    """
+    if not reperes:
+        return xml
+
+    def sur_tableau(m):
+        tableau = m.group(0)
+        grille = RE_GRILLE.search(tableau)
+        lignes = RE_LIGNE.findall(tableau)
+        if not grille or not lignes or 'gridSpan=' in tableau or 'hMerge=' in tableau:
+            return tableau
+        colonnes = list(RE_COLONNE.finditer(grille.group(0)))
+        cellules = [RE_CELLULE.findall(ligne) for ligne in lignes]
+        if any(len(c) != len(colonnes) for c in cellules):
+            return tableau
+        retirees = {k for ligne in cellules for k, c in enumerate(ligne)
+                    if any(r in c for r in reperes)}
+        if not retirees or len(retirees) >= len(colonnes):
+            return tableau
+
+        largeurs = [int(c.group(1)) for c in colonnes]
+        total = sum(largeurs)
+        gardees = [k for k in range(len(colonnes)) if k not in retirees]
+        reste = sum(largeurs[k] for k in gardees)
+        nouvelles = {k: round(largeurs[k] * total / reste) for k in gardees}
+        nouvelles[gardees[-1]] += total - sum(nouvelles.values())
+
+        def sur_grille(g):
+            vues = iter(range(len(colonnes)))
+
+            def sur_colonne(c):
+                k = next(vues)
+                if k in retirees:
+                    return ''
+                return c.group(0).replace(f'w="{c.group(1)}"', f'w="{nouvelles[k]}"', 1)
+            return RE_COLONNE.sub(sur_colonne, g.group(0))
+
+        def sur_ligne(ligne):
+            vues = iter(range(len(colonnes)))
+            return RE_CELLULE.sub(
+                lambda c: '' if next(vues) in retirees else c.group(0), ligne.group(0))
+
+        tableau = RE_GRILLE.sub(sur_grille, tableau, count=1)
+        return RE_LIGNE.sub(sur_ligne, tableau)
+
+    return RE_TABLEAU.sub(sur_tableau, xml)
+
+
 def retirer_paragraphes(xml, textes):
     """Retire les paragraphes dont le texte entier est l'un de `textes`.
 
@@ -497,6 +560,7 @@ def substituer(xml, valeurs):
     xml = marquer(xml, valeurs.get('@marquage'))
     xml = ancrer_objectifs(xml)
     xml = colorer(xml, valeurs.get('@couleurs'))
+    xml = retirer_colonnes(xml, valeurs.get('@sans_colonnes') or [])
     xml = repeter_lignes(xml, valeurs.get('@lignes') or {},
                          valeurs.get('@etendre') or ())
     xml = repeter(xml, {c: v for c, v in valeurs.items() if isinstance(v, list)})

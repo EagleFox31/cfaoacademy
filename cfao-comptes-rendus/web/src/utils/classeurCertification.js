@@ -4,6 +4,7 @@ import { periodeLongue } from './compteRendu'
 import { periodeCourte } from './exportEvaluation'
 import { chargerClasseur } from './chargerClasseur'
 import { normaliser, paysDe, reconnaitre, valeurDe } from './importEvaluation'
+import { presentSaufAppel } from './assiduite'
 
 /**
  * Le classeur des resultats d'une certification.
@@ -571,7 +572,7 @@ export function appliquerCertification(brouillon, lu) {
     if (s.valides != null) e.valides = String(Math.round(s.valides))
     if (s.statut) e.statut = s.statut
     const k = participants.findIndex(x => x.id === p.id)
-    participants[k] = { ...p, notesModules: notes, elearning: e, present: true }
+    participants[k] = { ...p, notesModules: notes, elearning: e, present: presentSaufAppel(p) }
   })
   return { modules, participants, reconnus, ajoutes, remplaces }
 }

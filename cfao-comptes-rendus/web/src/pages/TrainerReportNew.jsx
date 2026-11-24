@@ -24,6 +24,7 @@ import PhaseStructure from '../components/compte-rendu/PhaseStructure'
 import PhaseVerification from '../components/compte-rendu/PhaseVerification'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import { LectureSeule, enLectureSeule } from '../components/compte-rendu/lectureSeule'
+import { alignerSurAppel } from '../utils/assiduite'
 import '../styles/compte-rendu.css'
 
 /**
@@ -345,6 +346,20 @@ export default function TrainerReportNew() {
       || (sessionApi?.id === brouillon.sessionId ? sessionApi : null)
     return lieeAuReferentiel ? sessionDepuisBrouillon(brouillon, connue) : connue || null
   }, [brouillon, sessions, sessionApi, lieeAuReferentiel])
+
+  // L'appel fait foi pour la presence : un brouillon ouvert (local ou serveur) se cale
+  // sur les appels valides plus recents que lui (marqueur `maj`) ; jamais de retour
+  // en arriere, donc rejouable a chaque changement sans boucle d'enregistrement.
+  const participantsSession = useMemo(() => {
+    if (brouillon.manuel || !lieeAuReferentiel) return null
+    const connue = sessions.find(s => s.id === brouillon.sessionId)
+      || (sessionApi?.id === brouillon.sessionId ? sessionApi : null)
+    return connue?.participants || null
+  }, [brouillon.manuel, brouillon.sessionId, sessions, sessionApi, lieeAuReferentiel])
+  useEffect(() => {
+    if (lectureSeule || !participantsSession) return
+    setBrouillon(b => alignerSurAppel(b, participantsSession))
+  }, [lectureSeule, participantsSession, brouillon.participants])
 
   const certification = estCertification(brouillon)
   const synthese = useMemo(
