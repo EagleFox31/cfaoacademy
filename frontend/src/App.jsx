@@ -27,6 +27,7 @@ const CleRepartition = lazy(() => import('./pages/portal/CleRepartition.jsx'))
 const CompetencyBulletin = lazy(() => import('./pages/portal/CompetencyBulletin.jsx'))
 const DpsBrandCompetencyDetail = lazy(() => import('./pages/portal/DpsBrandCompetencyDetail.jsx'))
 const CenterProfilePortalsDetail = lazy(() => import('./pages/portal/CenterProfilePortalsDetail.jsx'))
+const CenterOffresPoleDetail = lazy(() => import('./pages/portal/CenterOffresPoleDetail.jsx'))
 const DpsTierCompetencyDetail = lazy(() => import('./pages/portal/DpsTierCompetencyDetail.jsx'))
 const DpsTechnicianPifDetail = lazy(() => import('./pages/portal/DpsTechnicianPifDetail.jsx'))
 const KiTeamgpDetail = lazy(() => import('./pages/portal/KiTeamgpDetail.jsx'))
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/portail/competences/:brandId" element={<DpsBrandCompetencyDetail />} />
           <Route path="/portail/niveaux/:tierId" element={<DpsTierCompetencyDetail />} />
           <Route path="/portail/centre/portails" element={<CenterProfilePortalsDetail />} />
+          <Route path="/portail/centre/offres/:pole" element={<CenterOffresPoleDetail />} />
           <Route path="/portail/mes-propositions" element={<MesPropositions />} />
           <Route path="/portail/teamgp" element={<KiTeamgpDetail />} />
           <Route path="/portail/technicien/:technicianId/pif" element={<DpsTechnicianPifDetail />} />

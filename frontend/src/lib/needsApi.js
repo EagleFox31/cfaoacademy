@@ -10,4 +10,6 @@ const http = createClient(BASE)
 export const needsApi = {
   /** Campagnes de recueil, paginées : `{ next, previous, results: [{ id, year, label, status, opens_at, closes_at }] }`. */
   campaigns: () => http.get('/campaigns'),
+  /** Catalogue d'une campagne, filtré par Cerbos côté serveur : `[{ code, title, title_en, level_label, family_key, brand_code, brand_label, sort_order, … }]`. */
+  catalog: id => http.get(`/campaigns/${encodeURIComponent(id)}/catalog`),
 }

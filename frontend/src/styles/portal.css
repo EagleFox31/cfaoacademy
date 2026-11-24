@@ -7656,6 +7656,15 @@ section:nth-of-type(even) .portal-results-subsection-brand .portal-brand-logo--s
   margin-top: auto; /* libellé sur une ou deux lignes : les chiffres restent sur la même ligne */
 }
 
+/* « 457 / 1 656 » : le total en petit et gris, puis une barre fine de la part atteinte.
+   Couleur neutre : un taux bas en cours d'année n'est pas une alerte. */
+.portal-kpi-total { font-size: 0.6em; font-weight: 600; letter-spacing: 0; color: var(--muted, #6b7280); }
+.portal-kpi-barre { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.portal-kpi-barre--vide { visibility: hidden; } /* garde les chiffres de la rangée alignés */
+.portal-kpi-barre-piste { flex: 1; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+.portal-kpi-barre-piste > span { display: block; height: 100%; border-radius: 2px; background: var(--navy); }
+.portal-kpi-barre-part { font-size: 11px; font-weight: 600; color: var(--muted, #6b7280); white-space: nowrap; line-height: 1; }
+
 .portal-team-member-subcard-bar {
   display: flex;
   align-items: center;

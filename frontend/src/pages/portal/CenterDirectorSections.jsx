@@ -6,10 +6,11 @@ import PvCard from '../../components/PvCard'
 import PortalConstructionMedia from '../../components/PortalConstructionMedia.jsx'
 import PortalIconMedia from '../../components/PortalIconMedia.jsx'
 import PortalCardKpis from '../../components/PortalCardKpis.jsx'
-import HomeOfferSections from '../../components/HomeOfferSections.jsx'
 import { planningApi } from '../../lib/planningApi.js'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { lienPlanning, PAGE_PORTAILS_CENTRE } from '../../utils/planningAccess.js'
+import { lienPlanning, PAGE_OFFRES_CENTRE, PAGE_PORTAILS_CENTRE } from '../../utils/planningAccess.js'
+import useCatalogueNeeds from '../../hooks/useCatalogueNeeds.js'
+import { POLES_OFFRES, regrouperParPole, resumePole } from '../../utils/polesOffres.js'
 import { versBesoins } from '../../utils/urlBesoins.js'
 import cartographie from '../../data/academy/pays-cartographie.json'
 
@@ -66,6 +67,7 @@ export function anneeDuResume(r) {
     places: r.seats,
     offertes: r.seats_offered,
     taux: r.fill_rate,
+    contractuel: r.contractual ?? null,
   }
 }
 
@@ -128,6 +130,66 @@ function Etat({ statut, t }) {
 export const GRILLE_RAIL = 'pv-grid--rail pv-grid--stretch'
 
 const aSuivre = t =><span className="portal-status-chip todo">{t.chip_follow}</span>
+
+/** Ouvre une page de détail en gardant la carte d'origine pour l'animation d'entrée. */
+const ouvrirDetail = (navigate, chemin) => e => {
+  const r = e?.currentTarget?.getBoundingClientRect?.()
+  navigate(chemin, { state: { originRect: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null } })
+}
+
+/**
+ * Offres de formation : une carte par pôle, lue dans le catalogue de cfao-needs
+ * (campagne la plus récente). Un pôle sans formation le dit, sans lien.
+ */
+function OffresParPole({ t }) {
+  const navigate = useNavigate()
+  const { statut, annee, lignes } = useCatalogueNeeds()
+  const poles = regrouperParPole(lignes)
+  const catalogue = texte => texte.replace('{year}', annee ?? '')
+  return (
+    <Section id="offres" t={t}>
+      {statut === 'chargement' && <PortalSectionSkeleton cols={4} count={6} ariaLabel={t.loading_cards} />}
+      {statut === 'erreur' && <p className="portal-empty-panel" role="alert">{t.dir_offres_erreur}</p>}
+      {statut === 'vide' && <p className="portal-empty-panel">{t.dir_offres_catalogue_vide}</p>}
+      {statut === 'pret' && (
+        <PortalStaggerGrid className={GRILLE_RAIL}>
+          {POLES_OFFRES.map(({ id }) => {
+            const { formations, marques } = resumePole(poles[id])
+            const titre = t[`dir_offres_pole_${id}`]
+            return (
+              <div key={id} className="portal-card-anchor" data-testid={`offres-${id}`}>
+                {formations ? (
+                  <PvCard
+                    cardMedia={<PortalIconMedia icon="offres" tone="done" />}
+                    kicker={<span className="portal-status-chip open">{catalogue(t.dir_offres_catalogue)}</span>}
+                    title={titre}
+                    meta={
+                      <PortalCardKpis
+                        items={[
+                          { value: formations, label: t.kpi_trainings },
+                          ...(marques ? [{ value: marques, label: t.kpi_brands }] : []),
+                        ]}
+                      />
+                    }
+                    cta={t.dir_offres_cta}
+                    onClick={ouvrirDetail(navigate, `${PAGE_OFFRES_CENTRE}/${id}`)}
+                    corner
+                  />
+                ) : (
+                  <PvCard
+                    cardMedia={<PortalIconMedia icon="offres" tone="closed" />}
+                    title={titre}
+                    meta={catalogue(t.dir_offres_aucune)}
+                  />
+                )}
+              </div>
+            )
+          })}
+        </PortalStaggerGrid>
+      )}
+    </Section>
+  )
+}
 
 /**
  * Les rubriques annuelles du centre de formation. Directeur : les sept, dans
@@ -197,7 +259,10 @@ export default function CenterDirectorSections({ t, access, sections = SECTIONS_
                     items={[
                       // Périmètre attendu, comme la carte des besoins : 35 pendant le recueil, la clé une fois close.
                       { value: paysAttendus(a, a), label: t.kpi_branches },
-                      { value: a.places, label: t.kpi_seats },
+                      // Contractuel connu : l'écart au contrat (« 457 / 1 656 » et sa barre) ; sinon les places seules.
+                      a.contractuel
+                        ? { value: a.places, total: a.contractuel, label: t.kpi_seats_contractual, barre: true }
+                        : { value: a.places, label: t.kpi_seats },
                     ]}
                   />
                 }
@@ -210,7 +275,7 @@ export default function CenterDirectorSections({ t, access, sections = SECTIONS_
         </PortalStaggerGrid>
       </Section>}
 
-      {avec('offres') && <HomeOfferSections backdrop={false} />}
+      {avec('offres') && <OffresParPole t={t} />}
 
       {['calendrier', 'rapports'].filter(avec).map(id => (
         <Section key={id} id={id} t={t}>
@@ -304,10 +369,7 @@ export default function CenterDirectorSections({ t, access, sections = SECTIONS_
                   title={t.dir_plateforme_portails}
                   meta={t.dir_plateforme_portails_meta}
                   cta={t.dir_plateforme_portails_cta}
-                  onClick={e => {
-                    const r = e?.currentTarget?.getBoundingClientRect?.()
-                    navigate(PAGE_PORTAILS, { state: { originRect: r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null } })
-                  }}
+                  onClick={ouvrirDetail(navigate, PAGE_PORTAILS)}
                   corner
                 />
               ) : (

@@ -111,9 +111,10 @@ describe('portail du centre de formation', () => {
   it('une année du résumé serveur : chiffres repris tels quels, sans calcul', () => {
     expect(anneeDuResume(LIGNE)).toEqual({
       annee: 2027, gelee: false, statut: 'DRAFT', repondu: 8, connus: 35, besoins: 727,
-      places: 135, offertes: 180, taux: 75,
+      places: 135, offertes: 180, taux: 75, contractuel: null,
     })
     expect(anneeDuResume({ ...LIGNE, status: 'FROZEN' }).gelee).toBe(true)
+    expect(anneeDuResume({ ...LIGNE, contractual: 1656 }).contractuel).toBe(1656)
   })
 
   it('pays attendus : tout le périmètre Academy pendant le recueil, la clé du pôle une fois clos', () => {

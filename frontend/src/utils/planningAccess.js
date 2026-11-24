@@ -55,11 +55,15 @@ export const PAGE_PORTAILS_CENTRE = '/portail/centre/portails'
 /** Suivi de ses propositions de modification (directeur du centre, superadmin). */
 export const PAGE_MES_PROPOSITIONS = '/portail/mes-propositions'
 
-/** Pages du portail ouvertes à un compte du centre seul : sa vitrine, la clé de répartition, les portails des profils, ses propositions. */
+/** Offres de formation d'un pôle (directeur du centre) : `${PAGE_OFFRES_CENTRE}/<pôle>`. */
+export const PAGE_OFFRES_CENTRE = '/portail/centre/offres'
+
+/** Pages du portail ouvertes à un compte du centre seul : sa vitrine, la clé de répartition, les portails des profils, les offres par pôle, ses propositions. */
 export function pageCentreAutorisee(pathname = '') {
   return pathname === '/portail' || pathname === '/portail/'
     || pathname === PLANNING_HOME || pathname.startsWith(`${PLANNING_HOME}/`)
     || pathname === PAGE_PORTAILS_CENTRE
+    || pathname.startsWith(`${PAGE_OFFRES_CENTRE}/`)
     || pathname === PAGE_MES_PROPOSITIONS
 }
 

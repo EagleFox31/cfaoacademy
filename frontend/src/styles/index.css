@@ -6546,6 +6546,16 @@ section:nth-of-type(even) .card-carousel--peek.card-carousel--can-scroll-left::b
 .mes-prop-ligne.is-en_ligne td, .mes-prop-ligne.is-non_retenue td { background: #fafafa; }
 .mes-prop-vide { margin: 8px 0 0; color: #475569; }
 
+/* Offres de formation d'un pôle (pages/portal/CenterOffresPoleDetail.jsx) : un tableau par marque. */
+.offres-pole-table { table-layout: fixed; }
+.offres-pole-table th:nth-child(1), .offres-pole-table td:nth-child(1) { width: 14%; }
+.offres-pole-table th:last-child, .offres-pole-table td:last-child { width: 16%; }
+.offres-pole-table thead th:first-child { border-top-left-radius: 15px; }
+.offres-pole-table thead th:last-child { border-top-right-radius: 15px; }
+.offres-pole-table tbody tr:last-child td:first-child { border-bottom-left-radius: 15px; }
+.offres-pole-table tbody tr:last-child td:last-child { border-bottom-right-radius: 15px; }
+.offres-pole-code { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .nav-user-menu-option {
   display: flex;
   align-items: center;
