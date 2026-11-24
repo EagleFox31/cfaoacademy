@@ -28,7 +28,7 @@ from .needs_lines import resolved_needs, sync_needs_lines
 
 log = logging.getLogger(__name__)
 
-FIELDS = ("status", "answered", "known", "needs", "seats", "seats_offered", "fill_rate")
+FIELDS = ("status", "answered", "known", "needs", "seats", "seats_offered", "fill_rate", "contractual")
 _LOCK_NAMESPACE = 0x5945  # verrou consultatif Postgres : (espace, année)
 
 
@@ -43,6 +43,8 @@ def synthese(g: dict, keys) -> dict:
     # Places du devis : celles des sessions du classeur et, tant que la clé n'est pas gelée,
     # les sessions « fiche » (places vertes et bleues des fiches besoins, `sheet_sessions`).
     seats = g["total_seats"] or 0
+    # Contractuel (colonne C de la vue ABC) : techniciens que le contrat impose ; None sans aucune donnée.
+    techs = [r["technicians"] for r in g.get("rows", []) if r.get("technicians") is not None]
     return {
         "status": g["status"],
         "answered": codes("answered"),
@@ -52,6 +54,7 @@ def synthese(g: dict, keys) -> dict:
         "seats_offered": seats_offered,
         # Arrondi à l'entier le plus proche, demi vers le haut.
         "fill_rate": math.floor(seats * 100 / seats_offered + 0.5) if seats_offered else None,
+        "contractual": sum(techs) if techs else None,
     }
 
 

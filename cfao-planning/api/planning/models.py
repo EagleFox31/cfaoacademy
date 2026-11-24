@@ -706,6 +706,7 @@ class YearSummary(models.Model):
     seats = models.IntegerField()
     seats_offered = models.IntegerField(null=True, blank=True)
     fill_rate = models.IntegerField(null=True, blank=True)  # % places / places offertes
+    contractual = models.IntegerField(null=True, blank=True)  # techniciens du contrat (needs, colonne Y)
     computed_at = models.DateTimeField()
 
     class Meta:

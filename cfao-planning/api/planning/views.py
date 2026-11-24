@@ -543,7 +543,7 @@ class YearSummaryView(APIView):
         return Response({"years": [
             {"year": r.year, "status": r.status, "answered": r.answered, "known": r.known,
              "needs": r.needs, "seats": r.seats, "seats_offered": r.seats_offered,
-             "fill_rate": r.fill_rate, "computed_at": r.computed_at}
+             "fill_rate": r.fill_rate, "contractual": r.contractual, "computed_at": r.computed_at}
             for r in rows]})
 
 

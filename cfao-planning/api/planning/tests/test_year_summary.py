@@ -234,8 +234,10 @@ def test_synthese_compte_une_filiale_une_fois():
                        {"answered": ["cm"], "known": ["cm", "ga"]}]}
     keys = [type("K", (), {"seats_offered": 8})(), type("K", (), {"seats_offered": None})()]
     assert synthese(g, keys) == {"status": "DRAFT", "answered": 2, "known": 4, "needs": 3, "seats": 7,
-                                 "seats_offered": 8, "fill_rate": 88}
+                                 "seats_offered": 8, "fill_rate": 88, "contractual": None}
     assert synthese({**g, "total_seats": None}, keys[1:])["fill_rate"] is None
+    rows = [{"technicians": 5}, {"technicians": None}, {"technicians": 2}]
+    assert synthese({**g, "rows": rows}, keys)["contractual"] == 7, "contractuel : techniciens connus additionnés"
 
 
 # ── Rattrapage au démarrage ──────────────────────────────────────────────────

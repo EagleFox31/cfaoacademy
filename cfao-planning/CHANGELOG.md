@@ -7,6 +7,8 @@ version sans sa section.
 
 ## [Unreleased]
 
+- Résumé annuel (`GET years/summary`) : champ `contractual`, total des techniciens que le contrat impose (colonne C de la vue ABC), `null` si l'année n'en a pas. Migration `0017`, remplie par le job migrate.
+
 ## [0.2.5] - 2026-11-24
 
 - Calendrier annuel de formation : `GET years/<année>/calendar/<pôle>` renvoie la grille « Plannings formateurs » (lignes, bandes avec type, dates, nom complet du formateur, filiale et marque résolues, jours fériés de la grille). Droit Cerbos `planning_calendar` (directeur et coordinateur du centre, assistante, superadmin) ; `/access` renvoie `calendar`.
