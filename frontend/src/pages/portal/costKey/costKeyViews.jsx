@@ -379,11 +379,12 @@ function ParamEditor({ t, fmt, label, editLabel, min = 1, value, busy, previous,
   }
   return (
     <div className="ck-rate">
-      <span>{label} : <b>{amount(value)}</b></span>
-      <button ref={pencil} type="button" className="ck-rate-pencil" onClick={start} title={editLabel} aria-label={editLabel} disabled={busy}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"
-          strokeLinecap="round" strokeLinejoin="round"><path d="M10.5 2.5l3 3L5 14H2v-3z" /><path d="M9 4l3 3" /></svg>
-      </button>
+      {/* Le crayon reste collé au montant : jamais seul à la ligne. */}
+      <span className="ck-rate-value">{label} : <b>{amount(value)}</b>
+        <button ref={pencil} type="button" className="ck-rate-pencil" onClick={start} title={editLabel} aria-label={editLabel} disabled={busy}>
+          <PencilIcon />
+        </button>
+      </span>
       {previous != null && (
         <span className="ck-rate-undo" role="status">
           {t.rate_before.replace('{amount}', amount(previous))}
@@ -393,6 +394,29 @@ function ParamEditor({ t, fmt, label, editLabel, min = 1, value, busy, previous,
       {shownError && <p className="ck-rate-error" role="alert">{shownError}</p>}
     </div>
   )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="round" strokeLinejoin="round"><path d="M10.5 2.5l3 3L5 14H2v-3z" /><path d="M9 4l3 3" /></svg>
+  )
+}
+
+/**
+ * Tarifs d'accommodation repliés derrière une phrase : la carte garde son chiffre en avant.
+ * Ouverts, stagiaire et formateur tiennent sur une seule ligne.
+ */
+function LodgingRates({ t, children }) {
+  const [open, setOpen] = useState(false)
+  if (!open) {
+    return (
+      <button type="button" className="ck-rate-toggle" onClick={() => setOpen(true)} aria-expanded="false">
+        {t.lodging_rates_edit} <PencilIcon />
+      </button>
+    )
+  }
+  return <div className="ck-rate-row">{children}</div>
 }
 
 /** Pictogramme classeur (vert tableur), inline : aucun fichier ni CDN. */
@@ -1137,7 +1161,7 @@ export function CountryView({ t, locale, fmt, ckey, mode, global, code, setCode,
             ],
             // Tarifs d'accommodation de la clé, modifiables sur place comme le coût horaire.
             extra: (editable('trainee_lodging_cost') || editable('trainer_lodging_cost')) && (
-              <>
+              <LodgingRates t={t}>
                 {editable('trainee_lodging_cost') && (
                   <ParamEditor t={t} fmt={fmt} min={0} label={t.kpi_trainee_lodging_rate} editLabel={t.trainee_lodging_rate_edit}
                     {...keyParam('trainee_lodging_cost')} />
@@ -1146,7 +1170,7 @@ export function CountryView({ t, locale, fmt, ckey, mode, global, code, setCode,
                   <ParamEditor t={t} fmt={fmt} min={0} label={t.kpi_trainer_lodging_rate} editLabel={t.trainer_lodging_rate_edit}
                     {...keyParam('trainer_lodging_cost')} />
                 )}
-              </>
+              </LodgingRates>
             ) },
           { label: t.col_key_cost, value: foot.key_cost == null ? '—' : kpiMoney(foot.key_cost, fmt, t),
             // Clé au tarif horaire, modifiable : le taux se change sur place, tout se recalcule.

@@ -593,6 +593,12 @@ describe('saisie dans le devis par filiale', () => {
       const onSaveParams = vi.fn().mockResolvedValue(undefined)
       await load({ params: { hourly_rate: 1000, trainee_lodging_cost: 5000, trainer_lodging_cost: 80000 }, onSaveParams })
       const boxes = () => [...host.querySelectorAll('.ck-rate')]
+      // Repliés derrière une phrase : seul le coût horaire est visible d'emblée.
+      expect(boxes().map(b => b.textContent.split(' :')[0])).toEqual([T.kpi_rate])
+      const toggle = host.querySelector('.ck-rate-toggle')
+      expect(toggle.textContent).toContain(T.lodging_rates_edit)
+      await fire(toggle, new MouseEvent('click', { bubbles: true }))
+      expect(host.querySelector('.ck-rate-row').querySelectorAll('.ck-rate')).toHaveLength(2)
       expect(boxes().map(b => b.textContent.split(' :')[0])).toEqual([T.kpi_trainee_lodging_rate, T.kpi_trainer_lodging_rate, T.kpi_rate])
       const set = async (box, text) => {
         await fire(box.querySelector('.ck-rate-pencil'), new MouseEvent('click', { bubbles: true }))

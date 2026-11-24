@@ -197,7 +197,7 @@ function OffresParPole({ t }) {
  * Les rubriques qui lisent une application existante ouvrent un écran ; les
  * autres annoncent ce qui reste à construire, sans lien.
  */
-export default function CenterDirectorSections({ t, access, sections = SECTIONS_DIRECTEUR }) {
+export default function CenterDirectorSections({ t, access, sections = SECTIONS_DIRECTEUR, besoinsEnConstruction = false }) {
   const { statut, annees } = useAnnees()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -215,26 +215,36 @@ export default function CenterDirectorSections({ t, access, sections = SECTIONS_
           {annees.map(a => {
             const attendus = paysAttendus(a, a)
             const etat = statutBesoins({ ...a, connus: attendus })
+            const kpis = (
+              <PortalCardKpis
+                items={[
+                  { value: a.repondu, total: attendus, label: t.kpi_countries },
+                  { value: a.besoins, label: t.kpi_needs },
+                ]}
+              />
+            )
             return (
               <div key={a.annee} className="portal-card-anchor">
-                <PvCard
-                  cardMedia={<PortalIconMedia icon="besoins" tone={teinteCarte(etat.chip)} />}
-                  kicker={
-                    <span className={`portal-status-chip ${PASTILLE_ETAT[etat.chip]}`}>{t[etat.cle]}</span>
-                  }
-                  title={titreAnnee(t.dir_besoins_card, a.annee)}
-                  meta={
-                    <PortalCardKpis
-                      items={[
-                        { value: a.repondu, total: attendus, label: t.kpi_countries },
-                        { value: a.besoins, label: t.kpi_needs },
-                      ]}
-                    />
-                  }
-                  cta={t.dir_besoins_cta}
-                  {...versBesoins(t.under_construction)}
-                  corner
-                />
+                {besoinsEnConstruction ? (
+                  // Verrouillée pour l'instant : les chiffres restent lisibles, la carte n'ouvre rien.
+                  <PvCard
+                    cardMedia={<PortalConstructionMedia label={t.under_construction} />} kicker={aSuivre(t)}
+                    title={titreAnnee(t.dir_besoins_card, a.annee)}
+                    meta={kpis}
+                  />
+                ) : (
+                  <PvCard
+                    cardMedia={<PortalIconMedia icon="besoins" tone={teinteCarte(etat.chip)} />}
+                    kicker={
+                      <span className={`portal-status-chip ${PASTILLE_ETAT[etat.chip]}`}>{t[etat.cle]}</span>
+                    }
+                    title={titreAnnee(t.dir_besoins_card, a.annee)}
+                    meta={kpis}
+                    cta={t.dir_besoins_cta}
+                    {...versBesoins(t.under_construction)}
+                    corner
+                  />
+                )}
               </div>
             )
           })}

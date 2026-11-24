@@ -362,13 +362,22 @@ button.ck-review-mark:focus-visible { outline: 2px solid #1a56db; outline-offset
 .ck-kpis--large .ck-kpi dd { margin-top: 4px; font-size: 30px; line-height: 1.15; }
 .ck-kpis--large .ck-kpi dd.ck-kpi-note { margin-top: 2px; font-size: 16px; font-style: italic; }
 /* Coût horaire modifiable sur place, sous le coût de formation. */
-.ck-kpi dd.ck-kpi-extra, .ck-kpis--large .ck-kpi dd.ck-kpi-extra { margin-top: 6px; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--muted); }
-.ck-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.ck-rate b { color: #1f2333; font-variant-numeric: tabular-nums; }
+/* Réglages sous un KPI : petits et gris, ils ne passent jamais devant le chiffre de la carte. */
+.ck-kpi dd.ck-kpi-extra, .ck-kpis--large .ck-kpi dd.ck-kpi-extra { margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+.ck-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ck-rate-value { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ck-rate b { color: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ck-rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ck-rate-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.ck-rate-toggle:hover { color: #3d4256; text-decoration: underline; }
 .ck-rate-pencil, .ck-rate-close {
   display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0;
   border: 1px solid #d5d8e2; border-radius: 6px; background: #fff; color: #3d4256; cursor: pointer;
 }
+.ck-rate-pencil { width: 20px; height: 20px; border-radius: 4px; }
 .ck-rate-pencil:hover, .ck-rate-close:hover { border-color: #9aa0b4; background: #f4f5f8; }
 .ck-rate-close { font-size: 18px; line-height: 1; }
 .ck-rate.is-open label { display: inline-flex; align-items: center; gap: 8px; }
