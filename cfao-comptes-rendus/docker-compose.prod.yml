@@ -33,7 +33,7 @@ services:
       retries: 5
 
   cerbos:
-    image: antifragile237/cfao-comptes-rendus-cerbos:${CR_VERSION:-v0.4.1}
+    image: antifragile237/cfao-comptes-rendus-cerbos:${CR_VERSION:-v0.5.0}
     restart: unless-stopped
     logging: *journaux
     mem_limit: 256m
@@ -46,7 +46,7 @@ services:
       retries: 5
 
   api:
-    image: antifragile237/cfao-comptes-rendus-api:${CR_VERSION:-v0.4.1}
+    image: antifragile237/cfao-comptes-rendus-api:${CR_VERSION:-v0.5.0}
     restart: unless-stopped
     logging: *journaux
     mem_limit: 1g
@@ -83,7 +83,7 @@ services:
   # puis sortie en 0. Rejouable sans ecriture ; un mot de passe change n'est
   # jamais ecrase. S'il echoue, l'API ne demarre pas : `docker compose logs migrate`.
   migrate:
-    image: antifragile237/cfao-comptes-rendus-api:${CR_VERSION:-v0.4.1}
+    image: antifragile237/cfao-comptes-rendus-api:${CR_VERSION:-v0.5.0}
     restart: "no"
     logging: *journaux
     mem_limit: 512m
@@ -96,7 +96,7 @@ services:
       db: { condition: service_healthy }
 
   gateway:
-    image: antifragile237/cfao-comptes-rendus-gateway:${CR_VERSION:-v0.4.1}
+    image: antifragile237/cfao-comptes-rendus-gateway:${CR_VERSION:-v0.5.0}
     restart: unless-stopped
     logging: *journaux
     mem_limit: 128m
