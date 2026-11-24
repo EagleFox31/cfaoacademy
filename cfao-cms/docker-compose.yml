@@ -1,0 +1,71 @@
+# Module cfao-cms (local). Seul le port de l'API est publie, sur 127.0.0.1.
+# Les mots de passe ci-dessous sont des valeurs de test ; la prod les lit dans son .env.
+x-env: &cms_env
+  CMS_SECRET_KEY: ${CMS_SECRET_KEY:-cle-de-test-uniquement}
+  DATABASE_URL: postgres://cms:${CMS_DB_PASSWORD:-cms-test}@db:5432/cms
+  CMS_ALLOWED_HOSTS: localhost,127.0.0.1,api
+  CMS_ADMIN_BASE_URL: http://127.0.0.1:${CMS_PORT:-8100}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cms
+      POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:-cms-test}
+      POSTGRES_DB: cms
+    volumes:
+      - cms-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cms -d cms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Idempotent : sans effet quand la base est a jour, jamais d'ecrasement.
+  migrate:
+    build: ./api
+    image: cfao-cms-api:dev
+    restart: "no"
+    environment: *cms_env
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: ./api
+    image: cfao-cms-api:dev
+    restart: unless-stopped
+    environment: *cms_env
+    ports:
+      - "127.0.0.1:${CMS_PORT:-8100}:8000"
+    volumes:
+      - cms-medias:/donnees/medias
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Profil test : Azure Blob simule, aucun port publie.
+  azurite:
+    profiles: ["test"]
+    image: mcr.microsoft.com/azure-storage/azurite
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck"]
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: ./api
+      args:
+        AVEC_TESTS: "1"
+    image: cfao-cms-tests:dev
+    restart: "no"
+    environment:
+      <<: *cms_env
+      CMS_AZURITE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+    command: ["pytest", "-q"]
+    depends_on:
+      db: { condition: service_healthy }
+      azurite: { condition: service_started }
+
+volumes:
+  cms-db:
+  cms-medias:
