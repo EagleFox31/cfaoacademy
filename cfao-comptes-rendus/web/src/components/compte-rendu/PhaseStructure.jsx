@@ -1,6 +1,9 @@
 import { PARTIES_RAPPORT, partieRetenue } from '../../data/mock_sessions_formateur'
 import Consigne from './Consigne'
 import { estCertification } from '../../utils/certification'
+import { joursOuvres } from '../../utils/compteRendu'
+import { satisfactionPresents } from '../../utils/remarquesSession'
+import { syntheseSatisfaction } from '../../utils/satisfactionCfao'
 
 // Une certification n'a ni test d'entree ni progression : ses resultats
 // de groupe se limitent a la satisfaction, et ses fiches sont celles
@@ -28,7 +31,8 @@ const RESUMES_CERTIFICATION = {
  */
 export default function PhaseStructure({ brouillon, maj, session, synthese }) {
   const choix = brouillon.parties || {}
-  const jours = brouillon.nbJours || 0
+  // Saisie hors catalogue : pas de nbJours, on le deduit des dates comme l'etape suivante.
+  const jours = brouillon.nbJours || joursOuvres(brouillon).length
 
   function basculer(id) {
     maj({ parties: { ...choix, [id]: !estRetenue(id) } })
@@ -115,6 +119,13 @@ function estimerPages(retenues, brouillon, synthese, jours) {
   return retenues.reduce((total, p) => {
     if (p.id === 'deroule') return total + Math.max(jours, 1)
     if (p.id === 'fiches') return total + presents
+    // Comme l'etape suivante : les resultats (sauf certification), puis
+    // la satisfaction si au moins un avis porte sur la formation ou l'accueil.
+    if (p.id === 'resultats') {
+      const sat = syntheseSatisfaction(satisfactionPresents(brouillon))
+      const avis = sat.formation != null || sat.accueil != null
+      return total + (estCertification(brouillon) ? 0 : 1) + (avis ? 1 : 0)
+    }
     return total + 1
   }, 0)
 }

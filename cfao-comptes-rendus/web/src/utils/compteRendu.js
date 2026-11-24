@@ -98,7 +98,7 @@ export function syntheseSession(participants, seuil = SEUIL_DEFAUT) {
 }
 
 /** Les jours ouvres (ni samedi ni dimanche) d'une session, bornes comprises. */
-function joursOuvres(session) {
+export function joursOuvres(session) {
   const d = new Date(session?.debut)
   const f = new Date(session?.fin)
   if (Number.isNaN(d.getTime()) || Number.isNaN(f.getTime())) return []
