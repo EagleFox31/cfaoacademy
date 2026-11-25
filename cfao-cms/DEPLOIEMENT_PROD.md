@@ -50,9 +50,12 @@ CMS_BIND=127.0.0.1
 CMS_PORT=8100
 ```
 
-## 5. Route edge (`edge/templates/routes/cms.conf.template`)
+## 5. Route edge (`edge/templates/portail/cms.conf.template`, edge 0.4.3)
 
-- Les `location` `/api/v1/cms/`, `/cms-admin/`, `/cms-static/`, `/cms-medias/` et `/cms-documents/` mènent à `http://${EDGE_CMS_UPSTREAM}`.
+- Branche `release/edge-v0.4.3-cms` (d64620d), partie du commit de prod d481d1b (edge 0.4.2), sans la vague `edge/lan-proxy-https`.
+- Les `location` `/api/v1/cms/`, `/cms-admin/` et `~ ^/cms-(static|medias|documents)/` mènent à `http://${EDGE_CMS_UPSTREAM}`, incluses par l'écoute du portail seulement (`lan/portail.conf`) : jamais sur academy-server.
+- Host transmis tel quel, port compris (Caddy `192.168.10.155:8446` → écoute portail 127.0.0.1:8087) : Django en tire l'URI de retour OIDC.
+- `/tmp` d'edge est un tmpfs sous 64 Mo : `proxy_request_buffering off` sur l'admin (envoi de vidéos) et `proxy_max_temp_file_size 0` sur les fichiers (lecture des MP4).
 - `25-modules-actifs.sh` retire la route quand `EDGE_CMS_UPSTREAM` est vide, comme pour les autres modules.
 - `EDGE_CMS_UPSTREAM: ${EDGE_CMS_UPSTREAM:-}` est ajouté dans `edge/compose.prod.yml` et dans `.env.prod.example`.
 - Tests : `edge/tests/test_edge_config.py` vérifie la route présente, la route absente quand la variable est vide, et `nginx -t`.
@@ -79,9 +82,10 @@ CMS_PORT=8100
 
 ## 8. Retour arrière
 
-- Route : on vide `EDGE_CMS_UPSTREAM` et on recrée edge. `/cms-admin/` et l'API ne répondent plus, et rien d'autre ne bouge.
+- Edge (moins de 30 s, image v0.4.2 gardée en local) : dans `/srv/apps/cfao-edge`, remettre `.env.bak.<date>` et `compose.prod.yml.bak.<date>` (copiés juste avant la bascule), puis `docker compose --env-file .env -f compose.prod.yml up -d edge`. Le script de l'étape 2 le fait seul si une preuve d'après diffère de l'avant (routes hors cms) ou si l'API cms ne rend pas `{"count"`.
+- Route seule : on vide `EDGE_CMS_UPSTREAM` et on recrée edge. `/cms-admin/` et l'API ne répondent plus, et rien d'autre ne bouge.
 - Module : `docker compose -p cfao-cms down`, sans `-v`. Base et médias sont gardés.
-- Keycloak : on supprime le client `cfao-cms`. Le rôle `content_publisher` reste, il n'a aucun effet sans le client.
+- Keycloak : `kc_cms_prod.py retour` supprime seulement ce que `appliquer` a créé (client `cfao-cms`, rôle `content_publisher`), noté dans `~/backups/keycloak/cfao-cms-ajouts.json`. État d'avant : `~/backups/keycloak/cfao-partiel-avant-cms-<date>.json` (600, sans secret).
 - Image : on remet le tag précédent. Pour la v0.1.0, il n'y en a pas : le retour arrière consiste à couper.
 
 ## 9. Preuves
@@ -108,7 +112,7 @@ CMS_PORT=8100
    - `autoindex off` ;
    - nginx en lecture seule sur le volume.
    Le média d'un brouillon n'est donc protégé que par son nom aléatoire (limite écrite dans le README). La vue Django signée viendra avec Azure.
-3. Hôte public : `academy-portail.shares.zrok.io`, avec l'admin sous `/cms-admin/`. Deux URI de retour Keycloak : l'hôte zrok du portail et l'IP Caddy du LAN.
+3. Hôte public : `academy-portail.shares.zrok.io`, avec l'admin sous `/cms-admin/`. Deux URI de retour Keycloak : l'hôte zrok du portail et l'IP Caddy du LAN (`https://192.168.10.155:8446`, Caddy vers l'écoute portail d'edge 127.0.0.1:8087).
 4. Étapes :
    - Étape 1 : image et stack sur `127.0.0.1:8100` seulement, sans edge ni Keycloak.
    - Étape 2 : edge et Keycloak, sur un nouveau GO avec la version d'edge en prod, son commit source, le diff minimal de la route, la sauvegarde du realm et `nginx -t`.

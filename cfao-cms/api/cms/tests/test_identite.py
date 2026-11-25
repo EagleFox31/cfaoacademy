@@ -360,7 +360,7 @@ def test_groupes_idempotents_et_publieur_superieur_au_redacteur():
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("hote", ["academy-portail.shares.zrok.io", "192.168.10.155:8444"])
+@pytest.mark.parametrize("hote", ["academy-portail.shares.zrok.io", "192.168.10.155:8446"])
 def test_uri_de_retour_suit_l_hote_et_reste_la_meme_a_l_echange(monde, settings, hote):
     settings.ALLOWED_HOSTS = [hote.split(":")[0]]
     settings.SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
