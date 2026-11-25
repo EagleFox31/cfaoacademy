@@ -237,7 +237,7 @@ export default function CenterHome({ mode = 'director' }) {
         {directeur && <CenterDirectorSections t={t} access={access} besoinsEnConstruction />}
 
         {/* Coordinateur : les rubriques annuelles du directeur ; les points à traiter vont dans la cloche. */}
-        {coordinateur && <CenterDirectorSections t={t} access={access} sections={SECTIONS_COORDINATEUR} />}
+        {coordinateur && <CenterDirectorSections t={t} access={access} sections={SECTIONS_COORDINATEUR} besoinsPlaces />}
 
         {!directeur && !coordinateur && (
           <>

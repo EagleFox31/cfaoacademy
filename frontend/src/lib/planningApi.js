@@ -46,6 +46,9 @@ export const planningApi = {
   reviewItems: year => http.get(`/years/${year}/review-items`),
   // Agrégats de la liste de présence (aucun nom) ; loaded=false : liste non chargée.
   attendanceSummary: year => http.get(`/years/${year}/attendance-summary`),
+  // Rapports de formation : liste de l'année (calendrier × liste des participants), puis une formation et ses stagiaires.
+  sessionReports: year => http.get(`/years/${year}/session-reports`),
+  sessionReport: (year, ref) => http.get(`/years/${year}/session-reports/${encodeURIComponent(ref)}`),
   trainerLoad: year => http.get(`/years/${year}/trainer-load`),
   /** Grille « Plannings formateurs » d'un pôle : `{ lines, bands, holidays, empty }`. */
   calendar: (year, pole) => http.get(`/years/${year}/calendar/${pole.toLowerCase()}`),

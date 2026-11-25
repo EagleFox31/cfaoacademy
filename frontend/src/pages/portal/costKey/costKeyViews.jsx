@@ -15,7 +15,7 @@ import { flagUrlForIso } from '../../../utils/countryFlag'
 import { resolveCardBrandBadge } from '../../../utils/cardBrandBadge'
 import { splitTrainers, trainerInitials, trainerPhoto } from '../../../utils/trainerPhoto'
 
-const brandLogo = b => resolveCardBrandBadge(b.label || b.code).logo
+export const brandLogo = b => resolveCardBrandBadge(b.label || b.code).logo
   || resolveCardBrandBadge(b.code).logo || undefined
 
 const PADDED_LOGOS = new Set(['STELLANTIS', 'BYD'])
@@ -101,13 +101,13 @@ export function CountryName({ code, label, children }) {
 }
 
 /** mark(ligne) : contenu facultatif affiché après le nom de la filiale. */
-const countryColumn = (t, mark) => ({
+export const countryColumn = (t, mark) => ({
   id: 'country', header: t.col_country, type: 'text', width: 190, openOnClick: true, value: r => r.label,
   render: (v, r) => <CountryName code={r.country} label={v}>{mark?.(r)}</CountryName>,
 })
 
-const sumOf = (rows, fn) => rows.reduce((s, r) => s + (Number(fn(r)) || 0), 0)
-const ratio = (num, den) => (den ? num / den : null)
+export const sumOf = (rows, fn) => rows.reduce((s, r) => s + (Number(fn(r)) || 0), 0)
+export const ratio = (num, den) => (den ? num / den : null)
 const deltaTone = v => (v < 0 ? 'neg' : v > 0 ? 'pos' : null)
 const serverLang = locale => (locale === 'en' ? 'en' : 'fr')
 
@@ -172,7 +172,7 @@ export function needsStatus(data) {
   }
 }
 
-function NeedsStaleBanner({ t, locale, at }) {
+export function NeedsStaleBanner({ t, locale, at }) {
   if (!at) return null
   const date = new Date(at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
   return <Banner>{t.needs_stale.replace('{date}', date)}</Banner>

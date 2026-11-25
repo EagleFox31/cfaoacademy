@@ -28,10 +28,13 @@ import { AbcView, Banner, CountryView, SheetSkeleton, TableView, ThemesView, err
 import PrepareView from './costKey/PrepareView'
 import SettingsView from './costKey/SettingsView'
 import CalendarView from './costKey/CalendarView'
+import ReportsView from './costKey/ReportsView'
 
 const BASE = '/portail/cle-repartition'
 /** Vues qui savent montrer « Tous pôles » d'une année. */
-const ALL_VIEWS = new Set(['table', 'country', 'abc'])
+const ALL_VIEWS = new Set(['table', 'country', 'abc', 'reports'])
+/** Vues ouvertes depuis une carte du portail, hors du menu (6 entrées au plus), selon un droit de /access. */
+const CARD_VIEWS = { reports: 'reports' }
 /** Anciens liens : « Prévu / Réalisé » vit désormais dans ABC › Réalisé. */
 const VIEW_ALIASES = { compare: 'abc' }
 const POLES = ['MOTORS', 'EQUIPMENT']
@@ -143,7 +146,8 @@ export default function CleRepartition() {
   }, [scopeId, allPoles, year, ckeyId, mode])
 
   const menu = planningMenu(boot.access, { scoped: Boolean(global.data?.partial), roles: user?.roles })
-  const view = menu.includes(viewParam) ? viewParam : (ckey ? menu[0] : (menu.includes('prepare') ? 'prepare' : menu[0]))
+  const cardView = Boolean(CARD_VIEWS[viewParam] && boot.access?.[CARD_VIEWS[viewParam]])
+  const view = menu.includes(viewParam) || cardView ? viewParam : (ckey ? menu[0] : (menu.includes('prepare') ? 'prepare' : menu[0]))
 
   // Sens du glissement : vers la gauche si l'entrée cible est plus loin dans le menu.
   const lastView = useRef({ view, dir: 'next' })
@@ -196,6 +200,13 @@ export default function CleRepartition() {
   } else if (view === 'calendar' && year) {
     // La grille des formateurs se lit par pôle, sans clé : « Tous » ouvre Motors.
     body = <CalendarView t={t} locale={locale} year={year} pole={(pole !== ALL && pole) || ckey?.pole || POLES[0]} slots={slots} />
+  } else if (view === 'reports' && year) {
+    // Rapports de formation : tous pôles par défaut ; `rapport` dans l'URL ouvre la fiche d'une formation en modale.
+    body = (
+      <ReportsView t={t} locale={locale} year={year} pole={pole} slots={slots}
+        selected={search.get('rapport')} onSelect={ref => setParams({ rapport: ref })}
+        canSeeTrainees={Boolean(boot.access?.report_trainees)} />
+    )
   } else if (!ckey && keys.length && pole !== ALL) {
     const msg = menu.includes('prepare') ? t.no_key_pole_manage : t.no_key_pole
     body = <Banner tone="info">{msg.replace('{pole}', t[`pole_${pole}`] || pole).replace('{year}', year)}</Banner>
@@ -277,7 +288,7 @@ export default function CleRepartition() {
             {/* Une seule ligne : ce qu'on regarde, ce qui change les chiffres, puis les outils. */}
             <header className="ck-topbar">
               <div className="ck-topbar-heading">
-                <h1 id="ck-view-title">{menu.includes(view) ? heading(view) : t.title}</h1>
+                <h1 id="ck-view-title">{menu.includes(view) || cardView ? heading(view) : t.title}</h1>
                 {/* La vue Filiale y pose son choix de filiales (portail). */}
                 <div className="ck-topbar-slot" ref={setTitleSlot} />
               </div>

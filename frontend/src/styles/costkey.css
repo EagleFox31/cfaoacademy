@@ -330,11 +330,12 @@ button.ck-review-mark { cursor: pointer; }
 button.ck-review-mark:hover { background: #ffe699; }
 button.ck-review-mark:focus-visible { outline: 2px solid #1a56db; outline-offset: 1px; }
 /* Tailles prévues pour rester lisibles sous la réduction des portables (utils/echelle.js, jusqu'à 0,8). */
-.ck-page .sheet-groups th.sheet-group { height: 54px; }
-.ck-page .sheet-groups .sheet-group-in { gap: 10px; font-size: 21px; font-weight: 700; }
-.ck-page .sheet-groups .sheet-h-icon { height: 42px; max-width: 96px; padding: 3px 5px; }
+.ck-page .sheet-groups th.sheet-group, .cd-places .sheet-groups th.sheet-group { height: 54px; }
+.ck-page .sheet-groups .sheet-group-in, .cd-places .sheet-groups .sheet-group-in { gap: 10px; font-size: 21px; font-weight: 700; }
+.ck-page .sheet-groups .sheet-h-icon, .cd-places .sheet-groups .sheet-h-icon { height: 42px; max-width: 96px; padding: 3px 5px; }
 /* Marques : le logo seul. Le nom reste pour les lecteurs d'écran et réapparaît si l'image ne charge pas. */
-.ck-page .sheet-groups .sheet-h-icon:not(.is-broken) + .sheet-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ck-page .sheet-groups .sheet-h-icon:not(.is-broken) + .sheet-group-label,
+.cd-places .sheet-groups .sheet-h-icon:not(.is-broken) + .sheet-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ck-banner--ok { border-left-color: #1aab5b; background: #edfaf4; }
 
 .ck-kpis {
@@ -758,3 +759,28 @@ button.ck-review-mark:focus-visible { outline: 2px solid #1a56db; outline-offset
 .ck-pole-mark { display: inline-flex; align-items: center; gap: 6px; }
 .ck-pole-mark svg { flex: none; }
 .ck-delivery svg { flex: none; color: var(--muted, #6b7280); }
+
+/* Portail du coordinateur : lien secondaire sous le tableau des places. */
+.cd-places-link { margin: 0; display: flex; justify-content: flex-end; }
+
+/* Rapports de formation : formation sur deux lignes, formateurs en avatars, états en pastilles. */
+.rp-training { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rp-training-id { font-size: 12px; font-weight: 700; color: var(--muted, #6b7280); }
+.rp-training-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-trainers { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.rp-trainer { display: inline-flex; align-items: center; gap: 5px; }
+.rp-site { margin-left: 6px; font-size: 12px; color: var(--muted, #6b7280); }
+.rp-state { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.rp-chip { display: inline-flex; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.rp-chip--done { background: #e3f5e9; color: #1d6b3a; }
+.rp-chip--ongoing { background: #e3eefc; color: #1f4f99; }
+.rp-chip--upcoming { background: #eef0f3; color: #4b5563; }
+.rp-chip--list_missing { background: #fde8e8; color: #9b1c1c; }
+.rp-chip--off_calendar { background: #fff3cc; color: #996600; }
+.rp-chip--check { background: #fff; color: #996600; box-shadow: inset 0 0 0 1px #e6b800; }
+.rp-back { align-self: flex-start; margin-bottom: 12px; }
+.rp-head { margin: 0 0 16px; }
+.rp-head-id { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted, #6b7280); }
+.rp-head-title { margin: 2px 0 8px; font-size: 24px; }
+.rp-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0; }
+.rp-head-meta .sheet-c-logo { height: 26px; }

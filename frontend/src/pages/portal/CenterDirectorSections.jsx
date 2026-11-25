@@ -6,6 +6,7 @@ import PvCard from '../../components/PvCard'
 import PortalConstructionMedia from '../../components/PortalConstructionMedia.jsx'
 import PortalIconMedia from '../../components/PortalIconMedia.jsx'
 import PortalCardKpis from '../../components/PortalCardKpis.jsx'
+import CenterBesoinsPlaces from './CenterBesoinsPlaces.jsx'
 import { planningApi } from '../../lib/planningApi.js'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { lienPlanning, PAGE_OFFRES_CENTRE, PAGE_PORTAILS_CENTRE } from '../../utils/planningAccess.js'
@@ -32,6 +33,10 @@ export const SECTIONS_DIRECTEUR = ['besoins', 'devis', 'offres', 'calendrier', '
 
 /** Le coordinateur : les mêmes rubriques annuelles, puis l'administration des formations. */
 export const SECTIONS_COORDINATEUR = ['besoins', 'devis', 'calendrier', 'rapports', 'administration']
+
+// Besoins en formation verrouillés : l'année n'est pas proposée dans le tableau des places.
+// 2027 attend le contractuel par pays (seul le total 1 656 est connu). Retirer l'année à réception.
+export const BESOINS_EN_ATTENTE = new Set([2027])
 
 export const PLATEFORME = ['portails', 'site', 'support', 'reports']
 
@@ -197,7 +202,7 @@ function OffresParPole({ t }) {
  * Les rubriques qui lisent une application existante ouvrent un écran ; les
  * autres annoncent ce qui reste à construire, sans lien.
  */
-export default function CenterDirectorSections({ t, access, sections = SECTIONS_DIRECTEUR, besoinsEnConstruction = false }) {
+export default function CenterDirectorSections({ t, access, sections = SECTIONS_DIRECTEUR, besoinsEnConstruction = false, besoinsPlaces = false }) {
   const { statut, annees } = useAnnees()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -207,7 +212,15 @@ export default function CenterDirectorSections({ t, access, sections = SECTIONS_
 
   return (
     <>
-      {avec('besoins') && <Section id="besoins" t={t}>
+      {/* Coordinateur : les places par pays et par marque, à placer d'abord. */}
+      {avec('besoins') && besoinsPlaces && <Section id="besoins" t={t}>
+        {statut === 'pret'
+          ? <CenterBesoinsPlaces t={t} annees={millesimes.filter(a => !BESOINS_EN_ATTENTE.has(a))}
+              enAttente={millesimes.filter(a => BESOINS_EN_ATTENTE.has(a))} />
+          : <Etat statut={statut} t={t} />}
+      </Section>}
+
+      {avec('besoins') && !besoinsPlaces && <Section id="besoins" t={t}>
         <Etat statut={statut} t={t} />
         <PortalStaggerGrid className={GRILLE_RAIL}>
           {/* Une carte par année, tous pôles confondus : une filiale qui a répondu
@@ -300,6 +313,16 @@ export default function CenterDirectorSections({ t, access, sections = SECTIONS_
                     meta={t.dir_calendrier_meta}
                     cta={t.dir_calendrier_cta}
                     to={lienPlanning('calendar', { annee }, pathname)}
+                    corner
+                  />
+                ) : id === 'rapports' && access?.reports ? (
+                  /* Rapports : la liste des formations de l'année, ouverte dans la clé de répartition. */
+                  <PvCard
+                    cardMedia={<PortalIconMedia icon="rapports" tone="open" />}
+                    title={titreAnnee(t.dir_rapports_card, annee)}
+                    meta={t.dir_rapports_meta_open}
+                    cta={t.dir_rapports_cta}
+                    to={lienPlanning('reports', { annee }, pathname)}
                     corner
                   />
                 ) : (
