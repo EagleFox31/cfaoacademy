@@ -77,16 +77,21 @@ USE_TZ = True
 
 WAGTAIL_SITE_NAME = "CFAO Academy"
 
-# Envois : pas de SVG (script embarque), documents en PDF seulement.
+# Envois : pas de SVG (script embarque) ; documents PDF ou video MP4, verifies par leur contenu.
+# Images reecrites sans EXIF ; tout fichier stocke sous un nom aleatoire (cms/medias.py).
 WAGTAILIMAGES_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"]
-WAGTAILDOCS_EXTENSIONS = ["pdf"]
+WAGTAILDOCS_EXTENSIONS = ["pdf", "mp4"]
+WAGTAILIMAGES_IMAGE_FORM_BASE = "cms.medias.FormulaireImage"
+WAGTAILDOCS_DOCUMENT_FORM_BASE = "cms.medias.FormulaireDocument"
+WAGTAILDOCS_SERVE_METHOD = env("CMS_DOCS_SERVE", default="serve_view")
 
 # Fichiers statiques de l'admin, servis par WhiteNoise.
-STATIC_URL = "/static/"
+# Chemins prefixes « cms- » : derriere edge, rien ne heurte les autres modules.
+STATIC_URL = "/cms-static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Medias : disque par defaut, Azure Blob quand CMS_STORAGE=azure (Azurite en test).
-MEDIA_URL = "/medias/"
+MEDIA_URL = "/cms-medias/"
 MEDIA_ROOT = env("CMS_MEDIA_ROOT", default=str(BASE_DIR / "medias"))
 CMS_STORAGE = env("CMS_STORAGE", default="filesystem")
 _default_storage = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
@@ -122,8 +127,9 @@ WAGTAIL_EMAIL_MANAGEMENT_ENABLED = False
 CMS_OIDC_ISSUER = env("CMS_OIDC_ISSUER", default="http://localhost:8088/auth/realms/cfao").rstrip("/")
 CMS_OIDC_INTERNAL_BASE = env("CMS_OIDC_INTERNAL_BASE", default=CMS_OIDC_ISSUER)
 CMS_OIDC_CLIENT_ID = env("CMS_OIDC_CLIENT_ID", default="cfao-cms")
-CMS_OIDC_REDIRECT_URI = env("CMS_OIDC_REDIRECT_URI", default=WAGTAILADMIN_BASE_URL + "/cms-admin/oidc/callback/")
-CMS_OIDC_LOGOUT_REDIRECT = env("CMS_OIDC_LOGOUT_REDIRECT", default=WAGTAILADMIN_BASE_URL + "/cms-admin/login/")
+# Vides : derivees de l'hote de la requete (plusieurs hotes publics en prod).
+CMS_OIDC_REDIRECT_URI = env("CMS_OIDC_REDIRECT_URI", default="")
+CMS_OIDC_LOGOUT_REDIRECT = env("CMS_OIDC_LOGOUT_REDIRECT", default="")
 CERBOS_HTTP = env("CERBOS_HTTP", default="http://cerbos:3592")
 # ASVS L2 : 8 h au plus, 30 min d'inactivite ; droits revalides toutes les 5 min.
 CMS_SESSION_MAX_S = env.int("CMS_SESSION_MAX_S", default=28800)

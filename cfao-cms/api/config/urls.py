@@ -17,5 +17,5 @@ urlpatterns = [
     path("cms-admin/logout/", oidc.deconnexion, name="wagtailadmin_logout"),
     path("cms-admin/oidc/callback/", oidc.retour, name="cms_oidc_retour"),
     path("cms-admin/", include(wagtailadmin_urls)),
-    path("documents/", include(wagtaildocs_urls)),
+    path("cms-documents/", include(wagtaildocs_urls)),
 ]

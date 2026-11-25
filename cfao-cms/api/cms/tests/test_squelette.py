@@ -69,7 +69,7 @@ def test_pas_de_svg_ni_documents_exotiques():
     from django.conf import settings
 
     assert "svg" not in settings.WAGTAILIMAGES_EXTENSIONS
-    assert settings.WAGTAILDOCS_EXTENSIONS == ["pdf"]
+    assert settings.WAGTAILDOCS_EXTENSIONS == ["pdf", "mp4"]
 
 
 @pytest.mark.skipif(not os.environ.get("CMS_AZURITE_CONNECTION_STRING"), reason="Azurite absent")

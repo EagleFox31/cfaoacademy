@@ -89,6 +89,15 @@ def _pkce() -> tuple[str, str]:
     return verifier, defi
 
 
+def _retour_uri(request) -> str:
+    """URI de retour fixee par l'environnement, sinon celle de l'hote de la requete.
+
+    L'admin est servi sous plusieurs hotes (zrok, IP du LAN) : l'hote est deja filtre par
+    ALLOWED_HOSTS et Keycloak n'accepte que les URI declarees sur le client.
+    """
+    return settings.CMS_OIDC_REDIRECT_URI or request.build_absolute_uri("/cms-admin/oidc/callback/")
+
+
 @require_GET
 def connexion(request):
     state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -96,10 +105,12 @@ def connexion(request):
     suite = request.GET.get("next", "")
     if not url_has_allowed_host_and_scheme(suite, allowed_hosts={request.get_host()}, require_https=False):
         suite = ""
-    request.session["cms_oidc"] = {"state": state, "nonce": nonce, "verifier": verifier, "next": suite}
+    retour_uri = _retour_uri(request)
+    request.session["cms_oidc"] = {"state": state, "nonce": nonce, "verifier": verifier, "next": suite,
+                                   "redirect": retour_uri}
     requete = urlencode({
         "client_id": settings.CMS_OIDC_CLIENT_ID, "response_type": "code", "scope": "openid profile email",
-        "redirect_uri": settings.CMS_OIDC_REDIRECT_URI, "state": state, "nonce": nonce,
+        "redirect_uri": retour_uri, "state": state, "nonce": nonce,
         "code_challenge": defi, "code_challenge_method": "S256",
     })
     return HttpResponseRedirect(f"{_auth_url()}?{requete}")
@@ -119,7 +130,7 @@ def retour(request):
     try:
         r = requests.post(_interne("token"), timeout=5, data={
             "grant_type": "authorization_code", "code": request.GET["code"],
-            "redirect_uri": settings.CMS_OIDC_REDIRECT_URI, "client_id": settings.CMS_OIDC_CLIENT_ID,
+            "redirect_uri": attendu["redirect"], "client_id": settings.CMS_OIDC_CLIENT_ID,
             "code_verifier": attendu["verifier"],
         })
         r.raise_for_status()
@@ -168,7 +179,8 @@ def deconnexion(request):
     if not id_token:
         return HttpResponseRedirect("/cms-admin/login/")
     requete = urlencode({
-        "id_token_hint": id_token, "post_logout_redirect_uri": settings.CMS_OIDC_LOGOUT_REDIRECT,
+        "id_token_hint": id_token, "post_logout_redirect_uri": (settings.CMS_OIDC_LOGOUT_REDIRECT
+                                                              or request.build_absolute_uri("/cms-admin/login/")),
         "client_id": settings.CMS_OIDC_CLIENT_ID,
     })
     return HttpResponseRedirect(f"{settings.CMS_OIDC_ISSUER}/protocol/openid-connect/logout?{requete}")

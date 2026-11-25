@@ -75,6 +75,7 @@ class Monde:
     def post(self, url, data=None, **kw):
         if data["grant_type"] == "authorization_code":
             self.dernier_verifier = data["code_verifier"]
+            self.dernier_redirect = data["redirect_uri"]
             return Rep(200, self.jetons or _reponse_jetons(self.roles, self.nonce))
         if self.refresh.status_code != 200:
             return self.refresh
@@ -356,3 +357,21 @@ def test_groupes_idempotents_et_publieur_superieur_au_redacteur():
     assert perms[groupes.REDACTEURS] == perms[groupes.PUBLIEURS] == {"access_admin"}
     nb = {n: GroupPagePermission.objects.filter(group__name=n).count() for n in groupes.GEREES}
     assert nb[groupes.PUBLIEURS] > nb[groupes.REDACTEURS]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("hote", ["academy-portail.shares.zrok.io", "192.168.10.155:8444"])
+def test_uri_de_retour_suit_l_hote_et_reste_la_meme_a_l_echange(monde, settings, hote):
+    settings.ALLOWED_HOSTS = [hote.split(":")[0]]
+    settings.SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    c = Client(HTTP_HOST=hote, HTTP_X_FORWARDED_PROTO="https")
+    _, r, q = _se_connecter(monde, c)
+    attendu = f"https://{hote}/cms-admin/oidc/callback/"
+    assert q["redirect_uri"] == [attendu] and monde.dernier_redirect == attendu
+    assert r.status_code == 302
+
+
+@pytest.mark.django_db
+def test_hote_non_autorise_refuse_avant_keycloak(monde, settings):
+    settings.ALLOWED_HOSTS = ["academy-portail.shares.zrok.io"]
+    assert Client(HTTP_HOST="evil.example").get("/cms-admin/login/").status_code == 400

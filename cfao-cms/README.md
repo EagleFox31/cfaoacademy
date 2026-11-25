@@ -37,6 +37,23 @@ Build : `docker compose build` passe par bake, qui échoue sur ce poste. Ce n'es
 - Toute écriture répond 405. L'API ne lit jamais la session.
 - Variables : `CMS_SITE_PUBLIC_URL`, `CMS_APERCU_FRONT_URL`.
 
+## Médias
+
+- Images : réécrites à l'envoi. L'orientation est appliquée, les métadonnées EXIF, GPS, XMP et ICC sont retirées. Le GIF n'est pas réécrit.
+- Documents : PDF ou MP4 seulement, vérifiés par leur contenu (signature `%PDF-` ou `ftyp`), pas par leur extension.
+- Tout fichier est stocké sous un nom aléatoire de 128 bits. Le nom d'origine n'est jamais stocké ni servi.
+- **Limite de sécurité acceptée** : en prod, `cms-web` (nginx) sert `/cms-medias/` depuis le volume, en lecture seule, sans listing et sans vérifier la publication.
+  - Le média d'un brouillon n'est donc protégé que par son nom aléatoire.
+  - Ne pas envoyer de média confidentiel.
+  - Évolution prévue : une vue Django signée, avec le passage sur Azure.
+
+## Production
+
+- Plan, retour arrière et preuves : [DEPLOIEMENT_PROD.md](DEPLOIEMENT_PROD.md).
+- Compose : [docker-compose.prod.yml](docker-compose.prod.yml). Modèle d'environnement : [env.prod.example](env.prod.example).
+- Réglages : `config.settings.prod`. Chemins préfixés `/cms-admin/`, `/cms-static/`, `/cms-medias/`, `/cms-documents/` et `/api/v1/cms/`.
+- L'URI de retour OIDC suit l'hôte de la requête (zrok, IP du LAN), filtré par `CMS_ALLOWED_HOSTS`. Seules les URI déclarées sur le client Keycloak passent.
+
 ## Hors lot 3
 
-Retrait EXIF, antivirus : lots suivants.
+Antivirus sur les envois : lot suivant.

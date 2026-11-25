@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Non publié]
+- Prod : `docker-compose.prod.yml` (cms-db, cms-migrate, cms-api, cms-web en nginx), `config.settings.prod`, `env.prod.example` sans aucune valeur de secret.
+- Chemins préfixés `/cms-static/`, `/cms-medias/` et `/cms-documents/`.
+- Médias : EXIF et GPS retirés des images, PDF et MP4 vérifiés par leur contenu, noms de fichiers aléatoires.
+- Connexion : l'URI de retour OIDC suit l'hôte de la requête (plusieurs hôtes publics).
 - Lot 3, API publique en lecture seule : liste et détail des articles en ligne au format du front, repli sur le français, contrat JSON `articles.v1`, cache public court, 405 sur toute écriture.
 - Aperçu signé des brouillons (15 min, une révision), jamais en cache ; bouton « Aperçu sur le site » dans l'admin.
 - Migration `cms.0002` : champs `marque` et `tonalite` sur ArticlePage.
