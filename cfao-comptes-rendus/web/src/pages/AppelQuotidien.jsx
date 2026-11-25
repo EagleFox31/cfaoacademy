@@ -232,6 +232,16 @@ export default function AppelQuotidien() {
     }
   }
 
+  // Retour du reseau : les choix restes sur l'appareil partent d'eux-memes
+  // (jamais la validation, qui reste un geste du formateur).
+  const relance = useRef(null)
+  relance.current = nbEnAttente && !envoi && !lecture && !edition ? enregistrer : null
+  useEffect(() => {
+    const auRetour = () => relance.current?.()
+    window.addEventListener('online', auRetour)
+    return () => window.removeEventListener('online', auRetour)
+  }, [])
+
   const valider = async () => {
     if (!window.confirm(`Valider l’appel du ${jourLong(jour)} ? Il ne pourra plus être modifié.`)) return
     setEnvoi(true)

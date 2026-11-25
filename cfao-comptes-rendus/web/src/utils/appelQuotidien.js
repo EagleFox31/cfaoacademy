@@ -39,7 +39,7 @@ const MESSAGES = {
 /** Le motif d'un refus, dit comme le formateur le lit. */
 export function messageAppel(statut, code) {
   if (code && MESSAGES[code]) return MESSAGES[code]
-  if (statut === 0) return 'Pas de réseau : vos choix restent sur cet appareil. Réessayez dans un instant.'
+  if (statut === 0) return 'Pas de réseau : vos choix restent sur cet appareil et seront enregistrés dès le retour du réseau.'
   if (statut === 401) return 'Votre session a expiré : reconnectez-vous.'
   if (statut === 403) return 'Vous ne faites pas l’appel de cette session.'
   if (statut === 404) return 'Ce jour ne fait pas partie de la session.'
