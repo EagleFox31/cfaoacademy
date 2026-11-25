@@ -50,8 +50,25 @@ export const planningApi = {
   sessionReports: year => http.get(`/years/${year}/session-reports`),
   sessionReport: (year, ref) => http.get(`/years/${year}/session-reports/${encodeURIComponent(ref)}`),
   trainerLoad: year => http.get(`/years/${year}/trainer-load`),
-  /** Grille « Plannings formateurs » d'un pôle : `{ lines, bands, holidays, empty }`. */
-  calendar: (year, pole) => http.get(`/years/${year}/calendar/${pole.toLowerCase()}`),
+  /**
+   * Grille « Plannings formateurs » d'un pôle : `{ lines, bands, holidays, empty }`, déplacements
+   * enregistrés compris ; `{ draft: 'mine' }` y pose le brouillon de l'utilisateur.
+   */
+  calendar: (year, pole, opts = {}) =>
+    http.get(`/years/${year}/calendar/${pole.toLowerCase()}${qs({ draft: opts.draft })}`),
+  // Édition du calendrier : qui édite (bail), mon brouillon, mes droits ; prendre ou rendre la main.
+  calendarEditing: (year, pole) => http.get(`/years/${year}/calendar/${pole.toLowerCase()}/editing`),
+  calendarTake: (year, pole, takeOver = false) =>
+    http.post(`/years/${year}/calendar/${pole.toLowerCase()}/editing`, { body: { take_over: takeOver } }),
+  calendarRelease: (year, pole) => http.del(`/years/${year}/calendar/${pole.toLowerCase()}/editing`),
+  /** Déplacer une bande dans mon brouillon : `{ band, position, warnings, draft }`. */
+  calendarMove: (year, pole, body) =>
+    http.post(`/years/${year}/calendar/${pole.toLowerCase()}/draft/moves`, { body }),
+  calendarPutBack: (year, pole, band) =>
+    http.del(`/years/${year}/calendar/${pole.toLowerCase()}/draft/moves/${encodeURIComponent(band)}`),
+  calendarAbandon: (year, pole) => http.del(`/years/${year}/calendar/${pole.toLowerCase()}/draft`),
+  /** Enregistrer définitivement le brouillon ; 409 `CALENDAR_CHANGED` avec la liste des conflits. */
+  calendarPublish: (year, pole) => http.post(`/years/${year}/calendar/${pole.toLowerCase()}/draft/publish`, { body: {} }),
   /** Sessions pas encore terminées du formateur connecté : `{ linked, sessions }`. */
   mySessions: () => http.get('/me/sessions'),
   /** Fiche du formateur connecté : `{ linked, trainer: { name, country, brands } }`. */

@@ -57,10 +57,11 @@ export const Chevron = () => (
  * Filtre discret : son seul nom tant qu'il ne retient rien, une pastille bleue dès qu'il filtre.
  * Combobox : on tape pour réduire la liste, flèches et Entrée pour choisir, Échap pour fermer.
  * `single` : un seul choix, la liste se referme ; `noAll` : pas d'option « Tous ».
+ * `compact` : en-tête de colonne étroit, le nom seul ; la pastille bleue dit qu'il filtre.
  * `facet.layout === 'months'` : sélecteur de mois (grille 4 × 3 de l'année, sans les jours),
  * chaque mois avec son nombre ; un mois sans ligne reste visible, grisé.
  */
-export function FacetFilter({ t, facet, selected, onChange, single = false, noAll = false }) {
+export function FacetFilter({ t, facet, selected, onChange, single = false, noAll = false, compact = false }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -134,7 +135,7 @@ export function FacetFilter({ t, facet, selected, onChange, single = false, noAl
         aria-label={`${label} : ${summary}`} title={chosen.length > 1 ? chosen.map(o => o.label).join(', ') : undefined}
         onClick={() => setOpen(o => !o)}>
         <span className="ck-facet-label">{label}</span>
-        {selected.length > 0 && (
+        {selected.length > 0 && !compact && (
           <>
             <span className="ck-facet-sep" aria-hidden="true">·</span>
             <span className="ck-facet-value">{one?.node ?? summary}</span>

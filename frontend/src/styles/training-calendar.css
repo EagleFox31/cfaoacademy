@@ -6,7 +6,7 @@
   --tc-head: #d9d9d9;
   --tc-service: #92d050;
   --tc-day-w: 46px;
-  --tc-month-w: 34px;
+  --tc-month-w: 56px;
   --tc-brands-w: 132px;
   --tc-trainer-w: 168px;
   display: flex;
@@ -102,5 +102,42 @@
 .tc > .ck-kpis { margin-bottom: 12px; }
 .ck-split--cal-academy { background: #ffff00; color: #0e1126; }
 .ck-split--cal-subsidiary { background: #ffc000; color: #0e1126; }
-.ck-split--cal-other { background: #ddebf7; color: #123d9c; }
+.ck-split--cal-done { background: #e3f4e8; color: #0f6b34; }
+.ck-split--cal-planned { background: #e8efff; color: #1a56db; }
 .tc-band.is-close { box-shadow: inset 0 0 0 2px #c00000; }
+.tc-swatch.tc-close { background: #fff; box-shadow: inset 0 0 0 2px #c00000; border: 0; }
+
+/* Mois, Marques, Formateurs : en-têtes filtrables, comme les filtres de colonne d'Excel. */
+.tc-h .ck-facet { display: block; }
+.tc-h .ck-facet-btn {
+  width: 100%; height: 22px; justify-content: center; gap: 2px; padding: 0 2px;
+  border: 0; border-radius: 0; background: transparent; font-size: 11px; font-weight: 700; color: #000;
+}
+.tc-h .ck-facet.is-on .ck-facet-btn { background: #e8efff; color: #1a56db; }
+.tc-h:focus-within, .tc-h:has(.ck-facet-btn[aria-expanded='true']) { z-index: 8; }
+.tc-h .ck-combo-panel { top: 100%; text-align: left; font-size: 13px; font-weight: 400; color: #0e1126; }
+
+/* Édition : bandeaux au-dessus de la grille, bandes déplaçables, aperçu du lâcher. */
+.tc-edits { display: grid; gap: 8px; margin: 10px 0; }
+.tc-edit {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px;
+  border-left: 4px solid #1a56db; border-radius: 6px; background: #e8efff; font-size: 14px; color: #0e1126;
+}
+.tc-edit.is-idle { padding: 0; border: 0; background: transparent; }
+.tc-edit.is-readonly, .tc-edit.is-draft { border-left-color: #e67e00; background: #fff3cc; }
+.tc-edit.is-conflict { display: block; border-left-color: #c00000; background: #fdecec; }
+.tc-edit.is-conflict p { margin: 0 0 6px; font-weight: 600; }
+.tc-edit.is-conflict ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.tc-edit.is-conflict li .ck-btn { margin-left: 8px; }
+.tc-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.tc.is-editing .tc-band.is-movable { cursor: grab; touch-action: none; }
+.tc-band.is-movable:focus-visible { outline: 2px solid #1a56db; outline-offset: -2px; }
+.tc-band.is-draft { outline: 2px dashed #1a56db; outline-offset: -2px; }
+/* Déplacée dans l'application : coin bleu, la place de la grille Excel est dans l'infobulle. */
+.tc-band.is-moved { background-image: linear-gradient(225deg, #1a56db 7px, transparent 7px); }
+.tc-grid td.is-drop { background: #b4c8ff; box-shadow: inset 0 0 0 1px #1a56db; }
+body.tc-dragging, body.tc-dragging * { cursor: grabbing !important; user-select: none; }
+.tc-move { display: grid; gap: 12px; min-width: min(420px, 80vw); }
+.tc-move-dates { margin: 0; color: var(--muted, #5b6075); font-size: 13px; }
+.tc-move-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media print { .tc-edits { display: none; } }
