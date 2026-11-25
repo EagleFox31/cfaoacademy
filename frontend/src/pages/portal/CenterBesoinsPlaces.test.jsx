@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCopy } from '../../i18n/index.js'
 
 vi.mock('../../hooks/useLocale', () => ({ default: s => ({ t: getCopy(s, 'fr'), locale: 'fr' }) }))
-vi.mock('../../lib/planningApi.js', () => ({ planningApi: { yearAbc: vi.fn() } }))
+vi.mock('../../lib/planningApi.js', () => ({ planningApi: { yearAbc: vi.fn(), yearSummary: vi.fn() } }))
 
 const { planningApi } = await import('../../lib/planningApi.js')
 const { default: CenterBesoinsPlaces, lignesPlaces, resteAPlacer, totauxPlaces } = await import('./CenterBesoinsPlaces.jsx')
@@ -81,6 +81,25 @@ describe('tableau des places du coordinateur', () => {
     expect(texte('.cd-places-waiting')).toEqual([T.besoins_places_waiting.replace('{year}', 2027)])
     expect(host.textContent).toContain('en attente du contractuel par pays')
   }, 20000) // premier rendu du tableau du fichier : chargement à froid de DataSheet
+
+  it('bascule A · B · C : l’année en attente s’ouvre, C = total du contrat ; retour en Places sur 2026', async () => {
+    planningApi.yearAbc.mockImplementation(y => Promise.resolve({ ...ABC, year: y, rows: ABC.rows.map(r => ({ ...r, c: null })) }))
+    planningApi.yearSummary.mockResolvedValue({ years: [{ year: 2027, contractual: 1656 }] })
+    await show({ annees: [2026], enAttente: [2027] })
+    const bouton = txt => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === txt)
+    await act(async () => { bouton(T.besoins_places_mode_abc).click() })
+    await act(async () => { bouton('2027').click() })
+    await act(async () => { await new Promise(r => setTimeout(r, 400)) })
+    expect(planningApi.yearAbc).toHaveBeenLastCalledWith(2027)
+    expect(host.querySelector('[data-testid="besoins-abc"]')).not.toBeNull()
+    expect(texte('.cd-places-waiting')).toEqual([])
+    expect(host.textContent).toContain(TCLE.abc_c_total_only)
+    expect(host.textContent).toMatch(/1\s656/)
+    await act(async () => { bouton(T.besoins_places_mode_places).click() })
+    expect(planningApi.yearAbc).toHaveBeenLastCalledWith(2026)
+    expect(host.querySelector('[data-testid="besoins-abc"]')).toBeNull()
+    expect(texte('.cd-places-waiting')).toHaveLength(1)
+  }, 30000)
 
   it('seule une année en attente : le message, sans tableau ni appel', async () => {
     await show({ annees: [], enAttente: [2027] })

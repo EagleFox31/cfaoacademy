@@ -6,7 +6,7 @@ import useLocale from '../../hooks/useLocale'
 import { planningApi } from '../../lib/planningApi.js'
 import { baseBesoins } from '../../utils/urlBesoins.js'
 import {
-  Banner, FilterBar, Kpis, NeedsStaleBanner, Segmented, SheetSkeleton, brandLogo, countryColumn, errText, needsStatus, ratio, sumOf,
+  AbcView, Banner, FilterBar, Kpis, NeedsStaleBanner, Segmented, SheetSkeleton, brandLogo, countryColumn, errText, needsStatus, ratio, sumOf,
 } from './costKey/costKeyViews.jsx'
 
 /** Places restant à placer dans un pays : demandées moins attribuées, jamais négatif ; inconnu sans demande. */
@@ -37,23 +37,34 @@ export default function CenterBesoinsPlaces({ t, annees = [], enAttente = [] }) 
   const { t: tCle, locale } = useLocale('costKey')
   const fmt = useMemo(() => makeFormatter(locale), [locale])
   const [annee, setAnnee] = useState(annees[0] ?? null)
+  // « Places » (demandées / attribuées) ou « A · B · C » (les trois bases de répartition).
+  // Les années en attente du contractuel par pays s'ouvrent en A · B · C : C y vaut le total du contrat.
+  const [affichage, setAffichage] = useState('places')
+  const abc = affichage === 'abc'
+  const anneesVues = useMemo(
+    () => (abc ? [...new Set([...annees, ...enAttente])].sort((x, y) => y - x) : annees),
+    [abc, annees, enAttente])
   const [etat, setEtat] = useState({ chargement: true })
   const [vues, setVues] = useState(null)
   const [hoteFiltres, setHoteFiltres] = useState(null)
   const fiches = baseBesoins()
 
   // Le résumé des années arrive après le premier rendu : la plus récente par défaut.
-  useEffect(() => { if (annee == null && annees.length) setAnnee(annees[0]) }, [annee, annees])
-
+  // Retour en « Places » depuis une année en attente : la plus récente des années ouvertes.
   useEffect(() => {
-    if (annee == null) return undefined
+    if ((annee == null || !anneesVues.includes(annee)) && anneesVues.length) setAnnee(anneesVues[0])
+  }, [annee, anneesVues])
+
+  const ouverte = annees.includes(annee)
+  useEffect(() => {
+    if (annee == null || abc || !ouverte) return undefined
     let actif = true
     setEtat({ chargement: true })
     planningApi.yearAbc(annee)
       .then(data => actif && setEtat({ chargement: false, data }))
       .catch(erreur => actif && setEtat({ chargement: false, erreur }))
     return () => { actif = false }
-  }, [annee])
+  }, [annee, abc, ouverte])
 
   const data = etat.data
   const lignes = useMemo(() => lignesPlaces(data?.rows), [data])
@@ -76,19 +87,24 @@ export default function CenterBesoinsPlaces({ t, annees = [], enAttente = [] }) 
     ]
   }, [data, t])
 
-  // Années verrouillées (données attendues) : signalées, jamais ouvertes.
-  const attente = enAttente.map(a => (
+  // Années verrouillées (données attendues) : signalées en « Places », jamais ouvertes.
+  const attente = abc ? null : enAttente.map(a => (
     <p key={a} className="ck-lead cd-places-waiting">{t.besoins_places_waiting.replace('{year}', a)}</p>
   ))
   const choixAnnee = (
     <>
-      {annees.length > 1 && (
-        <div className="ck-viewbar">
-          <span className="ck-viewbar-label">{t.besoins_places_year}</span>
-          <Segmented value={annee} onChange={setAnnee} label={t.besoins_places_year}
-            options={annees.map(a => ({ value: a, label: String(a) }))} />
-        </div>
-      )}
+      <div className="ck-viewbar">
+        <span className="ck-viewbar-label">{t.besoins_places_mode}</span>
+        <Segmented value={affichage} onChange={setAffichage} label={t.besoins_places_mode}
+          options={[{ value: 'places', label: t.besoins_places_mode_places }, { value: 'abc', label: t.besoins_places_mode_abc }]} />
+        {anneesVues.length > 1 && (
+          <>
+            <span className="ck-viewbar-label">{t.besoins_places_year}</span>
+            <Segmented value={annee} onChange={setAnnee} label={t.besoins_places_year}
+              options={anneesVues.map(a => ({ value: a, label: String(a) }))} />
+          </>
+        )}
+      </div>
       {attente}
     </>
   )
@@ -96,7 +112,17 @@ export default function CenterBesoinsPlaces({ t, annees = [], enAttente = [] }) 
     <p className="cd-places-link"><a className="btn btn-ghost" href={fiches}>{t.besoins_places_open}</a></p>
   )
 
-  if (!annees.length) return <section className="ck-view cd-places">{choixAnnee}</section>
+  if (abc && annee != null && anneesVues.includes(annee)) {
+    return (
+      <section className="ck-view cd-places" data-testid="besoins-abc">
+        {choixAnnee}
+        <AbcView key={annee} t={tCle} locale={locale} fmt={fmt} scope={{ id: null, year: annee, pole: 'ALL', status: null }}
+          ckey={null} wholeYear />
+        {lien}
+      </section>
+    )
+  }
+  if (!anneesVues.length) return <section className="ck-view cd-places">{choixAnnee}</section>
   if (annee == null || etat.chargement) {
     return <section className="ck-view cd-places">{choixAnnee}<SheetSkeleton label={t.besoins_places_loading} kpis /></section>
   }
