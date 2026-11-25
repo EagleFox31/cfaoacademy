@@ -1,0 +1,17 @@
+# Rapports de formation de l'année : chaque formation de la liste des participants
+# rapprochée de la grille des formateurs.
+# - list / read : la liste et l'en-tête d'un rapport (comptes, formateurs, dates) ;
+# - read_trainees : la liste nominative des stagiaires d'une formation, protégée comme
+#   la liste des participants (`planning_attendance`).
+# Coordination et direction du centre. Tout autre rôle : refus par défaut.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: default
+  resource: planning_session_report
+  rules:
+    - actions: ["list", "read"]
+      effect: EFFECT_ALLOW
+      roles: [training_coordinator, center_director, superadmin]
+    - actions: ["read_trainees"]
+      effect: EFFECT_ALLOW
+      roles: [training_coordinator, center_director, superadmin]

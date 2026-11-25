@@ -48,6 +48,11 @@ principals:
     roles: ["superadmin"]
     attr:
       scopeNodes: ["groupe"]
+  anonyme:
+    id: anonymous
+    roles: ["_anon"]
+    attr:
+      scopeNodes: []
 
 resources:
   cle_2026:
@@ -70,6 +75,12 @@ resources:
       kind: "seat_allocations"
   stagiaires_2026:
     kind: planning_attendance
+    id: "2026"
+    attr:
+      orgPath: ["groupe"]
+      year: 2026
+  rapports_2026:
+    kind: planning_session_report
     id: "2026"
     attr:
       orgPath: ["groupe"]
@@ -150,6 +161,63 @@ tests:
       - principal: apprenant
         resource: stagiaires_2026
         actions: {view: EFFECT_DENY}
+
+  - name: les rapports de formation et leurs stagiaires sont lus par la coordination et la direction du centre
+    input:
+      principals: ["coordonnateur", "directeur_centre", "superadmin"]
+      resources: ["rapports_2026"]
+      actions: ["list", "read", "read_trainees"]
+    expected:
+      - principal: coordonnateur
+        resource: rapports_2026
+        actions: {list: EFFECT_ALLOW, read: EFFECT_ALLOW, read_trainees: EFFECT_ALLOW}
+      - principal: directeur_centre
+        resource: rapports_2026
+        actions: {list: EFFECT_ALLOW, read: EFFECT_ALLOW, read_trainees: EFFECT_ALLOW}
+      - principal: superadmin
+        resource: rapports_2026
+        actions: {list: EFFECT_ALLOW, read: EFFECT_ALLOW, read_trainees: EFFECT_ALLOW}
+
+  - name: filiale, formateur, assistante, groupe et anonyme ne lisent aucun rapport de formation
+    input:
+      principals: ["dps_cmr", "chef_atelier_civ", "formateur", "assistante", "directeur_groupe", "apprenant", "anonyme"]
+      resources: ["rapports_2026"]
+      actions: ["list", "read", "read_trainees", "update", "delete"]
+    expected:
+      - principal: dps_cmr
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: chef_atelier_civ
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: formateur
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: assistante
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: directeur_groupe
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: apprenant
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: anonyme
+        resource: rapports_2026
+        actions: {list: EFFECT_DENY, read: EFFECT_DENY, read_trainees: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY}
+
+  - name: les coordinateurs n ecrivent rien dans les rapports de formation
+    input:
+      principals: ["coordonnateur", "directeur_centre"]
+      resources: ["rapports_2026"]
+      actions: ["update", "delete"]
+    expected:
+      - principal: coordonnateur
+        resource: rapports_2026
+        actions: {update: EFFECT_DENY, delete: EFFECT_DENY}
+      - principal: directeur_centre
+        resource: rapports_2026
+        actions: {update: EFFECT_DENY, delete: EFFECT_DENY}
 
   - name: la charge des formateurs est reservee au directeur du centre
     input:
