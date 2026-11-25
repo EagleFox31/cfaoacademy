@@ -42,11 +42,15 @@ class ArticlePage(Page):
         ("nouveaute", "Nouveauté"),
     ]
 
+    TONALITES = [("t1", "Teinte 1"), ("t2", "Teinte 2"), ("t3", "Teinte 3"), ("t4", "Teinte 4")]
+
     parent_page_types = ["cms.ArticleIndexPage"]
     subpage_types = []
 
     resume = models.TextField(max_length=300)
     categorie = models.CharField(max_length=20, choices=CATEGORIES)
+    marque = models.CharField(max_length=40, blank=True, help_text="Code marque en majuscules (TOYOTA, BYD…), vide sinon.")
+    tonalite = models.CharField(max_length=2, choices=TONALITES, default="t1")
     date_publication = models.DateField(null=True, blank=True)
     couverture = models.ForeignKey(
         "wagtailimages.Image", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -56,6 +60,8 @@ class ArticlePage(Page):
     content_panels = Page.content_panels + [
         FieldPanel("resume"),
         FieldPanel("categorie"),
+        FieldPanel("marque"),
+        FieldPanel("tonalite"),
         FieldPanel("date_publication"),
         FieldPanel("couverture"),
         FieldPanel("corps"),

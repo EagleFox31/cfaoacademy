@@ -130,3 +130,7 @@ CMS_SESSION_MAX_S = env.int("CMS_SESSION_MAX_S", default=28800)
 CMS_SESSION_IDLE_S = env.int("CMS_SESSION_IDLE_S", default=1800)
 CMS_REVERIF_S = env.int("CMS_REVERIF_S", default=300)
 SESSION_COOKIE_AGE = CMS_SESSION_MAX_S
+# -- API publique en lecture seule et apercu signe (lot 3).
+CMS_SITE_PUBLIC_URL = env("CMS_SITE_PUBLIC_URL", default="http://localhost:8088")
+CMS_APERCU_FRONT_URL = env("CMS_APERCU_FRONT_URL", default=CMS_SITE_PUBLIC_URL + "/actualites/apercu")
+CMS_APERCU_TTL_S = env.int("CMS_APERCU_TTL_S", default=900)

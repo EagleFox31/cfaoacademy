@@ -28,6 +28,15 @@ Build : `docker compose build` passe par bake, qui échoue sur ce poste. Ce n'es
 - Session : 8 h au plus, 30 min d'inactivité. Quand Keycloak refuse le renouvellement ou qu'un rôle a été retiré, la session est fermée. Quand Cerbos est en panne, l'admin répond 503 sans fermer la session.
 - Variables : `CMS_OIDC_ISSUER` (URL vue par le navigateur), `CMS_OIDC_INTERNAL_BASE` (appels serveur), `CMS_OIDC_CLIENT_ID`, `CERBOS_HTTP`. Par défaut, elles visent la recette 8088 et le Cerbos du poste.
 
-## Hors lot 2
+## API publique et aperçu (lot 3)
 
-Retrait EXIF (avant le lot 5), antivirus, API publique : lots suivants.
+- `GET /api/v1/cms/articles?lang=fr|en|pt` et `GET /api/v1/cms/articles/<slug>` : seuls les articles en ligne et publics sortent, au format des JSON du front (`frontend/src/data/articles/_schema.json`). Cache `public, max-age=60`.
+- Traduction absente ou en brouillon : le français est servi avec `fallback: true`, sous le slug français.
+- Contrat : [api/contrat/articles.v1.json](api/contrat/articles.v1.json), vérifié par les tests.
+- Aperçu : bouton « Aperçu sur le site » dans l'admin, jeton signé valable 15 min (`CMS_APERCU_TTL_S`) pour une révision. Réponse `no-store` + `noindex`, 410 quand le jeton a expiré, 403 quand il est faux.
+- Toute écriture répond 405. L'API ne lit jamais la session.
+- Variables : `CMS_SITE_PUBLIC_URL`, `CMS_APERCU_FRONT_URL`.
+
+## Hors lot 3
+
+Retrait EXIF, antivirus : lots suivants.

@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Non publié]
+- Lot 3, API publique en lecture seule : liste et détail des articles en ligne au format du front, repli sur le français, contrat JSON `articles.v1`, cache public court, 405 sur toute écriture.
+- Aperçu signé des brouillons (15 min, une révision), jamais en cache ; bouton « Aperçu sur le site » dans l'admin.
+- Migration `cms.0002` : champs `marque` et `tonalite` sur ArticlePage.
 - Lot 2, identité et droits : connexion à l'admin par Keycloak (client public `cfao-cms`, PKCE S256), login Wagtail local et mots de passe locaux supprimés, superuser Django refusé.
 - Droits décidés par Cerbos (`cms_admin`, `cms_article`, `cms_media`) ; groupes Wagtail `CMS Redacteurs` / `CMS Publieurs` recalculés à la connexion et toutes les 5 min.
 - Session : 8 h au plus, 30 min d'inactivité, fermeture quand le compte est coupé dans Keycloak ou qu'un rôle est retiré, 503 quand le PDP est en panne.

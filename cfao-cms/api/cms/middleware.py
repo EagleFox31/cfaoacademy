@@ -7,7 +7,8 @@ from django.http import HttpResponse, HttpResponseRedirect
 
 from . import authz, oidc
 
-_LIBRES = ("/health", "/cms-admin/login/", "/cms-admin/logout/", "/cms-admin/oidc/")
+# L'API publique ne lit jamais la session : pas de « Vary: Cookie », pas de redirection.
+_LIBRES = ("/health", "/api/", "/cms-admin/login/", "/cms-admin/logout/", "/cms-admin/oidc/")
 
 
 class SessionOidcMiddleware:
