@@ -598,6 +598,11 @@ describe('resolveScope : année + pôle', () => {
   it('ancien lien ?cle= : année et pôle de la clé', () => {
     expect(resolveScope([M25, E26, M26], q('cle=2'))).toMatchObject({ year: 2026, pole: 'EQUIPMENT', ckey: E26, allPoles: false })
   })
+  it('année préférée (rapports = année en cours) si elle existe, sinon la plus récente ; l’URL prime', () => {
+    expect(resolveScope([M25, M26], q(''), 2025).year).toBe(2025)
+    expect(resolveScope([M25, M26], q(''), 2030).year).toBe(2026)
+    expect(resolveScope([M25, M26], q('annee=2026'), 2025).year).toBe(2026)
+  })
   it('pôle sans clé cette année : ckey nul ; pôle inconnu : Tous', () => {
     expect(resolveScope([M25], q('pole=equipment')).ckey).toBeNull()
     expect(resolveScope([M25], q('pole=xyz')).pole).toBe('ALL')

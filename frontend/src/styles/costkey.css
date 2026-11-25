@@ -781,6 +781,8 @@ button.ck-review-mark:focus-visible { outline: 2px solid #1a56db; outline-offset
 .rp-chip--check { background: #fff; color: #996600; box-shadow: inset 0 0 0 1px #e6b800; }
 .rp-back { align-self: flex-start; margin-bottom: 12px; }
 .rp-head { margin: 0 0 16px; }
+/* La fiche porte la table des stagiaires (5 colonnes) : modale élargie. */
+.portal-modal:has(.rp-head) { max-width: min(1040px, 94vw); }
 .rp-head-id { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted, #6b7280); }
 .rp-head-title { margin: 2px 0 8px; font-size: 24px; }
 .rp-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0; }

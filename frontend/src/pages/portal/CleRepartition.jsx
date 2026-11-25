@@ -50,12 +50,15 @@ function pickKey(keys) {
 /**
  * Année et pôle lus dans l'URL (`annee`, `pole` ; `cle` reste compris pour les
  * anciens liens). Pôle par défaut : Tous. `ckey` = la clé concrète (Motors pour
- * « Tous »), utile aux vues qui ne travaillent que sur une clé.
+ * « Tous »), utile aux vues qui ne travaillent que sur une clé. Sans année dans
+ * l'URL : `preferYear` s'il existe (les rapports s'ouvrent sur l'année en cours),
+ * sinon la plus récente.
  */
-export function resolveScope(keys, search) {
+export function resolveScope(keys, search, preferYear = null) {
   const fromCle = keys.find(k => String(k.id) === String(search.get('cle')))
   const years = [...new Set(keys.map(k => k.year))].sort((a, b) => b - a)
-  const year = Number(search.get('annee')) || fromCle?.year || years[0] || null
+  const defaut = years.includes(preferYear) ? preferYear : years[0]
+  const year = Number(search.get('annee')) || fromCle?.year || defaut || null
   const raw = String(search.get('pole') || fromCle?.pole || ALL).toUpperCase()
   const pole = raw === ALL || POLES.includes(raw) ? raw : ALL
   const yearKeys = keys.filter(k => k.year === year)
@@ -100,7 +103,7 @@ export default function CleRepartition() {
   }, [user?.id, reload]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const keys = boot.keys ?? []
-  const { years, year, pole, ckey, allPoles } = resolveScope(keys, search)
+  const { years, year, pole, ckey, allPoles } = resolveScope(keys, search, viewParam === 'reports' ? new Date().getFullYear() : null)
   // Portée du Tableau et de la fiche Pays : une clé, ou « tous pôles » de l'année.
   const scope = allPoles ? { id: null, year, pole: ALL, status: null } : ckey
   // Coût horaire modifiable sur le Devis : celui de la clé, ou le taux commun des pôles de l'année.

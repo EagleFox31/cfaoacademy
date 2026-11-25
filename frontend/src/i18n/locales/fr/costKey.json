@@ -22,7 +22,7 @@
   "hint_prepare": "Fichiers Excel, validation des montants",
   "nav_calendar": "Calendrier de formation",
   "hint_calendar": "La grille des formateurs, mois par mois",
-  "nav_reports": "Rapports de formation",
+  "nav_reports": "Rapports de formations",
   "hint_reports": "Chaque formation de l'année et ses stagiaires",
   "rep_no_access": "Les rapports de formation sont réservés à la direction et à la coordination du centre de formation.",
   "rep_empty": "Aucune formation trouvée pour {year} : ni calendrier des formateurs, ni liste des participants.",
