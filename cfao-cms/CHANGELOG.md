@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Non publié]
+- Lot 4 : commande `importer_articles` (articles JSON du front vers le CMS), idempotente, couverture sans EXIF, vidéos MP4 vérifiées et stockées sous un nom aléatoire, liens YouTube en bloc vidéo.
+- API : POST et autres écritures en 405 (plus de 403 CSRF), HEAD accepté comme GET, entités HTML décodées dans le texte brut.
+
+## [0.1.0]
 - Prod : `docker-compose.prod.yml` (cms-db, cms-migrate, cms-api, cms-web en nginx), `config.settings.prod`, `env.prod.example` sans aucune valeur de secret.
 - Chemins préfixés `/cms-static/`, `/cms-medias/` et `/cms-documents/`.
 - Médias : EXIF et GPS retirés des images, PDF et MP4 vérifiés par leur contenu, noms de fichiers aléatoires.

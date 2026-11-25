@@ -137,9 +137,15 @@ def test_langue_inconnue_400(index):
 @pytest.mark.parametrize("methode", ["post", "put", "patch", "delete"])
 def test_api_refuse_les_ecritures(index, methode):
     _article(index)
-    c = Client()
+    c = Client(enforce_csrf_checks=True)  # comme en prod : 405, jamais un 403 CSRF
     for url in ("/api/v1/cms/articles", "/api/v1/cms/articles/atelier-hino", "/api/v1/cms/apercu"):
         assert getattr(c, methode)(url).status_code == 405
+
+
+def test_head_accepte_comme_get(index):
+    _article(index)
+    r = Client().head("/api/v1/cms/articles")
+    assert r.status_code == 200 and r["Cache-Control"].startswith("public")
 
 
 # -- Apercu signe -------------------------------------------------------------------------

@@ -5,13 +5,15 @@ Apercu : le brouillon d'UNE revision, par jeton signe et date, jamais mis en cac
 Le format reprend celui des fichiers JSON du front (frontend/src/data/articles/_schema.json),
 pour que normalize() du front le lise sans changement. Contrat : cfao-cms/api/contrat/articles.v1.json.
 """
+import html as html_lib
 import math
 
 from django.conf import settings
 from django.core import signing
 from django.http import JsonResponse
 from django.utils.html import strip_tags
-from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_safe
 from wagtail.models import Locale, Revision
 from wagtail.rich_text import expand_db_html
 
@@ -56,7 +58,8 @@ def _corps(page):
         if bloc.block_type == "paragraphe":
             html = expand_db_html(bloc.value.source)
             blocs.append({"type": "paragraphe", "html": html})
-            texte = strip_tags(html).strip()
+            # Texte brut pour le front (React l'echappe a l'affichage) : entites decodees.
+            texte = html_lib.unescape(strip_tags(html)).strip()
             if texte:
                 textes.append(texte)
         elif bloc.block_type == "image" and bloc.value:
@@ -125,7 +128,8 @@ def _version(source, lang):
     return (trad, False) if trad else (source, True)
 
 
-@require_GET
+@csrf_exempt
+@require_safe
 def liste(request):
     lang = _langue(request)
     if lang is None:
@@ -138,7 +142,8 @@ def liste(request):
     return _reponse({"lang": lang, "count": len(articles), "articles": articles})
 
 
-@require_GET
+@csrf_exempt
+@require_safe
 def detail(request, slug):
     lang = _langue(request)
     if lang is None:
@@ -158,7 +163,8 @@ def jeton_apercu(page) -> str:
     return signing.dumps({"p": page.pk, "r": revision.pk}, salt=SEL_APERCU, compress=True)
 
 
-@require_GET
+@csrf_exempt
+@require_safe
 def apercu(request):
     try:
         charge = signing.loads(request.GET.get("jeton", ""), salt=SEL_APERCU,
