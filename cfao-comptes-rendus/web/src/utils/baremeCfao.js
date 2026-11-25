@@ -213,5 +213,10 @@ export function anomalies(p, baremes = BAREMES) {
 
 /** Le libelle d'une valeur, avec son unite — « — » quand elle manque. */
 export function afficher(v, unite = '%') {
-  return v == null ? '—' : `${v}${unite ? ' ' + unite : ''}`
+  return v == null ? '—' : `${String(v).replace('.', ',')}${unite ? ' ' + unite : ''}`
+}
+
+/** Une progression signée, à la française : « +12,5 % », « — » si absente. */
+export function afficherProgression(v) {
+  return v == null ? '—' : `${v > 0 ? '+' : ''}${afficher(v)}`
 }

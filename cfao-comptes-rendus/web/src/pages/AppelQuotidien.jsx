@@ -299,7 +299,7 @@ export default function AppelQuotidien() {
                   aria-current={j.jour === jour ? 'date' : undefined}
                   onClick={() => naviguer(`/portail/appel/${session}/${j.jour}`)}>
                   <span>{jourCourt(j.jour)}</span>
-                  <small>{ETATS[j.etat]?.libelle}</small>
+                  <small>{j.etat === 'a_faire' && j.jour > aujourdhuiIso() ? 'À venir' : ETATS[j.etat]?.libelle}</small>
                 </button>
               ))}
             </nav>

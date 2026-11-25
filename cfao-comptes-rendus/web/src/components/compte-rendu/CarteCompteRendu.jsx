@@ -104,17 +104,10 @@ export function carteDeBrouillon(b) {
 }
 
 export default function CarteCompteRendu({ carte, badge, onClick, onSupprimer, actif = false }) {
-  const ouvrir = e => {
-    if (e.type === 'keydown') {
-      if (e.key !== 'Enter' && e.key !== ' ') return
-      e.preventDefault()
-    }
-    onClick?.()
-  }
   const pluriel = carte.effectif > 1 ? 's' : ''
   return (
     <div className={`cr-session cr-brouillon${actif ? ' cr-session--active' : ''}`}
-      role="button" tabIndex={0} onClick={ouvrir} onKeyDown={ouvrir}>
+      onClick={() => onClick?.()}>
       <div className="cr-session-top">
         <span className="cr-session-code">{carte.code}</span>
         <span className="cr-session-etat">
@@ -122,15 +115,17 @@ export default function CarteCompteRendu({ carte, badge, onClick, onSupprimer, a
           {onSupprimer && (
             <button type="button" className="cr-brouillon-suppr cr-carte-suppr"
               title="Supprimer ce compte rendu non terminé" aria-label="Supprimer ce compte rendu non terminé"
-              onClick={e => { e.stopPropagation(); onSupprimer() }}
-              onKeyDown={e => e.stopPropagation()}>
+              onClick={e => { e.stopPropagation(); onSupprimer() }}>
               <IconeCorbeille />
             </button>
           )}
         </span>
       </div>
       <h3 className="cr-session-title" title={carte.titre || ''}>
-        {carte.titre || 'Compte rendu sans intitulé'}
+        <button type="button" className="cr-session-ouvrir"
+          onClick={e => { e.stopPropagation(); onClick?.() }}>
+          {carte.titre || 'Compte rendu sans intitulé'}
+        </button>
       </h3>
       <div className="cr-session-meta">
         {carte.debut && <span>{periodeLongue(carte.debut, carte.fin)}</span>}

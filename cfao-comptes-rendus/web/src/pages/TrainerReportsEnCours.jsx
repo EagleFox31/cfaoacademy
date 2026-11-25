@@ -28,7 +28,7 @@ import '../styles/compte-rendu.css'
  * groupe, sous un seul titre.
  */
 export default function TrainerReportsEnCours({ aDocumenterAussi = false }) {
-  useEnHautDePage('Comptes rendus non terminés')
+  useEnHautDePage(aDocumenterAussi ? 'Comptes rendus à rédiger' : 'Comptes rendus non terminés')
   useSiteEffects()
   const naviguer = useNavigate()
   const { user } = useAuth()

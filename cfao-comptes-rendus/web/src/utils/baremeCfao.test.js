@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   lireNote, nettoyerNote, enPourcentage, calculer, syntheseGroupe, anomalies, seuilDe, SEUIL_DEFAUT,
-  reglesAuSeuil,
+  reglesAuSeuil, afficher, afficherProgression,
 } from './baremeCfao'
 
 describe('nettoyerNote', () => {
@@ -120,5 +120,17 @@ describe('corrections de la revue L0', () => {
       { type: 'cellIs', operator: 'between', formulae: ['0.001', '0.699'] },
     ], 80)
     expect(r.map(x => x.formulae)).toEqual([['80%', '100%'], ['0%', '79.99%'], ['0.8'], ['0.001', '0.799']])
+  })
+})
+
+describe('affichage à la française', () => {
+  it('écrit les décimales avec une virgule', () => {
+    expect(afficher(57.5)).toBe('57,5 %')
+    expect(afficher(null)).toBe('—')
+  })
+  it('signe la progression', () => {
+    expect(afficherProgression(12.5)).toBe('+12,5 %')
+    expect(afficherProgression(-3)).toBe('-3 %')
+    expect(afficherProgression(null)).toBe('—')
   })
 })

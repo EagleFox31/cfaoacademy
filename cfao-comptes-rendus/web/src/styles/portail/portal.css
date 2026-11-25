@@ -319,8 +319,8 @@ section:nth-of-type(even) .portal-section-eyebrow { color: #ff6b7a; }
   letter-spacing: 0.04em;
 }
 .portal-status-chip.todo     { background: var(--paper-3); color: var(--muted); }
-.portal-status-chip.progress { background: #fff3cc; color: #996600; }
-.portal-status-chip.done     { background: #edfaf4; color: #1aab5b; }
+.portal-status-chip.progress { background: #fff3cc; color: #855800; }
+.portal-status-chip.done     { background: #edfaf4; color: #147a41; }
 
 .portal-module-pct {
   font-size: 12px;

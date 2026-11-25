@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { dispositionsPour, partieRetenue } from '../../data/mock_sessions_formateur'
 import { idDisposition, modeLegende } from '../../data/dispositions_photos'
-import { calculer, afficher, seuilDe } from '../../utils/baremeCfao'
+import { calculer, afficher, afficherProgression, seuilDe } from '../../utils/baremeCfao'
 import { periodeLongue, nombreDeJours, titreDeCouverture }
   from '../../utils/compteRendu'
 import { syntheseSatisfaction, satisfactionStagiaire, afficherTaux, detailParCritere,
@@ -478,7 +478,7 @@ export default function PhaseVerification({
   return (
     <div className="cr-revue">
       {/* ── Sommaire des pages ────────────────────────────── */}
-      <aside className="cr-sommaire" aria-label="Pages du rapport">
+      <nav className="cr-sommaire" aria-label="Pages du rapport">
         <div className="cr-sommaire-titre">
           {pages.length} pages
           {resteAFaire > 0
@@ -524,7 +524,7 @@ export default function PhaseVerification({
             </div>
           ))}
         </div>
-      </aside>
+      </nav>
 
       {/* ── La page, telle qu'elle sortira ────────────────── */}
       <div className="cr-scene">
@@ -1634,7 +1634,7 @@ function composerPages(b, session, s) {
         participant: p, calcul: c, photo: true,
         titrePage: `RÉSULTAT INDIVIDUEL — ${p.prenom} ${p.nom}`.toUpperCase(),
         sousTitre: `Score final ${afficher(c.scoreFinal)} · progression `
-          + (c.progression == null ? '—' : `${c.progression > 0 ? '+' : ''}${c.progression} %`),
+          + afficherProgression(c.progression),
         blocs: [{
           cle: 'appreciation',
           titre: 'Appréciation de la formation et de l’accueil',

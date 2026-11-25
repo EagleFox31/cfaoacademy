@@ -61,7 +61,7 @@ export default function Footer() {
           {/* Colonnes de navigation */}
           {NAV_COLS.map((col) => (
             <div key={col.title} className="footer-col">
-              <h6 className="footer-col-title">{col.title}</h6>
+              <h2 className="footer-col-title">{col.title}</h2>
               <ul className="footer-col-list">
                 {col.links.map((libelle) => (
                   <li key={libelle}>

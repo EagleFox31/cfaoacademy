@@ -131,6 +131,7 @@ export default function Connexion() {
                 <div className={`login-form-track${auth.panel === 'forgot' ? ' is-forgot' : ''}`}>
                   <div className="login-form-panel">
                     <div className="login-form-inner">
+                      <h1 className="sr-only">Connexion aux comptes rendus</h1>
                       <p className="login-card-lead">
                         Veuillez saisir votre identifiant et votre mot de passe pour vous connecter
                       </p>

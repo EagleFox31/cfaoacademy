@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { BAREMES, seuilDe, calculer, anomalies, afficher, nettoyerNote } from '../../utils/baremeCfao'
+import { BAREMES, seuilDe, calculer, anomalies, afficher, afficherProgression, nettoyerNote } from '../../utils/baremeCfao'
 import {
   MENTIONS,
   CRITERES_FORMATION,
@@ -433,7 +433,7 @@ export default function PhaseResultats({
                   <th>Pratique<small>sur {baremes.sortiePratique}</small></th>
                   <th>Progrès<small>calculé</small></th>
                   <th>Note finale<small>calculée</small></th>
-                  <th aria-label="Effacer" />
+                  <th><span className="sr-only">Effacer</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -471,8 +471,7 @@ export default function PhaseResultats({
                         <span className={`cr-calc${c.progression == null ? ' cr-calc--vide'
                           : c.progression > 0 ? ' cr-calc--ok'
                             : c.progression < 0 ? ' cr-calc--ko' : ''}`}>
-                          {c.progression == null ? '—'
-                            : `${c.progression > 0 ? '+' : ''}${c.progression} %`}
+                          {afficherProgression(c.progression)}
                         </span>
                       </td>
                       <td>
@@ -501,8 +500,7 @@ export default function PhaseResultats({
             <div className="cr-kpis" style={{ marginTop: 20 }}>
               <Indicateur valeur={afficher(synthese.scoreFinal)} legende="Note finale moyenne" />
               <Indicateur
-                valeur={synthese.progression == null ? '—'
-                  : `${synthese.progression > 0 ? '+' : ''}${synthese.progression} %`}
+                valeur={afficherProgression(synthese.progression)}
                 legende="Progrès moyen" />
               <Indicateur valeur={synthese.enRetrait}
                 legende={`Sous le seuil de ${seuil} %`}

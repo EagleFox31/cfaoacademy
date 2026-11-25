@@ -487,8 +487,11 @@ export default function TrainerReportNew() {
           </div>
         </header>
 
-        <section className="cr-etape">
+        <section className="cr-etape" aria-labelledby="cr-etape-titre">
           <div className="container" style={{ padding: '12px 32px 20px' }}>
+            <h2 id="cr-etape-titre" className="sr-only">
+              Étape {phase + 1} sur {PHASES.length} : {PHASES[phase]?.titre}
+            </h2>
             {conflit && !lectureSeule && (
               <div className="cr-alerte" role="alert">
                 <p className="cr-alerte-texte">

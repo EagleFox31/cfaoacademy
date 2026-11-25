@@ -19,3 +19,18 @@ describe('carte d\'un brouillon hors catalogue', () => {
     expect(sans).not.toContain('Hors catalogue')
   })
 })
+
+describe('carte accessible', () => {
+  const carte = carteDeBrouillon({ id: 'b-1', manuel: true, session: 'Formation libre', effectif: 2 })
+  const html = renderToStaticMarkup(h(CarteCompteRendu, { carte, onClick: () => {}, onSupprimer: () => {} }))
+
+  it('ouvre par un vrai bouton sur le titre, sans role="button" englobant', () => {
+    expect(html).not.toContain('role="button"')
+    expect(html).toContain('class="cr-session-ouvrir"')
+  })
+
+  it('garde la corbeille hors du bouton d\'ouverture', () => {
+    const ouvrir = html.slice(html.indexOf('cr-session-ouvrir'))
+    expect(ouvrir.slice(0, ouvrir.indexOf('</button>'))).not.toContain('cr-carte-suppr')
+  })
+})
