@@ -24,6 +24,10 @@ export function sessionsARediger(sessions, jour = aujourdhui()) {
     && (s.statut === 'a_rediger' || sessionPassee(s, jour)))
 }
 
+/** Session qui se deroule aujourd'hui (ses dates font foi), ou que le planning dit en cours. */
+export const sessionEnCours = (s, jour = aujourdhui()) => s.statut === 'en_cours'
+  || (Boolean(s.debut) && Boolean(s.fin) && s.debut <= jour && jour <= s.fin)
+
 /** Sessions en cours ou a venir, pas encore terminees. */
 export function sessionsAVenir(sessions, jour = aujourdhui()) {
   return sessions.filter(s => (s.statut === 'en_cours' || s.statut === 'a_venir')

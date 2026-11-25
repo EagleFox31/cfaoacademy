@@ -20,7 +20,7 @@ import {
 } from '../utils/brouillonsCompteRendu'
 import { periodeLongue } from '../utils/compteRendu'
 import { lireErreurs } from '../utils/journalErreurs'
-import { aDocumenter, sessionsAVenir } from '../utils/planningFormateur.js'
+import { aDocumenter, sessionEnCours, sessionsAVenir } from '../utils/planningFormateur.js'
 import { resolvePortalCardBrand } from '../utils/portalCardMedia.js'
 import { scrollToPortalSection } from '../utils/portalScroll.js'
 import { adresse } from '../lib/adresse'
@@ -295,8 +295,8 @@ export default function Accueil() {
                       {...visuelSession(s)}
                       kicker={
                         <span className={`portal-status-chip ${
-                          s.statut === 'en_cours' ? 'progress' : 'todo'}`}>
-                          {s.statut === 'en_cours' ? 'En cours' : 'À venir'}
+                          sessionEnCours(s) ? 'progress' : 'todo'}`}>
+                          {sessionEnCours(s) ? 'En cours' : 'À venir'}
                         </span>
                       }
                       title={s.moduleFormation}

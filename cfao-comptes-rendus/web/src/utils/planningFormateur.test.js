@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aDocumenter, sessionsARediger, sessionsAVenir } from './planningFormateur.js'
+import { aDocumenter, sessionEnCours, sessionsARediger, sessionsAVenir } from './planningFormateur.js'
 
 const JOUR = '2026-09-30'
 const s = (id, statut, fin) => ({ id, statut, fin })
@@ -31,5 +31,21 @@ describe('planning du formateur', () => {
     const { aContinuer, aCommencer } = aDocumenter(SESSIONS, [{ id: 'redige', termine: true }], JOUR)
     expect(aContinuer).toEqual([])
     expect(aCommencer.map(x => x.id)).toEqual(['passee'])
+  })
+})
+
+describe('session en cours', () => {
+  const s = { debut: '2026-11-24', fin: '2026-11-26', statut: 'a_venir' }
+  it('est en cours entre ses dates, quel que soit le statut du compte rendu', () => {
+    expect(sessionEnCours(s, '2026-11-24')).toBe(true)
+    expect(sessionEnCours(s, '2026-11-25')).toBe(true)
+    expect(sessionEnCours(s, '2026-11-26')).toBe(true)
+  })
+  it("n'est pas en cours avant ou apres ses dates", () => {
+    expect(sessionEnCours(s, '2026-11-23')).toBe(false)
+    expect(sessionEnCours(s, '2026-11-27')).toBe(false)
+  })
+  it('reste en cours si le planning le dit', () => {
+    expect(sessionEnCours({ ...s, statut: 'en_cours' }, '2026-11-01')).toBe(true)
   })
 })
