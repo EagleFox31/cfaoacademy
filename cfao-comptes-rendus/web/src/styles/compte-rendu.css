@@ -1011,6 +1011,31 @@
   overflow-y: visible;
 }
 
+/* Écran étroit (téléphone) : l'en-tête et les actions, empilés, ne
+   laissaient au panneau que 150 px, et à l'étape 4 le bouton « Page
+   suivante » sortait de l'écran sans défilement possible. La page
+   défile donc normalement ; la barre d'actions reste collée en bas. */
+@media (max-width: 600px) {
+  .cr-assistant { height: auto; overflow: visible; }
+  .cr-assistant .cr-panel { overflow-y: visible; }
+  .cr-assistant .cr-revue .cr-sommaire,
+  .cr-assistant .cr-scene { height: auto; }
+  /* Les boutons de la consigne passent a la ligne plutot que de
+     deborder et faire defiler toute la page de cote. */
+  .cr-assistant .cr-consigne { flex-wrap: wrap; }
+  .cr-assistant .cr-consigne-actions,
+  .cr-assistant .cr-export-groupe { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+  .cr-assistant .cr-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 12px;
+    padding: 10px 0;
+    background: var(--paper);
+    border-top: 1px solid var(--rule);
+  }
+}
+
 /* ══════════════════════════════════════════════════════════════════
    Formulaire de saisie libre
 
@@ -1368,6 +1393,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 30px; /* 24 px reels une fois la page reduite a 0,8 */
   padding: 5px 13px;
   border: 0;
   border-radius: 7px;
@@ -2825,6 +2851,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-height: 32px; /* 24 px reels une fois la page reduite a 0,8 */
   padding: 6px 10px;
   border: none;
   border-radius: 7px;
@@ -3167,6 +3194,15 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 
 /* Compte rendu tenu par un autre : les champs se lisent, aucun ne s'ecrit. */
 .cr-lecture-seule { border: 0; margin: 0; padding: 0; min-width: 0; }
+/* Le cadre s'intercale entre l'etape et son panneau : il doit relayer la
+   hauteur, sinon le panneau ne defile plus et pousse les actions hors de
+   l'ecran. */
+.cr-assistant .cr-etape > .container > .cr-lecture-seule {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 /* Le bouton de l'historique, dans la ligne des phases : a droite, a defaut d'heure d'enregistrement. */
 .cr-entete-assistant .cr-histo-ouvrir { margin-left: auto; align-self: flex-end; padding: 6px 16px; font-size: 13px; }
@@ -3462,9 +3498,11 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 
 /* Le bouton d'une ligne ou d'une colonne : discret, il ne sert qu'a
    la personne qu'on corrige. */
+/* 30 px : la page est reduite jusqu'a 0,8 sur un portable (utils/echelle.js),
+   la cible garde ainsi 24 px reels au minimum (WCAG 2.5.8). */
 .cr-effacer-un {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
@@ -3474,7 +3512,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   cursor: pointer;
 }
 .cr-effacer-un:hover { border-color: var(--red); background: var(--red-soft); color: var(--red-deep); }
-.cr-effacer-un--tete { display: block; margin: 4px auto 0; width: 22px; height: 22px; font-size: 13px; }
+.cr-effacer-un--tete { display: block; margin: 4px auto 0; width: 30px; height: 30px; font-size: 13px; }
 
 /* Le bandeau d'un effacement : le message, et de quoi revenir. */
 .cr-annulable { display: flex; align-items: center; gap: 12px; }
