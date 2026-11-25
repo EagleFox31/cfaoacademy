@@ -1,0 +1,97 @@
+# Tests policies cms : default-deny ; le redacteur redige sans publier ; le publieur publie ;
+# aucun autre role (superadmin compris) n'ouvre l'admin du CMS.
+name: CmsSuite
+description: Droits de l'admin du CMS (cms_admin, cms_article, cms_media)
+
+principals:
+  redacteur:
+    id: u_redacteur
+    roles: ["content_editor"]
+  publieur:
+    id: u_publieur
+    roles: ["content_publisher"]
+  cumul:
+    id: u_cumul
+    roles: ["content_editor", "content_publisher"]
+  superadmin:
+    id: u_superadmin
+    roles: ["superadmin"]
+  exploitant:
+    id: u_exploitant
+    roles: ["platform_ops"]
+  admin_filiale:
+    id: u_admin_filiale
+    roles: ["branch_admin"]
+  directeur_centre:
+    id: u_directeur_centre
+    roles: ["center_director"]
+  formateur:
+    id: u_formateur
+    roles: ["trainer"]
+  apprenant:
+    id: u_apprenant
+    roles: ["learner"]
+  sans_role:
+    id: u_sans_role
+    roles: ["user"]
+
+resources:
+  admin:
+    kind: cms_admin
+    id: admin1
+  article:
+    kind: cms_article
+    id: article1
+  media:
+    kind: cms_media
+    id: media1
+
+tests:
+  - name: cms_admin - decisions par role
+    input:
+      principals: ["redacteur", "publieur", "cumul", "superadmin", "exploitant", "admin_filiale", "directeur_centre", "formateur", "apprenant", "sans_role"]
+      resources: ["admin"]
+      actions: ["access"]
+    expected:
+      - { principal: redacteur, resource: admin, actions: { access: EFFECT_ALLOW } }
+      - { principal: publieur, resource: admin, actions: { access: EFFECT_ALLOW } }
+      - { principal: cumul, resource: admin, actions: { access: EFFECT_ALLOW } }
+      - { principal: superadmin, resource: admin, actions: { access: EFFECT_DENY } }
+      - { principal: exploitant, resource: admin, actions: { access: EFFECT_DENY } }
+      - { principal: admin_filiale, resource: admin, actions: { access: EFFECT_DENY } }
+      - { principal: directeur_centre, resource: admin, actions: { access: EFFECT_DENY } }
+      - { principal: formateur, resource: admin, actions: { access: EFFECT_DENY } }
+      - { principal: apprenant, resource: admin, actions: { access: EFFECT_DENY } }
+      - { principal: sans_role, resource: admin, actions: { access: EFFECT_DENY } }
+  - name: cms_article - decisions par role
+    input:
+      principals: ["redacteur", "publieur", "cumul", "superadmin", "exploitant", "admin_filiale", "directeur_centre", "formateur", "apprenant", "sans_role"]
+      resources: ["article"]
+      actions: ["read", "create", "update", "submit", "publish", "unpublish", "delete"]
+    expected:
+      - { principal: redacteur, resource: article, actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, submit: EFFECT_ALLOW, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: publieur, resource: article, actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, submit: EFFECT_ALLOW, publish: EFFECT_ALLOW, unpublish: EFFECT_ALLOW, delete: EFFECT_ALLOW } }
+      - { principal: cumul, resource: article, actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, submit: EFFECT_ALLOW, publish: EFFECT_ALLOW, unpublish: EFFECT_ALLOW, delete: EFFECT_ALLOW } }
+      - { principal: superadmin, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: exploitant, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: admin_filiale, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: directeur_centre, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: formateur, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: apprenant, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: sans_role, resource: article, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, submit: EFFECT_DENY, publish: EFFECT_DENY, unpublish: EFFECT_DENY, delete: EFFECT_DENY } }
+  - name: cms_media - decisions par role
+    input:
+      principals: ["redacteur", "publieur", "cumul", "superadmin", "exploitant", "admin_filiale", "directeur_centre", "formateur", "apprenant", "sans_role"]
+      resources: ["media"]
+      actions: ["read", "create", "update", "delete"]
+    expected:
+      - { principal: redacteur, resource: media, actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_DENY } }
+      - { principal: publieur, resource: media, actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_ALLOW } }
+      - { principal: cumul, resource: media, actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_ALLOW } }
+      - { principal: superadmin, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: exploitant, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: admin_filiale, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: directeur_centre, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: formateur, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: apprenant, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: sans_role, resource: media, actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }

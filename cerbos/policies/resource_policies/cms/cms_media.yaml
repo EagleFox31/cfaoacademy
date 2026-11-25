@@ -1,0 +1,12 @@
+# Ressource « cms_media » : images et documents du CMS.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: default
+  resource: cms_media
+  rules:
+    - actions: ["read", "create", "update"]
+      effect: EFFECT_ALLOW
+      roles: ["content_editor", "content_publisher"]
+    - actions: ["delete"]
+      effect: EFFECT_ALLOW
+      roles: ["content_publisher"]

@@ -40,6 +40,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "cms.middleware.SessionOidcMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -110,3 +111,22 @@ SESSION_COOKIE_SECURE = env.bool("CMS_COOKIE_SECURE", default=False)
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 CSRF_TRUSTED_ORIGINS = env.list("CMS_CSRF_TRUSTED_ORIGINS", default=[])
 X_FRAME_OPTIONS = "DENY"
+
+# -- Identite : Keycloak (PKCE) pour l'authentification, Cerbos pour les droits (ADR 0003).
+# Aucun mot de passe local : le seul backend est OidcBackend.
+AUTHENTICATION_BACKENDS = ["cms.backends.OidcBackend"]
+LOGIN_URL = "/cms-admin/login/"
+WAGTAIL_PASSWORD_MANAGEMENT_ENABLED = False
+WAGTAIL_PASSWORD_RESET_ENABLED = False
+WAGTAIL_EMAIL_MANAGEMENT_ENABLED = False
+CMS_OIDC_ISSUER = env("CMS_OIDC_ISSUER", default="http://localhost:8088/auth/realms/cfao").rstrip("/")
+CMS_OIDC_INTERNAL_BASE = env("CMS_OIDC_INTERNAL_BASE", default=CMS_OIDC_ISSUER)
+CMS_OIDC_CLIENT_ID = env("CMS_OIDC_CLIENT_ID", default="cfao-cms")
+CMS_OIDC_REDIRECT_URI = env("CMS_OIDC_REDIRECT_URI", default=WAGTAILADMIN_BASE_URL + "/cms-admin/oidc/callback/")
+CMS_OIDC_LOGOUT_REDIRECT = env("CMS_OIDC_LOGOUT_REDIRECT", default=WAGTAILADMIN_BASE_URL + "/cms-admin/login/")
+CERBOS_HTTP = env("CERBOS_HTTP", default="http://cerbos:3592")
+# ASVS L2 : 8 h au plus, 30 min d'inactivite ; droits revalides toutes les 5 min.
+CMS_SESSION_MAX_S = env.int("CMS_SESSION_MAX_S", default=28800)
+CMS_SESSION_IDLE_S = env.int("CMS_SESSION_IDLE_S", default=1800)
+CMS_REVERIF_S = env.int("CMS_REVERIF_S", default=300)
+SESSION_COOKIE_AGE = CMS_SESSION_MAX_S

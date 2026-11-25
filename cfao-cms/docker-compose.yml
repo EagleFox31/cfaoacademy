@@ -5,6 +5,12 @@ x-env: &cms_env
   DATABASE_URL: postgres://cms:${CMS_DB_PASSWORD:-cms-test}@db:5432/cms
   CMS_ALLOWED_HOSTS: localhost,127.0.0.1,api
   CMS_ADMIN_BASE_URL: http://127.0.0.1:${CMS_PORT:-8100}
+  # Identite : l'emetteur est l'URL vue par le navigateur ; la base interne sert aux appels
+  # serveur (jeton, cles). Par defaut : la recette 8088 du poste.
+  CMS_OIDC_ISSUER: ${CMS_OIDC_ISSUER:-http://localhost:8088/auth/realms/cfao}
+  CMS_OIDC_INTERNAL_BASE: ${CMS_OIDC_INTERNAL_BASE:-http://host.docker.internal:8088/auth/realms/cfao}
+  CMS_OIDC_CLIENT_ID: cfao-cms
+  CERBOS_HTTP: ${CERBOS_HTTP:-http://host.docker.internal:3592}
 
 services:
   db:

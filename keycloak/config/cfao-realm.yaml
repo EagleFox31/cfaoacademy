@@ -100,6 +100,7 @@ roles:
     - { name: planning_viewer,   description: Lecteur de la clé de répartition (planning seul) }
     - { name: center_director,   description: Directeur du centre de formation }
     - { name: content_editor,    description: Éditeur de contenu (Wagtail) }
+    - { name: content_publisher, description: Publieur de contenu (Wagtail) }
     - { name: branch_admin,      description: Admin Filiale }
     - { name: branch_hr,         description: RH Filiale }
     - { name: group_admin,       description: Admin Groupe (MOA pilotage) }
@@ -332,6 +333,30 @@ clients:
       - email
       - cfao-scope
       - aud-cfao-needs-api
+
+  # Admin du CMS (Wagtail, module cfao-cms) : code d'autorisation + PKCE. Aucun secret
+  # (client public, comme les autres) ; pas d'audience d'API : le module lit lui-même
+  # les rôles du jeton, puis demande à Cerbos (seule autorité, ADR 0003).
+  - clientId: cfao-cms
+    name: CFAO CMS — Admin Wagtail (PKCE)
+    enabled: true
+    protocol: openid-connect
+    publicClient: true
+    standardFlowEnabled: true
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    redirectUris: $(env:CFAO_CMS_REDIRECT_URIS:-["http://127.0.0.1:8100/cms-admin/oidc/callback/"])
+    webOrigins:
+      - "+"
+    attributes:
+      pkce.code.challenge.method: S256
+      post.logout.redirect.uris: "+"
+    defaultClientScopes:
+      - basic
+      - web-origins
+      - profile
+      - roles
+      - email
 
   # APIs : bearer-only. Aucun flux, aucun secret : elles ne demandent jamais de jeton.
   - clientId: cfao-core-api

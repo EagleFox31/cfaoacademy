@@ -151,6 +151,7 @@ def test_scopes_par_defaut_declares(realm):
     ("cfao-spa", _API_PORTAIL),
     ("cfao-portail-web", _API_PORTAIL),
     ("cfao-needs-web", {"cfao-needs-api"}),
+    ("cfao-cms", set()),
 ])
 def test_audiences_par_client(realm, client_id, attendues):
     scopes = _clients(realm)[client_id]["defaultClientScopes"]
@@ -173,7 +174,7 @@ def test_aucun_secret_litteral(realm):
             assert ":-" not in client["secret"], client["clientId"]
 
 
-@pytest.mark.parametrize("client_id", ["cfao-portal", "cfao-needs-web", "cfao-portail-web", "cfao-spa"])
+@pytest.mark.parametrize("client_id", ["cfao-portal", "cfao-needs-web", "cfao-portail-web", "cfao-spa", "cfao-cms"])
 def test_hotes_des_clients_fournis_par_l_environnement(realm, client_id):
     # Aucun hôte codé : la même image sert dev, LAN, zrok ou un futur domaine.
     client = _clients(realm)[client_id]

@@ -61,6 +61,7 @@ Les départements ne sont pas standardisés — ils varient selon la filiale :
 | **Lecteur clé de répartition** | `planning_viewer` | Consulte la clé de répartition (cfao-planning) dans son périmètre, sans aucun autre module ni portail : arrive directement sur `/portail/cle-repartition` après connexion (derived roles `planning_reader`, `planning_scoped_reader`). |
 | **Directeur du centre de formation** | `center_director` | Dirige le centre de formation CFAO Academy. Supervise formateurs, assistante, planning pédagogique. |
 | **Éditeur de contenu** | `content_editor` | Rédige, édite et publie les articles du site vitrine via Wagtail (actualités, événements, certifications, nouveautés). Workflow brouillon → relecture → publication. Scope = groupe (contenu global). Réservé à l'équipe Academy et aux référents communication filiale désignés. Cumul courant : `content_editor` + `learner` ou `center_assistant`. |
+| **Publieur de contenu** | `content_publisher` | Publie et dépublie les articles du site vitrine via Wagtail (en plus de rédiger). Un même compte peut cumuler `content_editor` et `content_publisher`. Droits décidés par Cerbos (`cms_admin`, `cms_article`, `cms_media`) ; connexion à l'admin par Keycloak, sans mot de passe local. |
 
 ### 2.3 Rôles RH & Admin
 
