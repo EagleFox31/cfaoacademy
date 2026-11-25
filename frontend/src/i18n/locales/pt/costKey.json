@@ -260,6 +260,7 @@
   "abc_a": "A · Atribuído",
   "abc_b": "B · Necessidade",
   "abc_c": "C · Contratual",
+  "abc_c_total_only": "Total do contrato. O detalhe por filial ainda não é conhecido.",
   "abc_actual": "Realizado",
   "abc_base": "Base:",
   "col_a": "A Atribuído",

@@ -218,7 +218,8 @@ export default function CleRepartition() {
   } else if (view === 'settings') {
     body = <SettingsView t={t} fmt={fmt} ckey={ckey} onSaved={onKeyChange} />
   } else if (view === 'abc') {
-    body = <AbcView t={t} locale={locale} fmt={fmt} scope={allPoles ? scope : ckey} ckey={ckey} slots={slots} />
+    body = <AbcView t={t} locale={locale} fmt={fmt} scope={allPoles ? scope : ckey} ckey={ckey} slots={slots}
+      wholeYear={scope.pole === 'ALL'} />
   } else if (view === 'themes') body = <ThemesView t={t} ckey={ckey} />
   else if (global.error) body = <Banner tone="warn">{errText(t, global.error)}</Banner>
   // Pôle, année, mode : le squelette remplace l'ancien tableau. Le Devis reste monté (ses filtres

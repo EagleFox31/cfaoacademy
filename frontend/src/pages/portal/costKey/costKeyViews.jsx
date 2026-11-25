@@ -1218,12 +1218,18 @@ export function CountryView({ t, locale, fmt, ckey, mode, global, code, setCode,
 
 const ABC_BASES = ['a', 'b', 'c']
 
+/** Total de C : le total du contrat tant qu'aucune filiale n'a de détail et que rien
+ * n'est filtré (un sous-ensemble de filiales n'a pas de part connue du contrat). */
+export function cTotal(rows, allRows, contractTotal) {
+  return contractTotal != null && rows.length === allRows.length ? contractTotal : sumOf(rows, r => r.c)
+}
+
 /**
  * Les trois bases de répartition du classeur : A = places attribuées, B = besoin
  * de la filiale, C = techniciens du contrat. Pour la base choisie : part et montant
  * par filiale, quantité par marque. « Réalisé » = l'ancien écran Prévu / Réalisé.
  */
-export function AbcView({ t, locale, fmt, scope, ckey, slots }) {
+export function AbcView({ t, locale, fmt, scope, ckey, slots, wholeYear = false }) {
   const csvRef = useRef(null)
   const [filtersHost, setFiltersHost] = useState(null)
   const [base, setBase] = useState('a')
@@ -1243,20 +1249,35 @@ export function AbcView({ t, locale, fmt, scope, ckey, slots }) {
   }, [all, scope.id, scope.year])
   // « Réalisé » n'existe que par clé : en « Tous pôles », on revient sur A.
   useEffect(() => { if (all && base === 'actual') setBase('a') }, [all, base])
+  // Total du contrat de l'année (résumé annuel) : seul chiffre connu quand needs n'a pas
+  // le détail par filiale. Le résumé est refusé à un lecteur limité à certains pays.
+  const [contract, setContract] = useState(null)
+  useEffect(() => {
+    let alive = true
+    setContract(null)
+    if (wholeYear) {
+      planningApi.yearSummary()
+        .then(d => alive && setContract(d.years?.find(y => y.year === scope.year)?.contractual ?? null))
+        .catch(() => {})
+    }
+    return () => { alive = false }
+  }, [wholeYear, scope.year])
 
   const data = state.data
+  const contractTotal = data && contract && data.rows.every(r => !r.c) ? contract : null
   const columns = useMemo(() => {
     if (!data) return []
     const brands = data.brands.filter(b => data.rows.some(r => r.cells?.[b.code]?.[base]))
+    const sumC = rs => cTotal(rs, data.rows, contractTotal)
     return [
       countryColumn(t),
       ...ABC_BASES.map(x => ({
-        id: x, header: t[`col_${x}`], type: 'int', total: 'sum', value: r => r[x],
+        id: x, header: t[`col_${x}`], type: 'int', total: x === 'c' ? sumC : 'sum', value: r => r[x],
       })),
       { id: 'a_b', header: t.col_a_b, type: 'percent', width: 90, bar: true, value: r => r.a_b,
         total: rs => ratio(sumOf(rs, r => r.a), sumOf(rs, r => r.b)), tone: v => coverageTone(v) },
       { id: 'a_c', header: t.col_a_c, type: 'percent', width: 90, bar: true, value: r => r.a_c,
-        total: rs => ratio(sumOf(rs, r => r.a), sumOf(rs, r => r.c)), tone: v => coverageTone(v) },
+        total: rs => ratio(sumOf(rs, r => r.a), sumC(rs)), tone: v => coverageTone(v) },
       { id: 'share', header: t.col_share, group: t[`abc_${base}`], type: 'percent', bar: true, total: 'sum',
         value: r => r[`share_${base}`] },
       { id: 'amount', header: t.col_amount, group: t[`abc_${base}`], type: 'money', unit: t.currency, width: 140,
@@ -1266,7 +1287,7 @@ export function AbcView({ t, locale, fmt, scope, ckey, slots }) {
         type: 'int', total: 'sum', value: r => r.cells?.[b.code]?.[base] ?? null,
       })),
     ]
-  }, [data, base, t])
+  }, [data, base, t, contractTotal])
 
   const options = [
     ...ABC_BASES.map(x => ({ value: x, label: t[`abc_${x}`] })),
@@ -1284,6 +1305,7 @@ export function AbcView({ t, locale, fmt, scope, ckey, slots }) {
   if (state.error) return <Banner tone="warn">{errText(t, state.error)}</Banner>
 
   const { missing: needsMissing, staleAt } = needsStatus(data)
+  const shown = sheetRows ?? data.rows
   return (
     <section className="ck-view">
       <p className="ck-lead">{t.abc_lead}</p>
@@ -1291,7 +1313,10 @@ export function AbcView({ t, locale, fmt, scope, ckey, slots }) {
       <FilterBar hostRef={setFiltersHost} slots={slots} />
       <Kpis items={[
         { label: t.kpi_budget, value: data.budget ? kpiMoney(data.budget, fmt, t) : '—' },
-        ...ABC_BASES.map(x => ({ label: t[`abc_${x}`], value: fmt(sumOf(sheetRows ?? data.rows, r => r[x]), 'int') })),
+        ...ABC_BASES.map(x => x === 'c'
+          ? { label: t.abc_c, value: fmt(cTotal(shown, data.rows, contractTotal), 'int'),
+              note: contractTotal != null && shown.length === data.rows.length ? t.abc_c_total_only : undefined }
+          : { label: t[`abc_${x}`], value: fmt(sumOf(shown, r => r[x]), 'int') }),
       ]} />
       {needsMissing && <Banner tone="warn">{t.needs_missing}</Banner>}
       {!needsMissing && <NeedsStaleBanner t={t} locale={locale} at={staleAt} />}

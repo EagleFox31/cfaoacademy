@@ -260,6 +260,7 @@
   "abc_a": "A · Allocated",
   "abc_b": "B · Need",
   "abc_c": "C · Contractual",
+  "abc_c_total_only": "Contract total. The breakdown by subsidiary is not known yet.",
   "abc_actual": "Actual",
   "abc_base": "Basis:",
   "col_a": "A Allocated",
