@@ -767,6 +767,7 @@ button.ck-review-mark:focus-visible { outline: 2px solid #1a56db; outline-offset
 .rp-training { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .rp-training-id { font-size: 12px; font-weight: 700; color: var(--muted, #6b7280); }
 .rp-training-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-type { align-self: flex-start; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 18px; color: var(--ink-soft, #475569); background: var(--surface-muted, #f1f5f9); }
 .rp-trainers { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
 .rp-trainer { display: inline-flex; align-items: center; gap: 5px; }
 .rp-site { margin-left: 6px; font-size: 12px; color: var(--muted, #6b7280); }

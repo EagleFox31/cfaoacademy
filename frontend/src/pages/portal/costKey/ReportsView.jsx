@@ -34,19 +34,27 @@ export function etatRapport(r) {
 /** Le compte rendu déclaré dans la liste des participants : oui, non, inconnu. */
 export const declaration = r => (r.declared === true ? 'yes' : r.declared === false ? 'no' : 'unknown')
 
+/** Type de formation : celles des filiales, les partenariats (« Autre »), celles données aux formateurs par la marque. */
+export const TYPES = ['brand', 'other', 'maker']
+const typeRapport = r => r.category ?? 'brand'
+/** Partenariats et formations constructeur : visibles dans la liste, hors du total prévu et du taux. */
+export const horsFiliales = r => typeRapport(r) !== 'brand'
+
 /**
  * Chiffres clés des rapports affichés, même règle que le serveur :
  * - réalisées = formations reliées au calendrier et terminées ;
- * - prévues = créneaux du calendrier (reliés ou sans liste) ;
+ * - prévues = créneaux du calendrier (reliés ou sans liste), formations des filiales seules ;
  * - stagiaires formés = présents des formations terminées de la liste, hors calendrier compris.
  */
 export function chiffresRapports(reports = []) {
   const n = pred => reports.filter(pred).length
+  const filiale = r => !horsFiliales(r)
   return {
-    realisees: n(r => r.source === 'matched' && r.phase === 'done'),
-    prevues: n(r => r.source !== 'list_only'),
+    realisees: n(r => filiale(r) && r.source === 'matched' && r.phase === 'done'),
+    prevues: n(r => filiale(r) && r.source !== 'list_only'),
     horsCalendrier: n(r => r.source === 'list_only' && r.phase === 'done'),
-    listeNonRecue: n(r => etatRapport(r) === 'list_missing'),
+    horsFiliales: n(horsFiliales),
+    listeNonRecue: n(r => filiale(r) && etatRapport(r) === 'list_missing'),
     aVerifier: n(r => r.match === 'probable'),
     stagiaires: reports.reduce((s, r) => s + (r.source !== 'calendar_only' && r.phase === 'done' ? (r.trainees?.present ?? 0) : 0), 0),
   }
@@ -135,6 +143,8 @@ export default function ReportsView({ t, locale, year, pole = 'ALL', slots, sele
       { id: 'trainer', label: t.rep_filter_trainer, get: r => (r.trainers ?? []).map(f => f.name) },
       { id: 'month', label: t.rep_filter_month, get: r => r.start?.slice(0, 7), layout: 'months', year: Number(year),
         text: libMois('long'), short: libMois('short'), values: mois, compare: (x, y) => x.value.localeCompare(y.value) },
+      { id: 'type', label: t.rep_filter_type, get: typeRapport, text: v => t[`rep_type_${v}`],
+        values: TYPES, compare: byOrder(TYPES) },
       { id: 'state', label: t.rep_filter_state, get: r => etatRapport(r), text: v => t[`rep_state_${v}`],
         values: ETATS, compare: byOrder(ETATS) },
     ]
@@ -153,6 +163,7 @@ export default function ReportsView({ t, locale, year, pole = 'ALL', slots, sele
         <span className="rp-training">
           <span className="rp-training-id">{[r.number, r.code].filter(Boolean).join(' · ') || '—'}</span>
           <span className="rp-training-title">{r.title || '—'}</span>
+          {horsFiliales(r) && <span className="rp-type" title={t.rep_type_hint}>{t[`rep_type_${typeRapport(r)}`]}</span>}
         </span>
       ) },
     { id: 'brand', header: t.rep_col_brand, width: 120, value: r => r.brand?.label ?? r.brand_raw ?? null,
@@ -188,7 +199,8 @@ export default function ReportsView({ t, locale, year, pole = 'ALL', slots, sele
         </div>, filtersHost)}
       <Kpis large items={[
         { label: t.rep_kpi_done, value: `${num(k.realisees)} / ${num(k.prevues)}`,
-          note: k.horsCalendrier ? fill(t.rep_kpi_done_note, { n: num(k.horsCalendrier) }) : null },
+          note: [k.horsCalendrier ? fill(t.rep_kpi_done_note, { n: num(k.horsCalendrier) }) : null,
+            k.horsFiliales ? fill(t.rep_kpi_outside_note, { n: num(k.horsFiliales) }) : null].filter(Boolean).join(' · ') || null },
         { label: t.rep_kpi_trainees, value: num(k.stagiaires),
           note: !filtre && people != null ? fill(t.rep_kpi_people, { n: num(people) }) : null },
         { label: t.rep_kpi_list_missing, value: num(k.listeNonRecue), note: t.rep_kpi_list_missing_note },

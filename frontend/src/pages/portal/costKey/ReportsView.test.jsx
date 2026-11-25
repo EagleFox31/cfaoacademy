@@ -37,8 +37,15 @@ describe('rapports : états et chiffres', () => {
 
   it('réalisées / prévues, hors calendrier, listes non reçues, stagiaires des formations terminées', () => {
     expect(chiffresRapports(RAPPORTS)).toEqual({
-      realisees: 2, prevues: 4, horsCalendrier: 1, listeNonRecue: 1, aVerifier: 1, stagiaires: 22,
+      realisees: 2, prevues: 4, horsCalendrier: 1, horsFiliales: 0, listeNonRecue: 1, aVerifier: 1, stagiaires: 22,
     })
+  })
+
+  it('partenariat et formation constructeur : hors du total prévu et du taux, comptés à part', () => {
+    const avec = [...RAPPORTS,
+      rapport('t9', { number: 'M09-2026', category: 'other' }),
+      rapport('g9', { source: 'calendar_only', category: 'maker', match: null, trainees: null })]
+    expect(chiffresRapports(avec)).toMatchObject({ realisees: 2, prevues: 4, horsFiliales: 2, listeNonRecue: 1 })
   })
 })
 
@@ -79,6 +86,15 @@ describe('liste des rapports', () => {
     expect(host.textContent).toContain('17')
     // Aucun identifiant technique à l'écran.
     expect(host.textContent).not.toMatch(/\bt1\b|\bg1\b|[0-9a-f]{8}-[0-9a-f]{4}/)
+  }, 30000)
+
+  it('partenariat visible dans la liste avec son type, et noté hors total', async () => {
+    planningApi.sessionReports.mockResolvedValue({ ...DATA, reports: [...RAPPORTS, rapport('t9', { number: 'M09-2026', category: 'other' })] })
+    await show()
+    expect(host.querySelectorAll('.sheet-table tbody tr')).toHaveLength(6)
+    expect(texte('.rp-type')).toEqual([T.rep_type_other])
+    expect(host.textContent).toContain(T.rep_kpi_outside_note.replace('{n}', '1'))
+    expect(texte('.ck-kpi dd:first-of-type')[0].replace(/\s/g, '')).toBe('2/4')
   }, 30000)
 
   it('pôle choisi : seules ses formations', async () => {
