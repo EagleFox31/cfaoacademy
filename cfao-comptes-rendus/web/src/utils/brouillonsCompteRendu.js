@@ -720,11 +720,12 @@ export function sessionDuBrouillon(b) {
 export const estTermine = b => !!b?.termine
 
 /**
- * Les saisies en cours, sans les comptes rendus termines ni ceux
- * enregistres vides par une version precedente.
+ * Les saisies en cours, sans les comptes rendus termines. Les brouillons
+ * vides sont deja ecartes par `brouillonsEnregistres` : la liste recue est
+ * un resume sans notes ni textes, `aDuContenu` n'y aurait aucun sens.
  */
 export const brouillonsEnCours = (liste = brouillonsEnregistres()) => liste
-  .filter(b => !estTermine(b) && aDuContenu(b))
+  .filter(b => !estTermine(b))
 
 /** Les comptes rendus termines, du plus recent au plus ancien. */
 export const brouillonsTermines = (liste = brouillonsEnregistres()) => liste
