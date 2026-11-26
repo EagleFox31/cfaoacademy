@@ -30,6 +30,11 @@ def test_texte_long_tronque_et_photo_par_identifiant():
     assert par["photoGroupe"]["apres"] == "p1" and par["photoGroupe"]["avant"] is None
 
 
+def test_un_objet_vide_qui_se_remplit_ne_donne_que_la_rubrique_remplie():
+    ch = historique.changements({"textes": {}}, {"textes": {"conclusion": "Fin"}})
+    assert ch == [{"rubrique": "textes.conclusion", "avant": None, "apres": "Fin"}]
+
+
 # ── API ────────────────────────────────────────────────────────────────
 
 def test_chaque_enregistrement_accepte_ajoute_une_ligne(client, s, cree):

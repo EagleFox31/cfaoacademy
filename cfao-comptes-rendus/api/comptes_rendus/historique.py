@@ -34,8 +34,8 @@ def _a_plat(contenu, prefixe=""):
         if not prefixe and cle in TECHNIQUES:
             continue
         chemin = f"{prefixe}{cle}"
-        if isinstance(v, dict) and v and "id" not in v:
-            plat.update(_a_plat(v, chemin + "."))
+        if isinstance(v, dict) and "id" not in v:
+            plat.update(_a_plat(v, chemin + "."))  # un objet vide ne donne aucune ligne
         else:
             plat[chemin] = v
     return plat
