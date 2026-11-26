@@ -438,7 +438,7 @@ function drapeauxDeFicheCertification(b, page) {
   const seuil = seuilDe(b)
   const c = calculerCertification(p, b.modules, seuil)
   const e = c.elearning
-  const texte = v => (v == null ? '' : String(v))
+  const texte = v => (v == null ? '' : String(v).replace('.', ','))
   const niveau = niveauDe(b)
   return {
     '{nom_complet}': `${p.prenom || ''} ${p.nom || ''}`.trim(),

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { seuilDe, lireNote, nettoyerNote } from '../../utils/baremeCfao'
+import { seuilDe, lireNote, nettoyerNote, afficher } from '../../utils/baremeCfao'
 import {
   calculerCertification, moduleVide, STATUTS_ELEARNING, CERTIFIE, VALIDE,
 } from '../../utils/certification'
@@ -174,7 +174,7 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
           <Ligne titre={`Total sur ${100 * modules.length}`} candidats={candidats}>
             {p => {
               const c = calculs[p.id]
-              return c.complet ? <span className="cr-calc">{c.total}</span>
+              return c.complet ? <span className="cr-calc">{afficher(c.total, '')}</span>
                 : <span className="cr-calc cr-calc--vide">{c.saisies}/{modules.length} notes</span>
             }}
           </Ligne>
@@ -184,7 +184,7 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
               return (
                 <span className={`cr-calc${c.pourcentage == null ? ' cr-calc--vide'
                   : c.pourcentage >= seuil ? ' cr-calc--ok' : ' cr-calc--ko'}`}>
-                  {c.pourcentage == null ? '—' : `${c.pourcentage} %`}
+                  {afficher(c.pourcentage)}
                 </span>
               )
             }}
@@ -218,7 +218,7 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
           <Ligne titre="Taux de participation" candidats={candidats}>
             {p => {
               const t = calculs[p.id].elearning.taux
-              return <span className={`cr-calc${t == null ? ' cr-calc--vide' : ''}`}>{t == null ? '—' : `${t} %`}</span>
+              return <span className={`cr-calc${t == null ? ' cr-calc--vide' : ''}`}>{afficher(t)}</span>
             }}
           </Ligne>
           <Ligne titre="Statut" sousTitre="donné par la plateforme" candidats={candidats}>

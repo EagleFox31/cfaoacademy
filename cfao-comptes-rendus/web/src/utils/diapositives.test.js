@@ -31,6 +31,13 @@ describe('fiche individuelle de certification', () => {
     expect(v['{resultat_pratique}']).toBe(ECHOUE)
   })
 
+  it('ecrit les notes decimales a la francaise', () => {
+    const dec = { ...brouillon, participants: [{ ...brouillon.participants[0], notesModules: { m1: 90.5, m2: 23, m3: 80 } }] }
+    const w = valeursDrapeaux(dec, null, {}, fiche, {})
+    expect(w['{total_points}']).toBe('193,5')
+    expect(w['@lignes']['{code_module_1}'][0]['{note_1}']).toBe('90,5')
+  })
+
   it('repete une ligne par module et rougit les notes sous le seuil', () => {
     const lignes = v['@lignes']['{code_module_1}']
     expect(lignes.map(l => l['{code_module_1}'])).toEqual(['G38001', 'G38002', 'G38003'])
