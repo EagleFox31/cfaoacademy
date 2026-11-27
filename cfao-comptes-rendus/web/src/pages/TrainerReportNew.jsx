@@ -115,10 +115,15 @@ export default function TrainerReportNew() {
       // version du serveur au premier appel : le second, seul ecoute,
       // la trouve dans ce navigateur et non plus sur le serveur. Sans
       // cela, un lien ouvert sur un poste neuf montrait une page vide.
-      let b = distant || (!dernier.current.brouillon.modifieLe && recuperer(sessionDemandee))
+      // La copie affichee venait de ce navigateur et n'y est plus : supprimee
+      // sur un autre poste, elle est ecartee et ne doit pas repartir.
+      const affiche = dernier.current.brouillon
+      const ecartee = !distant && !!affiche.modifieLe
+        && String(affiche.sessionId) === String(sessionDemandee) && !recuperer(sessionDemandee)
+      let b = distant || (!affiche.modifieLe && recuperer(sessionDemandee))
       // Ni brouillon ici ni sur le serveur : le compte rendu part de la
       // session, d'ou qu'elle vienne (referentiel ou planning d'essai).
-      if (!b && !dernier.current.brouillon.sessionId) {
+      if (!b && (ecartee || !affiche.sessionId)) {
         try {
           const s = await trouverSession(sessionDemandee, user)
           if (s) b = depuisSession(s)
@@ -128,6 +133,7 @@ export default function TrainerReportNew() {
         }
         if (!actif) return
       }
+      if (!b && ecartee) b = brouillonVide()
       if (b) {
         setBrouillon(b)
         setPhase(b.atteinte ?? b.phase ?? 0)
