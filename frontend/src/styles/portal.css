@@ -1906,93 +1906,33 @@ section:nth-of-type(even) .portal-team-label { color: rgba(255,255,255,0.3); }
   color: var(--red);
 }
 
-.portal-loader-progress {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.portal-loader-text {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.5);
-  letter-spacing: 0.04em;
-  min-height: 18px; /* Évite les sauts de layout lors de l'animation */
-}
-
-.portal-loader-text span {
-  display: inline-block;
-  animation: portal-loader-text-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes portal-loader-text-in {
-  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
-}
-
-/* Roue : jante qui tourne, étrier CFAO fixe, arc indéterminé sur le pneu
-   (cf. docs/etude-loader-roue.md). Seuls transform / stroke-dash* / opacity sont animés. */
-.portal-loader-wheel {
+/* Engrenages : grand pignon blanc et petit pignon rouge CFAO qui s'entraînent
+   (cf. docs/etude-loader-roue.md). Vitesses dans le rapport des dents (9/6) :
+   les dents restent en prise. Seuls transform / opacity sont animés. */
+.portal-loader-gears {
   display: block;
-  width: 80px;
-  height: 80px;
+  width: 112px;
+  height: 94px;
   overflow: visible;
-  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.4));
 }
 
-.portal-loader-wheel-tire {
-  fill: none;
-  stroke: rgba(8, 10, 24, 0.72);
-  stroke-width: 8;
-}
-
-.portal-loader-wheel-disc { fill: rgba(255, 255, 255, 0.07); }
-
-.portal-loader-wheel-caliper {
-  fill: var(--red);
-  stroke: var(--red);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.portal-loader-wheel-rim,
-.portal-loader-wheel-track {
+.portal-loader-gear {
+  fill-rule: evenodd;
   transform-box: view-box;
-  transform-origin: 36px 36px;
+  animation: portal-loader-spin 3s linear infinite;
 }
 
-.portal-loader-wheel-rim {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.9);
-  stroke-linecap: round;
-  animation: portal-loader-spin 1.2s linear infinite;
-}
+.portal-loader-gear--big { fill: rgba(255, 255, 255, 0.92); }
 
-.portal-loader-wheel-hub { fill: rgba(255, 255, 255, 0.9); stroke: none; }
-.portal-loader-wheel-nut { fill: var(--navy); stroke: none; }
-
-.portal-loader-wheel-track { animation: portal-loader-spin 1.6s linear infinite; }
-
-.portal-loader-wheel-arc {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-dasharray: 1 200;
-  animation: portal-loader-arc 1.6s ease-in-out infinite;
+.portal-loader-gear--small {
+  fill: var(--red);
+  animation-duration: 2s;
+  animation-direction: reverse;
 }
 
 @keyframes portal-loader-spin {
   to { transform: rotate(360deg); }
-}
-
-/* Arc façon Material : s'allonge, puis se rétracte en avançant. Circonférence ≈ 188,5. */
-@keyframes portal-loader-arc {
-  0%   { stroke-dasharray: 1 200;  stroke-dashoffset: 0; }
-  50%  { stroke-dasharray: 90 200; stroke-dashoffset: -35; }
-  100% { stroke-dasharray: 90 200; stroke-dashoffset: -186; }
 }
 
 @keyframes portal-loader-brand-in {
@@ -2001,22 +1941,17 @@ section:nth-of-type(even) .portal-team-label { color: rgba(255,255,255,0.3); }
 }
 
 @keyframes portal-loader-breathe {
-  0%, 100% { opacity: 0.4; }
+  0%, 100% { opacity: 0.45; }
   50%      { opacity: 1; }
 }
 
-/* Mouvement réduit : rien ne tourne, l'arc respire doucement (aucun éclair). */
+/* Mouvement réduit : rien ne tourne, le pignon rouge respire doucement (aucun éclair). */
 @media (prefers-reduced-motion: reduce) {
   .portal-loader,
   .portal-loader-brand { animation: none; }
-  .portal-loader-wheel-rim,
-  .portal-loader-wheel-track { animation: none; }
-  .portal-loader-wheel-arc {
-    stroke-dasharray: 60 200;
-    animation: portal-loader-breathe 2s ease-in-out infinite;
-  }
+  .portal-loader-gear { animation: none; }
+  .portal-loader-gear--small { animation: portal-loader-breathe 2s ease-in-out infinite; }
 }
-
 
 .portal-header-eyebrow {
   display: flex !important;
