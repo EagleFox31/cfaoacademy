@@ -297,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
                     default=Path(tempfile.gettempdir()) / "passations-sauvegardes",
                     help="dossier de la copie intégrale (le scratchpad de la session)")
     args = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # console Windows en cp1252 : « → », « … »
+        sys.stdout.reconfigure(encoding=ENC, errors="replace")
 
     source = args.passation.resolve()
     if not source.is_file():
