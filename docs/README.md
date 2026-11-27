@@ -49,7 +49,7 @@ Point d'entrée pour la documentation du dépôt. Les fichiers listés ci-dessou
 | **[MODULE_RAPPORTS_FORMATEUR.md](./MODULE_RAPPORTS_FORMATEUR.md)** | **Rapports post-formation (04-5) : parcours, modèle PowerPoint, service de rendu, tests** |
 | [MISE_A_JOUR.md](../cfao-comptes-rendus/MISE_A_JOUR.md) | Mettre à jour le module des comptes rendus en production (images Docker Hub, `CR_VERSION`) : sauvegarde, annonce aux utilisateurs, retour arrière |
 | [etude-journal-erreurs.md](./etude-journal-erreurs.md) | Étude : journal des erreurs des comptes rendus consultable par l’équipe technique |
-| [etude-loader-roue.md](./etude-loader-roue.md) | Étude : indicateur de chargement « engrenages » en boucle (remplace la barre du loader) |
+| [etude-loader-roue.md](./etude-loader-roue.md) | Étude : indicateur de chargement « moteur » en boucle (remplace la barre du loader) |
 | [etude-polices-rendu.md](./etude-polices-rendu.md) | Étude : polices du PowerPoint, écarts de rendu Docker / Windows et options |
 | [etude-photo-individuelle.md](./etude-photo-individuelle.md) | Étude : photo facultative du stagiaire sur sa fiche individuelle |
 | [etude-fiche-anneau-jours.md](./etude-fiche-anneau-jours.md) | Étude : anneau seul et position de l’objet sur la fiche individuelle, jours ouvrés |
