@@ -26,22 +26,25 @@ from referential.models import Brand, BrandAlias, CatalogFamily, OrgUnitRef, Pol
 TECHNIQUE = CatalogFamily.Section.TECHNIQUE
 CARROSSERIE = CatalogFamily.Section.CARROSSERIE
 PROCESS = CatalogFamily.Section.PROCESS
+_A = CatalogFamily.Activity
+TECH, SAV, PARTS = _A.TECHNIQUES, _A.PROCESS_SAV, _A.PROCESS_PARTS
+CARR, COND = _A.CARROSSERIE, _A.CONDUITE
 
 FAMILIES = [
-    ("techniques-motors",       "Techniques Motors",       Pole.MOBILITY,    True,  "READY",   10, TECHNIQUE),
-    ("techniques-equipment",    "Techniques Equipment",    Pole.EQUIPMENT,   True,  "READY",   20, TECHNIQUE),
+    ("techniques-motors",       "Techniques Motors",       Pole.MOBILITY,    True,  "READY",   10, TECHNIQUE, TECH),
+    ("techniques-equipment",    "Techniques Equipment",    Pole.EQUIPMENT,   True,  "READY",   20, TECHNIQUE, TECH),
     # Rubrique à part : la carrosserie ne se décline pas par marque, elle couvre
     # tous les véhicules. Elle occupe donc sa propre ligne, pleine largeur.
-    ("techniques-carrosserie",  "Techniques Carrosserie",  Pole.CARROSSERIE, False, "READY",   30, CARROSSERIE),
-    ("process-sav-motors",      "Process SAV Motors",      Pole.MOBILITY,    True,  "READY",   40, PROCESS),
-    ("process-parts-motors",    "Process Parts Motors",    Pole.MOBILITY,    True,  "READY",   50, PROCESS),
-    ("process-sav-equipment",   "Process SAV Equipment",   Pole.EQUIPMENT,   True,  "READY",   60, PROCESS),
-    ("process-parts-equipment", "Process Parts Equipment", Pole.EQUIPMENT,   True,  "READY",   70, PROCESS),
-    ("conduite-equipment",      "Conduite Equipment",      Pole.EQUIPMENT,   False, "READY",   75, PROCESS),
+    ("techniques-carrosserie",  "Techniques Carrosserie",  Pole.CARROSSERIE, False, "READY",   30, CARROSSERIE, CARR),
+    ("process-sav-motors",      "Process SAV Motors",      Pole.MOBILITY,    True,  "READY",   40, PROCESS, SAV),
+    ("process-parts-motors",    "Process Parts Motors",    Pole.MOBILITY,    True,  "READY",   50, PROCESS, PARTS),
+    ("process-sav-equipment",   "Process SAV Equipment",   Pole.EQUIPMENT,   True,  "READY",   60, PROCESS, SAV),
+    ("process-parts-equipment", "Process Parts Equipment", Pole.EQUIPMENT,   True,  "READY",   70, PROCESS, PARTS),
+    ("conduite-equipment",      "Conduite Equipment",      Pole.EQUIPMENT,   False, "READY",   75, PROCESS, COND),
     # Yamaha est rattaché à Motors : le métier ne lui donne pas de BU à part, et un
     # pôle « Autre » à une seule marque produisait une carte orpheline à l'écran.
     # Catalogue non livré : la famille s'affiche avec un bandeau et ne se saisit pas.
-    ("techniques-yamaha",       "Techniques Yamaha",       Pole.MOBILITY,    True,  "PENDING", 80, TECHNIQUE),
+    ("techniques-yamaha",       "Techniques Yamaha",       Pole.MOBILITY,    True,  "PENDING", 80, TECHNIQUE, TECH),
 ]
 
 # ── Marques (spec §3.3) ─────────────────────────────────────────────────────
@@ -172,12 +175,13 @@ class Command(BaseCommand):
     # ── étapes ───────────────────────────────────────────────────────────────
     def _families(self):
         out = {}
-        for key, label, pole, has_brands, status, order, section in FAMILIES:
+        for key, label, pole, has_brands, status, order, section, activity in FAMILIES:
             out[key], _ = self._ensure(
                 CatalogFamily,
                 {
                     "label": label, "pole": pole, "has_brands": has_brands,
                     "status": status, "sort_order": order, "section": section,
+                    "activity": activity,
                 },
                 key=key,
             )

@@ -26,6 +26,20 @@ def seeded():
     return Campaign.objects.get(year=2027)
 
 
+def test_chaque_famille_a_une_activite(seeded):
+    """Filtre « Activité » du portail : 9 familles en 5 activités, aucune sans activité."""
+    by_activity: dict[str, set[str]] = {}
+    for key, activity in CatalogFamily.objects.values_list("key", "activity"):
+        by_activity.setdefault(activity, set()).add(key)
+    assert by_activity == {
+        "techniques": {"techniques-motors", "techniques-equipment", "techniques-yamaha"},
+        "process-sav": {"process-sav-motors", "process-sav-equipment"},
+        "process-parts": {"process-parts-motors", "process-parts-equipment"},
+        "carrosserie": {"techniques-carrosserie"},
+        "conduite": {"conduite-equipment"},
+    }
+
+
 def test_le_referentiel_charge_familles_marques_et_organisation(seeded):
     assert CatalogFamily.objects.count() == 9   # dont Conduite Equipment, lue dans les fiches 2027
     assert Brand.objects.count() == 21          # 10 Mobility + 10 Equipment + Yamaha

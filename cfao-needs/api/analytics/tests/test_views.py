@@ -120,13 +120,15 @@ def test_validated_submissions_replace_imported_needs(client, campaign):
                             catalog_line=line, q1=50)
     body = client.get("/api/v1/needs/analytics/needs-by-branch-brand", {"year": 2026}).json()
     assert body["source"] == "submissions"
-    assert body["rows"] == [{"country": "BENIN", "brand": "Toyota", "needs": 5, "technicians": 22}]
+    assert body["rows"] == [{"country": "BENIN", "brand": "Toyota", "needs": 5, "technicians": 22,
+                             "activities": {"f-MOBILITY": 5}}]
+    assert body["activities"] == [{"key": "f-MOBILITY", "label": "MOBILITY"}]
 
 
 def test_needs_empty_year_says_none(client, campaign):
     body = client.get("/api/v1/needs/analytics/needs-by-branch-brand", {"year": 2030}).json()
-    assert body == {"year": 2030, "pole": "all", "source": "none", "rows": [], "postponed": [],
-                    "unassigned": [], "assigned": []}
+    assert body == {"year": 2030, "pole": "all", "source": "none", "activities": [], "rows": [],
+                    "postponed": [], "unassigned": [], "assigned": []}
 
 
 def test_unchosen_modules_lists_catalog_without_validated_demand(client, campaign):

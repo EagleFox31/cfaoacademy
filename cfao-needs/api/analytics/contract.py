@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 CONTRACT_ID = "needs-analytics"
-CONTRACT_VERSION = "1.7.0"
+CONTRACT_VERSION = "1.8.0"
 CONTRACT_PATH = Path(__file__).resolve().parent / "contract" / "needs-analytics.openapi.json"
 
 _YEAR = {
@@ -119,9 +119,12 @@ def openapi_document() -> dict:
                         "required": ["id", "brand", "code", "level_label", "tier", "sort_order"],
                         "properties": {
                             "id": {"type": "string", "format": "uuid"},
-                            "brand": {"type": "string"},
+                            "brand": {"type": ["string", "null"],
+                                      "description": "null = module « toutes marques ». Depuis 1.8.0."},
                             "code": {"type": "string"},
                             "family": {"type": "string", "description": "Clé de la famille du catalogue."},
+                            "activity": {"type": "string",
+                                         "description": "Activité de la famille (filtre « Activité »). Depuis 1.8.0."},
                             "title": {"type": "string", "description": "Intitulé du module. Depuis 1.7.0."},
                             "level_label": {"type": "string"},
                             "tier": {"type": ["string", "null"]},
@@ -200,6 +203,18 @@ def openapi_document() -> dict:
                 "year": {"type": "integer"},
                 "pole": {"type": "string", "enum": ["motors", "equipment", "all"]},
                 "source": {"type": "string", "enum": ["submissions", "quota_import", "none"]},
+                "activities": {
+                    "type": "array",
+                    "description": "Activités présentes au catalogue de l'année (valeurs du filtre "
+                                   "« Activité ») : regroupement des familles du catalogue "
+                                   "(techniques, process-sav, process-parts, carrosserie, conduite ; "
+                                   "une famille non regroupée garde sa clé). Depuis 1.8.0.",
+                    "items": {
+                        "type": "object",
+                        "required": ["key", "label"],
+                        "properties": {"key": {"type": "string"}, "label": {"type": "string"}},
+                    },
+                },
                 "rows": {
                     "type": "array",
                     "items": {
@@ -207,9 +222,15 @@ def openapi_document() -> dict:
                         "required": ["country", "brand", "needs", "technicians"],
                         "properties": {
                             "country": {"type": "string"},
-                            "brand": {"type": "string"},
+                            "brand": {"type": ["string", "null"]},
                             "needs": {"type": "integer", "minimum": 0},
                             "technicians": {"type": ["integer", "null"], "minimum": 0},
+                            "activities": {
+                                "type": "object",
+                                "description": "Détail de `needs` par activité (clé → places) ; "
+                                               "absent si source ≠ submissions. Depuis 1.8.0.",
+                                "additionalProperties": {"type": "integer", "minimum": 0},
+                            },
                         },
                     },
                 },
@@ -221,7 +242,7 @@ def openapi_document() -> dict:
                         "required": ["country", "brand", "code", "places"],
                         "properties": {
                             "country": {"type": "string"},
-                            "brand": {"type": "string"},
+                            "brand": {"type": ["string", "null"]},
                             "code": {"type": "string"},
                             "places": {"type": "integer", "minimum": 1},
                         },
@@ -236,7 +257,7 @@ def openapi_document() -> dict:
                         "required": ["country", "brand", "code", "places"],
                         "properties": {
                             "country": {"type": "string"},
-                            "brand": {"type": "string"},
+                            "brand": {"type": ["string", "null"]},
                             "code": {"type": "string"},
                             "places": {"type": "integer", "minimum": 1},
                         },
@@ -252,7 +273,7 @@ def openapi_document() -> dict:
                         "required": ["country", "brand", "code", "site", "places"],
                         "properties": {
                             "country": {"type": "string"},
-                            "brand": {"type": "string"},
+                            "brand": {"type": ["string", "null"]},
                             "code": {"type": "string"},
                             "site": {"type": "string", "enum": ["academy", "subsidiary", "distance"]},
                             "places": {"type": "integer", "minimum": 1},

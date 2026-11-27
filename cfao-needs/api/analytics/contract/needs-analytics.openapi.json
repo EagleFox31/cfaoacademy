@@ -119,8 +119,16 @@
           "lines": {
             "items": {
               "properties": {
-                "brand": {
+                "activity": {
+                  "description": "Activité de la famille (filtre « Activité »). Depuis 1.8.0.",
                   "type": "string"
+                },
+                "brand": {
+                  "description": "null = module « toutes marques ». Depuis 1.8.0.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "code": {
                   "type": "string"
@@ -252,12 +260,34 @@
           }
         ],
         "properties": {
+          "activities": {
+            "description": "Activités présentes au catalogue de l'année (valeurs du filtre « Activité ») : regroupement des familles du catalogue (techniques, process-sav, process-parts, carrosserie, conduite ; une famille non regroupée garde sa clé). Depuis 1.8.0.",
+            "items": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "assigned": {
             "description": "Places attribuées sur la fiche (cellule verte = filiale, bleue = Douala) par module et site : besoins exprimés moins les places reportées et sans couleur. Depuis 1.6.0.",
             "items": {
               "properties": {
                 "brand": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "code": {
                   "type": "string"
@@ -302,7 +332,10 @@
             "items": {
               "properties": {
                 "brand": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "code": {
                   "type": "string"
@@ -328,8 +361,19 @@
           "rows": {
             "items": {
               "properties": {
+                "activities": {
+                  "additionalProperties": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "description": "Détail de `needs` par activité (clé → places) ; absent si source ≠ submissions. Depuis 1.8.0.",
+                  "type": "object"
+                },
                 "brand": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "country": {
                   "type": "string"
@@ -369,7 +413,10 @@
             "items": {
               "properties": {
                 "brand": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "code": {
                   "type": "string"
@@ -816,7 +863,7 @@
   "info": {
     "description": "Agrégats de service à service lus par cfao-core (tableau de bord super admin) et cfao-planning (clé de répartition).",
     "title": "CFAO Needs Analytics",
-    "version": "1.7.0"
+    "version": "1.8.0"
   },
   "openapi": "3.1.0",
   "paths": {

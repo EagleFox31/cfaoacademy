@@ -49,6 +49,10 @@ def world():
     pytest.param(lambda w: setattr(w["line"], "level_label", "G3") or w["line"], id="niveau"),
     pytest.param(lambda w: setattr(w["quota"], "brand_tech_count", 9) or w["quota"], id="effectif"),
     pytest.param(lambda w: setattr(w["brand"], "label", "TOYOTA") or w["brand"], id="marque"),
+    pytest.param(lambda w: setattr(w["line"].family, "activity", "techniques") or w["line"].family,
+                 id="activite"),
+    pytest.param(lambda w: setattr(w["line"].family, "label", "Techniques") or w["line"].family,
+                 id="libelle_famille"),
 ])
 def test_each_read_change_makes_one_version(world, change):
     before = _version()
@@ -106,4 +110,5 @@ def test_snapshot_carries_the_version_of_what_it_shows(world):
     snap = build_snapshot()
     assert snap["version"] == _version()
     rows = snap["years"]["2027"]["needs_by_branch_brand"]["motors"]["rows"]
-    assert rows == [{"country": "BENIN", "brand": "Toyota", "needs": 3, "technicians": 4}]
+    assert rows == [{"country": "BENIN", "brand": "Toyota", "needs": 3, "technicians": 4,
+                     "activities": {"f-MOBILITY": 3}}]

@@ -8,6 +8,11 @@ chaque puce par « API : » ou « Passerelle : ».
 
 ## [Unreleased]
 
+- API : le corps « besoins par filiale et marque » porte `activities` (activités présentes au catalogue de l'année : Techniques, Process SAV, Process Parts, Carrosserie, Conduite, regroupant les familles tous pôles confondus) et chaque ligne `activities` (places par activité), pour le filtre « Activité » du portail. Contrat needs-analytics 1.8.0, champs facultatifs.
+- API : les lignes du corps « niveaux du catalogue » portent `activity` (activité de la famille), et les modules « toutes marques » y figurent avec `brand` à `null`. Contrat 1.8.0.
+- API : migrations `referential.0005` (activité des familles) et `analytics.0006` (l'instantané change de version quand l'activité d'une famille change). Retour arrière : remettre l'image précédente, puis `python manage.py migrate analytics 0005` et `migrate referential 0004`.
+- Déploiement : arrêter `needs-relay` et `needs-worker` AVANT le job `migrate`. Sinon l'ancien relais pousse la version sautée par `analytics.0006` avec l'ancien contenu, et planning ignore ensuite le même numéro (constaté en recette, réglé par une version de plus).
+
 ## [0.2.5] - 2026-11-23
 
 - API : les lignes du corps « niveaux du catalogue » portent `title` (intitulé du module), lu par planning pour nommer les sessions issues des fiches besoins. Contrat needs-analytics 1.7.0, champ facultatif, compatible avec les lecteurs 1.5 et 1.6.

@@ -11,8 +11,8 @@ from analytics.models import NeedsOutbox, NeedsState
 from analytics.snapshot import build_snapshot
 from analytics.tests.test_contract import _validator
 from analytics.tests.test_views import _catalog, _submission
-from campaigns.models import BranchBrandQuota, Campaign, NeedLine
-from referential.models import Brand
+from campaigns.models import BranchBrandQuota, Campaign, CatalogLine, NeedLine
+from referential.models import Brand, CatalogFamily
 
 KEY = "snapshot-test-key"
 URL = "/api/v1/needs/analytics/snapshot"
@@ -205,3 +205,62 @@ def test_relay_forgets_old_rows(world):
 def test_build_snapshot_has_a_version_and_a_date(world):
     snap = build_snapshot()
     assert snap["version"] == 0 and snap["generated_at"] and list(snap["years"]) == ["2027"]
+
+
+def test_module_sans_marque_dans_l_instantane(client, world):
+    """Un module « toutes marques » (catalogue sans marque) part avec `brand: null`."""
+    line = _catalog(world, "IZIFLO01", None)
+    NeedLine.objects.create(submission=_submission(world, "TOGO"), catalog_line=line, q1=10)
+    body = client.get(URL).json()
+    pole = body["years"]["2027"]["needs_by_branch_brand"]["all"]
+    assert {"country": "TOGO", "brand": None, "needs": 10, "technicians": None,
+            "activities": {"f-MOBILITY": 10}} in pole["rows"]
+    assert list(_validator(URL, 200).iter_errors(body)) == []
+
+
+def _family_line(campaign, key, pole, code, activity):
+    family, _ = CatalogFamily.objects.get_or_create(
+        key=key, defaults={"label": key, "pole": pole, "activity": activity})
+    return CatalogLine.objects.create(campaign=campaign, family=family, code=code, title=code)
+
+
+def test_activites_dans_l_instantane(client, world):
+    """Les familles se regroupent par leur activité, tous pôles confondus ; une famille sans
+    activité reste sa propre activité (ici f-MOBILITY, la famille du fixture)."""
+    submission = NeedLine.objects.get().submission
+    for key, pole, code, q, activity in (("process-sav-motors", "MOBILITY", "PS01", 4, "process-sav"),
+                                         ("process-sav-equipment", "EQUIPMENT", "PS02", 2, "process-sav"),
+                                         ("techniques-carrosserie", "CARROSSERIE", "CA01", 5, "carrosserie")):
+        NeedLine.objects.create(submission=submission, q1=q,
+                                catalog_line=_family_line(world, key, pole, code, activity))
+    body = client.get(URL).json()
+    needs = body["years"]["2027"]["needs_by_branch_brand"]
+    benin = [r for r in needs["all"]["rows"] if r["country"] == "BENIN"]
+    merged: dict = {}
+    for r in benin:
+        for k, v in r["activities"].items():
+            merged[k] = merged.get(k, 0) + v
+    assert merged == {"f-MOBILITY": 3, "process-sav": 6, "carrosserie": 5}
+    assert [a["key"] for a in needs["all"]["activities"]] == ["process-sav", "carrosserie", "f-MOBILITY"]
+    assert [a["label"] for a in needs["equipment"]["activities"]] == ["Process SAV"]
+    assert list(_validator(URL, 200).iter_errors(body)) == []
+
+
+def test_catalogue_porte_l_activite_et_les_modules_toutes_marques(client, world):
+    """Le catalogue envoyé au planning garde les modules sans marque et donne l'activité de
+    chaque module : le planning filtre les places attribuées par code de module."""
+    _family_line(world, "techniques-carrosserie", "CARROSSERIE", "CA01", "carrosserie")
+    body = client.get(URL).json()
+    lines = {l["code"]: l for l in body["years"]["2027"]["catalog_levels"]["lines"]}
+    assert lines["CA01"]["brand"] is None and lines["CA01"]["activity"] == "carrosserie"
+    assert lines["TS01"]["activity"] == "f-MOBILITY"  # famille sans activité : sa propre clé
+    assert list(_validator(URL, 200).iter_errors(body)) == []
+
+
+def test_carrosserie_compte_dans_motors(client, world):
+    """La carrosserie (toutes marques) compte dans Motors, jamais dans Equipment."""
+    line = _catalog(world, "CARR01", None, pole="CARROSSERIE")
+    NeedLine.objects.create(submission=_submission(world, "TOGO"), catalog_line=line, q1=17)
+    needs = client.get(URL).json()["years"]["2027"]["needs_by_branch_brand"]
+    togo = lambda p: sum(r["needs"] for r in needs[p]["rows"] if r["country"] == "TOGO")  # noqa: E731
+    assert (togo("motors"), togo("equipment"), togo("all")) == (17, 0, 17)
