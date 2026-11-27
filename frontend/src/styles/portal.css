@@ -1932,23 +1932,67 @@ section:nth-of-type(even) .portal-team-label { color: rgba(255,255,255,0.3); }
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
-.portal-loader-bar {
-  width: 200px;
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
+/* Roue : jante qui tourne, étrier CFAO fixe, arc indéterminé sur le pneu
+   (cf. docs/etude-loader-roue.md). Seuls transform / stroke-dash* / opacity sont animés. */
+.portal-loader-wheel {
+  display: block;
+  width: 80px;
+  height: 80px;
+  overflow: visible;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35));
 }
 
-.portal-loader-bar-fill {
-  display: block;
-  height: 100%;
-  width: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--red), #ff6a5d);
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: portal-loader-fill 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.portal-loader-wheel-tire {
+  fill: none;
+  stroke: rgba(8, 10, 24, 0.72);
+  stroke-width: 8;
+}
+
+.portal-loader-wheel-disc { fill: rgba(255, 255, 255, 0.07); }
+
+.portal-loader-wheel-caliper {
+  fill: var(--red);
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.portal-loader-wheel-rim,
+.portal-loader-wheel-track {
+  transform-box: view-box;
+  transform-origin: 36px 36px;
+}
+
+.portal-loader-wheel-rim {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-linecap: round;
+  animation: portal-loader-spin 1.2s linear infinite;
+}
+
+.portal-loader-wheel-hub { fill: rgba(255, 255, 255, 0.9); stroke: none; }
+.portal-loader-wheel-nut { fill: var(--navy); stroke: none; }
+
+.portal-loader-wheel-track { animation: portal-loader-spin 1.6s linear infinite; }
+
+.portal-loader-wheel-arc {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 200;
+  animation: portal-loader-arc 1.6s ease-in-out infinite;
+}
+
+@keyframes portal-loader-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Arc façon Material : s'allonge, puis se rétracte en avançant. Circonférence ≈ 188,5. */
+@keyframes portal-loader-arc {
+  0%   { stroke-dasharray: 1 200;  stroke-dashoffset: 0; }
+  50%  { stroke-dasharray: 90 200; stroke-dashoffset: -35; }
+  100% { stroke-dasharray: 90 200; stroke-dashoffset: -186; }
 }
 
 @keyframes portal-loader-brand-in {
@@ -1956,14 +2000,21 @@ section:nth-of-type(even) .portal-team-label { color: rgba(255,255,255,0.3); }
   to   { opacity: 1; transform: none; }
 }
 
-@keyframes portal-loader-fill {
-  to { transform: scaleX(1); }
+@keyframes portal-loader-breathe {
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 1; }
 }
 
+/* Mouvement réduit : rien ne tourne, l'arc respire doucement (aucun éclair). */
 @media (prefers-reduced-motion: reduce) {
   .portal-loader,
   .portal-loader-brand { animation: none; }
-  .portal-loader-bar-fill { animation: none; transform: scaleX(1); }
+  .portal-loader-wheel-rim,
+  .portal-loader-wheel-track { animation: none; }
+  .portal-loader-wheel-arc {
+    stroke-dasharray: 60 200;
+    animation: portal-loader-breathe 2s ease-in-out infinite;
+  }
 }
 
 
