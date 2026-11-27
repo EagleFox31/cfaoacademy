@@ -143,6 +143,38 @@ describe('un brouillon supprime sur un autre poste', () => {
   })
 })
 
+describe('un brouillon supprime ailleurs, rouvert ici', () => {
+  function supprimeAilleurs(supprimes, revisionsSupprimees) {
+    const put = globalThis.fetch
+    vi.stubGlobal('fetch', async (url, options = {}) => {
+      if (options.method === 'PUT') return put(url, options)
+      if (/brouillons\/[^/]+$/.test(url)) return { ok: false, status: 404, json: async () => ({}) }
+      return { ok: true, status: 200, json: async () => ({ brouillons: [], supprimes, revisionsSupprimees }) }
+    })
+  }
+
+  it('ne revient pas : la copie d’ici est retiree et rien ne repart', async () => {
+    const a = await onglet()
+    a.adopter('s1', V1)
+    supprimeAilleurs({ s1: '2026-01-01T00:00:00.000Z' }, { s1: 1 })
+    expect(await a.recupererDuServeur('s1')).toBeNull()
+    expect(a.recuperer('s1')).toBeNull()
+    await envoyer()
+    expect(envois).toEqual([])
+    expect(local().s1).toBeUndefined()
+  })
+
+  it('un nouveau brouillon jamais enregistre reste ici', async () => {
+    const a = await onglet()
+    stockage.set('cfao.comptes-rendus.f1', JSON.stringify({
+      s1: { sessionId: 's1', textes: { a: 'neuf' }, modifieLe: '2000-01-01T00:00:00.000Z' },
+    }))
+    supprimeAilleurs({ s1: '2026-01-01T00:00:00.000Z' }, { s1: 1 })
+    expect(await a.recupererDuServeur('s1')).toBeNull()
+    expect(a.recuperer('s1')).toMatchObject({ textes: { a: 'neuf' } })
+  })
+})
+
 describe('une saisie en cours sur un brouillon supprime ailleurs', () => {
   it('n\'est pas perdue : elle repart comme un nouveau brouillon', async () => {
     const a = await onglet()

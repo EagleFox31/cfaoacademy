@@ -430,12 +430,53 @@ export function recuperer(id) {
 }
 
 /**
+ * Supprime sur un autre poste : meme regle que le service. Une copie deja
+ * numerotee descend du brouillon supprime ; une copie jamais enregistree
+ * est un nouveau brouillon. Sans revision connue, la date departage.
+ * Retire de `tout` les copies perimees.
+ */
+function appliquerSuppressions(tout, reponse) {
+  const revisions = reponse?.revisionsSupprimees || {}
+  Object.entries(reponse?.supprimes || {}).forEach(([id, le]) => {
+    if (!tout[id]) return
+    const perimee = revisions[id] != null
+      ? base(id, tout[id]) > 0
+      : String(tout[id].modifieLe || '') <= le
+    if (perimee && enFile.has(id)) {
+      // Une saisie d'ici attend de partir : elle repart comme un nouveau
+      // brouillon, comme dans `partir`.
+      bases.set(id, 0)
+      tout[id] = { ...tout[id], revision: 0 }
+      enFile.set(id, { ...enFile.get(id), revision: 0 })
+    } else if (perimee) {
+      delete tout[id]
+      clearTimeout(enAttente.get(id))
+      enAttente.delete(id)
+      enFile.delete(id)
+      bases.delete(id)
+      vus.delete(id)
+    }
+  })
+}
+
+/**
  * Le brouillon d'une session, cote serveur si sa version est plus
  * recente — celle d'un autre poste. Renvoie `null` si rien de mieux.
  */
 export async function recupererDuServeur(id) {
   const distant = await serveur(`/${encodeURIComponent(identServeur(id))}`)
-  const local = recuperer(id)
+  let local = recuperer(id)
+  if (distant === undefined && local) {
+    // Absent du serveur : supprime ailleurs ? La copie d'ici ne doit pas
+    // le faire revenir.
+    const liste = await serveur('')
+    if (liste?.supprimes) {
+      const tout = lire()
+      appliquerSuppressions(tout, liste)
+      ecrire(tout)
+      local = tout[id] || null
+    }
+  }
   if (!distant || (local && !plusRecent(distant, local))) {
     // La saisie de cet onglet repart de la copie d'ici.
     if (local) {
@@ -626,30 +667,7 @@ export async function synchroniser() {
   const distants = reponse?.brouillons
   if (!Array.isArray(distants)) return null
   const tout = lire()
-  // Supprime sur un autre poste : meme regle que le service. Une copie deja
-  // numerotee descend du brouillon supprime ; une copie jamais enregistree
-  // est un nouveau brouillon. Sans revision connue, la date departage.
-  const revisions = reponse.revisionsSupprimees || {}
-  Object.entries(reponse.supprimes || {}).forEach(([id, le]) => {
-    if (!tout[id]) return
-    const perimee = revisions[id] != null
-      ? base(id, tout[id]) > 0
-      : String(tout[id].modifieLe || '') <= le
-    if (perimee && enFile.has(id)) {
-      // Une saisie d'ici attend de partir : elle repart comme un nouveau
-      // brouillon, comme dans `partir`.
-      bases.set(id, 0)
-      tout[id] = { ...tout[id], revision: 0 }
-      enFile.set(id, { ...enFile.get(id), revision: 0 })
-    } else if (perimee) {
-      delete tout[id]
-      clearTimeout(enAttente.get(id))
-      enAttente.delete(id)
-      enFile.delete(id)
-      bases.delete(id)
-      vus.delete(id)
-    }
-  })
+  appliquerSuppressions(tout, reponse)
   const presents = new Set()
   distants.forEach(d => {
     // Un compte rendu adopte garde sa cle d'ici, differente de son identifiant serveur.

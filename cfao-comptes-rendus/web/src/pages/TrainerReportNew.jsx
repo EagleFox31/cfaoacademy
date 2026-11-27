@@ -407,6 +407,10 @@ export default function TrainerReportNew() {
       if (distant) {
         setBrouillon(distant)
         setPhase(distant.atteinte ?? distant.phase ?? 0)
+      } else if (local && !recuperer(s.id)) {
+        // Supprime sur un autre poste : la copie d'ici est ecartee.
+        setBrouillon(depuisSession(s))
+        setPhase(0)
       }
       synchro.current = true
     })
