@@ -1,58 +1,51 @@
-import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
-const SPOKES = [0, 72, 144, 216, 288]
-
-/** Roue en boucle : jante qui tourne, étrier rouge fixe, arc indéterminé sur le pneu.
- * Décorative : l'état est porté par le role="status" du conteneur. */
-function LoaderWheel() {
-  return (
-    <svg className="portal-loader-wheel" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
-      <circle className="portal-loader-wheel-tire" cx="36" cy="36" r="30" />
-      <g className="portal-loader-wheel-track">
-        <circle className="portal-loader-wheel-arc" cx="36" cy="36" r="30" />
-      </g>
-      <circle className="portal-loader-wheel-disc" cx="36" cy="36" r="18" />
-      <path
-        className="portal-loader-wheel-caliper"
-        d="M18.15 29.5 A19 19 0 0 1 29.5 18.15 L31.9 24.72 A12 12 0 0 0 24.72 31.9 Z"
-      />
-      <g className="portal-loader-wheel-rim">
-        <circle cx="36" cy="36" r="21.5" strokeWidth="2.5" />
-        {SPOKES.map((angle) => (
-          <line key={angle} x1="36" y1="30" x2="36" y2="15.5" strokeWidth="3.2" transform={`rotate(${angle} 36 36)`} />
-        ))}
-        <circle className="portal-loader-wheel-hub" cx="36" cy="36" r="6" />
-        <circle className="portal-loader-wheel-nut" cx="36" cy="36" r="2.2" />
-      </g>
-    </svg>
-  )
+/** Contour d'un pignon : dents trapézoïdales autour de `cx, cy`, trous en evenodd. */
+function gearPath({ cx, cy, teeth, pitchR, phaseDeg = 0, holes = [] }) {
+  const step = (2 * Math.PI) / teeth;
+  const rootR = pitchR - 2.4;
+  const tipR = pitchR + 2.2;
+  const pt = (r, a) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+  const outline = [];
+  for (let i = 0; i < teeth; i += 1) {
+    const a = (phaseDeg * Math.PI) / 180 + i * step;
+    outline.push(pt(rootR, a - 0.5 * step), pt(rootR, a - 0.32 * step), pt(tipR, a - 0.2 * step), pt(tipR, a + 0.2 * step), pt(rootR, a + 0.32 * step));
+  }
+  const circle = ([x, y, r]) => `M${(x + r).toFixed(2)} ${y.toFixed(2)}a${r} ${r} 0 1 0 ${-2 * r} 0a${r} ${r} 0 1 0 ${2 * r} 0Z`;
+  return `M${outline.join('L')}Z${holes.map(circle).join('')}`;
 }
 
-/** Écran de chargement premium à l'entrée du portail. Rendu dans <body> : le
- * conteneur d'animation des routes (transform) capterait sinon le position fixed. */
+/* Deux pignons en prise (même module : rayon primitif = 2 × dents). Entraxe 30 à -30°.
+   Phases : une dent du grand pointe vers le petit, qui présente un creux en face. */
+const BIG = { cx: 24, cy: 38, teeth: 9, pitchR: 18, phaseDeg: -30 };
+const SMALL = { cx: 24 + 30 * Math.cos(-Math.PI / 6), cy: 38 + 30 * Math.sin(-Math.PI / 6), teeth: 6, pitchR: 12, phaseDeg: 0 };
+const BIG_D = gearPath({
+  ...BIG,
+  holes: [[BIG.cx, BIG.cy, 4.5], ...[0, 1, 2, 3, 4, 5].map((k) => [
+    BIG.cx + 10.5 * Math.cos((k * Math.PI) / 3 + Math.PI / 6),
+    BIG.cy + 10.5 * Math.sin((k * Math.PI) / 3 + Math.PI / 6),
+    2.4,
+  ])],
+});
+const SMALL_D = gearPath({ ...SMALL, holes: [[SMALL.cx, SMALL.cy, 3.2]] });
+
+/** Engrenages en boucle : simple distraction visuelle, décorative ; l'état est
+ * porté par le role="status" du conteneur. */
+function LoaderGears() {
+  return (
+    <svg className="portal-loader-gears" viewBox="3 8 62 52" aria-hidden="true" focusable="false">
+      <path className="portal-loader-gear portal-loader-gear--big" d={BIG_D} style={{ transformOrigin: `${BIG.cx}px ${BIG.cy}px` }} />
+      <path className="portal-loader-gear portal-loader-gear--small" d={SMALL_D} style={{ transformOrigin: `${SMALL.cx}px ${SMALL.cy}px` }} />
+    </svg>
+  );
+}
+
+/** Écran de chargement à l'entrée du portail et entre deux pages. Rendu dans <body> :
+ * le conteneur d'animation des routes (transform) capterait sinon le position fixed. */
 export default function PortalLoader({
   leaving = false,
-  messages: messagesProp,
-  intervalMs = 1200,
   ariaLabel = 'Chargement du portail',
 }) {
-  const [messageIndex, setMessageIndex] = useState(0);
-  const messages = messagesProp?.length
-    ? messagesProp
-    : [
-        'Connexion sécurisée...',
-        'Chargement de votre espace...',
-        'Préparation des données...',
-      ];
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setMessageIndex((prev) => (prev + 1) % messages.length);
-    }, intervalMs);
-    return () => clearInterval(interval);
-  }, [messages.length, intervalMs]);
-
   return createPortal(
     <div
       className={`portal-loader${leaving ? ' is-leaving' : ''}`}
@@ -72,12 +65,7 @@ export default function PortalLoader({
             Academy<span>.</span>
           </span>
         </div>
-        <div className="portal-loader-progress">
-          <LoaderWheel />
-          <div className="portal-loader-text">
-            <span key={messageIndex}>{messages[messageIndex]}</span>
-          </div>
-        </div>
+        <LoaderGears />
       </div>
     </div>,
     document.body
