@@ -28,6 +28,12 @@ class GardeFou(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(cr.Refus):
                 cr.verifier_cible(**kw)
 
+    def test_core_recette_seul(self):
+        cr.verifier_core(projet="cfaoacademy")
+        for kw in ({"conteneur": "cfao-core-1"}, {"projet": "cfao-prod"}, {"projet": ""}):
+            with self.subTest(kw=kw), self.assertRaises(cr.Refus):
+                cr.verifier_core(**kw)
+
     def test_comptes_hors_domaine_ou_non_declares_refuses(self):
         declares = cr.lire_declaration()
         with self.assertRaises(cr.Refus):
@@ -77,6 +83,20 @@ class RecetteReelle(unittest.TestCase):
     def _etat(self):
         rc, out = cr._kc(f"{cr.KCADM} get users -r cfao -q username={TEST} -q exact=true --fields id,enabled")
         return json.loads(out[out.index("["):])
+
+    def _affectations(self):
+        code = ("from identity.models import RoleAssignment as R\n"
+                f"print('AFFECTATION', ','.join(f'{{a.role}}@{{a.scope_unit.code}}:{{a.active}}' "
+                f"for a in R.objects.filter(user__email='{TEST}')) or '-')")
+        return cr._core(code)
+
+    def test_affectation_core_creee_idempotente_retiree(self):
+        cr.activer(self.compte)
+        self.assertEqual(self._affectations(), "learner@groupe:True")
+        cr.activer(self.compte)                               # 2e passage : pas de doublon
+        self.assertEqual(self._affectations(), "learner@groupe:True")
+        cr.supprimer(self.compte)
+        self.assertEqual(self._affectations(), "-")           # rien ne reste dans le core
 
     def test_creer_idempotent_activer_supprimer(self):
         uid = cr.creer(self.compte)

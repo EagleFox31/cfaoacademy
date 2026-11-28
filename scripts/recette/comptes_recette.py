@@ -14,8 +14,11 @@ Sans identifiant : tous les comptes de comptes_recette.json.
 - Mots de passe : tirés à chaque `activer`, jamais affichés, écrits seulement dans
   `~/.cfao/recette-comptes.json` (hors dépôt, droits du seul utilisateur), que lisent les
   scripts Playwright : `json.load(open(Path.home()/".cfao/recette-comptes.json"))[identifiant]["mot_de_passe"]`.
-- Les rôles du core (affectations, périmètre) ne sont pas touchés ; la filiale déclarée est posée
-  en attribut Keycloak `scopeNode`.
+- La filiale déclarée est posée en attribut Keycloak `scopeNode`.
+- Affectation de recette dans le core (`cfaoacademy-core-1`, projet `cfaoacademy`) : `activer`
+  crée l'utilisateur core (lié au `sub` Keycloak) et une affectation rôle @ filiale déclarée,
+  idempotente ; `supprimer` les retire. Sans elle, les modules qui lisent `GET /api/v1/core/me`
+  (planning, needs) n'ont aucun périmètre et répondent 403.
 Python, bibliothèque standard seule.
 """
 import argparse
@@ -32,6 +35,32 @@ REALM = "cfao"
 URL_RECETTE = "http://localhost:8088"
 DOMAINE = "@cfao.test"
 KCADM = "/opt/keycloak/bin/kcadm.sh"
+CONTENEUR_CORE = "cfaoacademy-core-1"
+PROJET_CORE = "cfaoacademy"
+
+# Code exécuté dans le core (manage.py shell) ; paramètres passés en variables d'environnement.
+_CORE_AFFECTER = """
+import os
+from identity.models import OrgUnit, RoleAssignment, User
+sub, email, role = os.environ["SUB"], os.environ["EMAIL"], os.environ["ROLE"]
+unit = OrgUnit.objects.get(code=os.environ["CODE"])
+User.objects.filter(email=email).exclude(keycloak_sub=sub).delete()
+u, _ = User.objects.get_or_create(keycloak_sub=sub, defaults={
+    "email": email, "first_name": "Preuve", "last_name": role})
+u.assignments.exclude(role=role, scope_unit=unit).delete()
+a, cree = RoleAssignment.objects.get_or_create(user=u, role=role, scope_unit=unit)
+if not a.active:
+    a.active = True
+    a.save(update_fields=["active"])
+u.recompute_scope_paths()
+print("AFFECTATION", "creee" if cree else "deja-la")
+"""
+_CORE_RETIRER = """
+import os
+from identity.models import User
+n = User.objects.filter(email=os.environ["EMAIL"]).delete()[0]
+print("AFFECTATION", "retiree" if n else "absente")
+"""
 ICI = Path(__file__).resolve().parent
 DECLARATION = ICI / "comptes_recette.json"
 
@@ -116,6 +145,41 @@ def connecter():
     _ok(rc, out, "connexion admin")
 
 
+# --- core (affectation de recette) ------------------------------------------------
+
+def verifier_core(conteneur=CONTENEUR_CORE, projet=None):
+    if conteneur != CONTENEUR_CORE:
+        raise Refus(f"core refusé ({conteneur}) : recette 8088 seulement")
+    if projet is not None and projet != PROJET_CORE:
+        raise Refus(f"le conteneur {conteneur} n'appartient pas au projet {PROJET_CORE}")
+
+
+def _core(code: str, **params) -> str:
+    r = subprocess.run(["docker", "inspect", CONTENEUR_CORE, "--format",
+                        '{{index .Config.Labels "com.docker.compose.project"}}'],
+                       capture_output=True, text=True)
+    verifier_core(projet=r.stdout.strip() if r.returncode == 0 else "")
+    cmd = ["docker", "exec"]
+    for k in params:
+        cmd += ["-e", k]
+    cmd += [CONTENEUR_CORE, "python", "manage.py", "shell", "-c", code]
+    r = subprocess.run(cmd, env=dict(os.environ, **params), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    sortie = r.stdout + r.stderr
+    if r.returncode != 0 or "AFFECTATION" not in sortie:
+        raise RuntimeError(f"core : échec ({sortie.strip()[-300:]})")
+    return sortie.split("AFFECTATION", 1)[1].split()[0]
+
+
+def affecter(compte: dict, sub: str) -> str:
+    return _core(_CORE_AFFECTER, SUB=sub, EMAIL=compte["identifiant"],
+                 ROLE=compte["role"], CODE=compte["filiale"])
+
+
+def retirer_affectation(compte: dict) -> str:
+    return _core(_CORE_RETIRER, EMAIL=compte["identifiant"])
+
+
 def identifiant_kc(identifiant: str):
     rc, out = _kc(f"{KCADM} get users -r {REALM} -q username={identifiant} -q exact=true --fields id")
     _ok(rc, out, "lecture")
@@ -156,7 +220,8 @@ def activer(compte: dict):
     d[u] = {"mot_de_passe": mdp, "role": compte["role"], "filiale": compte["filiale"], "url": URL_RECETTE}
     ecrire_secrets(d)
     del mdp
-    print(f"{u} : activé (mot de passe dans {fichier_secrets()})")
+    etat = affecter(compte, uid)
+    print(f"{u} : activé (mot de passe dans {fichier_secrets()}), affectation core {etat}")
 
 
 def desactiver(compte: dict):
@@ -171,6 +236,7 @@ def desactiver(compte: dict):
 
 def supprimer(compte: dict):
     u = compte["identifiant"]
+    retirer_affectation(compte)
     uid = identifiant_kc(u)
     if uid:
         rc, out = _kc(f"{KCADM} delete users/{uid} -r {REALM}")
