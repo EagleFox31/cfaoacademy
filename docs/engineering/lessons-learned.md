@@ -919,3 +919,12 @@ Une correction n'est complète que si elle s'accompagne d'une **prévention** pr
 - **Prévention** : `test_year_summary.py` prouve que le résumé égale le tableau global, que l'endpoint ne lance aucun calcul (`global_table` piégé) et que le second démarrage n'écrit rien. En recette : `check_year_summary` OK sur 2026 et 2027.
 - **Leçon généralisée** : « pas de calcul à l'affichage » veut dire « calculé à l'écriture et stocké ». Une vue simple ne fait que déplacer le calcul. Toute donnée reçue brute (JSON) est ingérée en lignes dès sa réception.
 - **Récidive** : non
+
+### 2026-11-28 — Cerbos de recette injoignable : ports 359x réservés par Windows (incident, recette 8088)
+
+- **Symptôme** : planning et needs de recette passaient par `host.docker.internal:3592` et répondaient 403 (« PDP Cerbos injoignable »). Republier 3592, puis 3593, sur l'hôte échouait.
+- **Cause racine** : Windows réserve dynamiquement la plage 3590–3689 (`netsh interface ipv4 show excludedportrange protocol=tcp`). Le bind d'un port hôte de cette plage échoue.
+- **Correctif** : Cerbos de recette sans port hôte, sur le réseau partagé `cfao-maillage` (alias `cerbos` et `cfao-pdp`). Les modules le joignent par nom de service. Pas de `net stop winnat`.
+- **Prévention** : `docker-compose.yml` ne publie plus 3592/3593 ; un module joint le PDP par nom sur `cfao-maillage`, jamais par `host.docker.internal`. Preuve : une décision réelle depuis chaque conteneur.
+- **Leçon généralisée** : un port hôte n'est pas un contrat entre conteneurs. Les services se parlent par le réseau compose.
+- **Récidive** : non

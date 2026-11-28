@@ -90,7 +90,13 @@ services:
     restart: unless-stopped
     environment:
       CERBOS_NO_TELEMETRY: "1"
-    ports: ["3592:3592", "3593:3593"]
+    # Aucun port hôte : Windows réserve 3590–3689 (netsh excludedportrange), le bind échoue.
+    # Les modules joignent le PDP par nom de service sur cfao-maillage (cerbos ou cfao-pdp),
+    # jamais par host.docker.internal.
+    networks:
+      default: {}
+      cfao-maillage:
+        aliases: [cfao-pdp]
     volumes:
       - ./cerbos/config.yaml:/config/config.yaml:ro
       - ./cerbos/policies:/policies:ro
@@ -359,4 +365,9 @@ networks:
   cfao-academy-mail:
     external: true
     name: cfao-academy-mail_default
+  # Maillage partagé entre piles (planning, needs, cms…) : le PDP Cerbos y est joignable par nom.
+  # Créer une fois s'il manque : docker network create cfao-maillage
+  cfao-maillage:
+    external: true
+    name: cfao-maillage
 
