@@ -45,7 +45,7 @@ services:
     env_file: .env
     environment: &api_env
       DATABASE_URL: postgres://${POSTGRES_USER:-comptes_rendus}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-comptes_rendus}
-      CERBOS_HTTP: ${CERBOS_HTTP:-http://host.docker.internal:3592}
+      CERBOS_HTTP: ${CERBOS_HTTP:-http://cerbos:3592}
       # Le module fixe son propre nom de cookie (meme hote = meme site que le portail).
       COOKIE_SESSION: ${COOKIE_SESSION:-cfao_cr_session}
       # Pages autorisees a ecrire : la passerelle, sur son port publie.
@@ -56,7 +56,8 @@ services:
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
-    # PDP commun joint par son port publié sur l'hôte.
+    # PDP commun joint par son nom de service sur cfao-maillage.
+    networks: [default, cfao-maillage]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
@@ -98,3 +99,9 @@ services:
 volumes:
   cr-db:
   cr-donnees:
+
+networks:
+  # PDP Cerbos de recette joint par nom (cerbos) sur ce maillage, sans port hôte.
+  cfao-maillage:
+    external: true
+    name: cfao-maillage

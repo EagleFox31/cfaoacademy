@@ -52,7 +52,7 @@ services:
       NEEDS_DB_NAME: ${NEEDS_DB_NAME:-needs}
       NEEDS_DB_USER: ${NEEDS_DB_USER:-needs}
       NEEDS_DB_PASSWORD: ${NEEDS_DB_PASSWORD:?}
-      CERBOS_HTTP: ${CERBOS_HTTP:-http://host.docker.internal:3592}
+      CERBOS_HTTP: ${CERBOS_HTTP:-http://cerbos:3592}
       # Clés lues en interne sur cfao-maillage ; émetteur = KC_HOSTNAME de la recette.
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/cfao/protocol/openid-connect/certs}
       OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8088/auth/realms/cfao}

@@ -49,7 +49,7 @@ services:
       PLANNING_DB_NAME: ${PLANNING_DB_NAME:-planning}
       PLANNING_DB_USER: ${PLANNING_DB_USER:-planning}
       PLANNING_DB_PASSWORD: ${PLANNING_DB_PASSWORD:?}
-      CERBOS_HTTP: ${CERBOS_HTTP:-http://host.docker.internal:3592}
+      CERBOS_HTTP: ${CERBOS_HTTP:-http://cerbos:3592}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       # Vides : l'API et ce job refusent de démarrer (config/settings/dev.py).
