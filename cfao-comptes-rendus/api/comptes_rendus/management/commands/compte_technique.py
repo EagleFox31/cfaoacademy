@@ -16,7 +16,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from core.auth import comptes
-from core.auth.identity import _profils_locaux, profil_local
+from core.auth.identity import profils_locaux, profil_local
 
 PROFIL = {"id": "equipe.technique", "roles": ["superadmin"],
           "firstName": "Equipe", "lastName": "TECHNIQUE", "scopeNodes": [], "brands": []}
@@ -36,7 +36,7 @@ class Command(BaseCommand):
                               "CR_COMPTE_TECHNIQUE_MDP absent, aucun compte cree")
             return
         if not profil_local(identifiant):
-            profils = _profils_locaux() + [{"identifiant": identifiant, **PROFIL}]
+            profils = profils_locaux() + [{"identifiant": identifiant, **PROFIL}]
             Path(settings.PROFILS_LOCAUX).write_text(
                 json.dumps(profils, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             self.stdout.write(f"compte technique : profil {identifiant} ajoute")

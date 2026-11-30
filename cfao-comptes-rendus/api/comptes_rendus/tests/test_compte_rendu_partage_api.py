@@ -97,6 +97,19 @@ def test_la_copie_de_l_equipe_technique_ne_se_rattache_pas(client, s, cree):
     assert Brouillon.objects.get(owner="f-a", ident="cr1").session_id == s.pk
 
 
+def test_la_copie_de_l_equipe_technique_porte_les_formateurs_de_l_original(client, s, cree):
+    assert client("tech").put(url("cr1"), corps(s, revision=cree["revision"]), format="json").status_code == 200
+    animateurs = ["Marie Fictive", "Paul Autre"]  # noms des profils, pas du planning
+    rep = client("tech").get("/cr-donnees/brouillons").json()
+    assert sorted(rep["formateurs"]["cr1"]) == animateurs
+
+
+def test_sans_profil_ni_session_le_formateur_saisi_sert_de_nom(client, pdp_fidele):
+    stockage.ecrire("inconnu-x", "libre", {"_id": "libre", "formateur": "Jean Saisi"})
+    rep = client("lect").get("/cr-donnees/brouillons").json()
+    assert rep["formateurs"]["libre"] == ["Jean Saisi"]
+
+
 def test_deux_creations_simultanees_finissent_en_adoption(client, pdp_fidele, s):
     vrai = stockage.ecrire
 
@@ -144,3 +157,120 @@ def test_la_liste_ne_double_pas_un_id_deja_a_soi(client, s, cree):
     stockage.ecrire("f-b", "cr1", {"_id": "cr1", "textes": {"objectifs.objectifs": "Le mien"}})
     contenus = client("f-b").get("/cr-donnees/brouillons").json()["brouillons"]
     assert [b["textes"] for b in contenus] == [{"objectifs.objectifs": "Le mien"}]
+
+
+# ── Lecteur des comptes rendus (audit 2026-11, g7) ──────────────────────
+
+def test_le_lecteur_liste_tous_les_comptes_rendus_avec_leurs_formateurs(client, s, cree):
+    stockage.ecrire("f-c", "perso", {"_id": "perso", "textes": {}})
+    rep = client("lect").get("/cr-donnees/brouillons").json()
+    assert len(rep["brouillons"]) == 2
+    assert sorted(rep["formateurs"]) == ["cr1", "perso"]
+    # cr1 : les animateurs de sa session ; perso, sans session : son auteur.
+    assert len(rep["formateurs"]["cr1"]) == 2
+    assert rep["formateurs"]["perso"] and rep["formateurs"]["perso"] != rep["formateurs"]["cr1"]
+
+
+def test_le_lecteur_ouvre_le_compte_rendu_d_un_formateur(client, s, cree):
+    r = client("lect").get(url("cr1"))
+    assert r.status_code == 200
+    assert r.json()["textes"] == {"objectifs.objectifs": "Objectifs"}
+
+
+def test_negatif_le_lecteur_ne_supprime_pas(client, s, cree):
+    assert client("lect").delete(url("cr1")).status_code == 403
+    assert Brouillon.objects.filter(ident="cr1").exists()
+
+
+def test_negatif_le_lecteur_n_envoie_pas_de_photo(client, pdp_fidele):
+    r = client("lect").post("/apercu/photo", data=bytes([0xFF, 0xD8, 0xFF]), content_type="image/jpeg")
+    assert r.status_code == 403
+
+
+def test_negatif_le_lecteur_ne_demande_pas_de_redaction(client, pdp_fidele):
+    r = client("lect").post("/apercu/redaction", {"type": "fiche", "participant": {}}, format="json")
+    assert r.status_code == 403
+
+
+def test_negatif_le_lecteur_ne_cree_pas_de_compte_rendu_sans_session(client, pdp_fidele):
+    r = client("lect").put(url("libre"), {"horsCatalogue": True, "textes": {}}, format="json")
+    assert r.status_code == 403
+    assert not Brouillon.objects.filter(ident="libre").exists()
+
+
+def test_negatif_le_lecteur_ne_garde_pas_le_verrou_en_vie(client, s, cree):
+    assert client("lect").patch(f"{url('cr1')}/verrou", {"saisie": True}, format="json").status_code == 403
+
+
+# Formateur qui lit aussi tous les comptes rendus (trainer + lecteur_cr) :
+# ceux des autres, hors partage, sont en consultation.
+
+def test_le_formateur_lecteur_voit_en_consultation_les_comptes_rendus_d_autrui(client, s, cree):
+    stockage.ecrire("fl", "le-mien", {"_id": "le-mien", "textes": {}})
+    rep = client("fl").get("/cr-donnees/brouillons").json()
+    assert len(rep["brouillons"]) == 2
+    assert rep["consultation"] == ["cr1"]
+    assert client("fl").get(url("cr1")).status_code == 200
+
+
+def test_negatif_le_formateur_lecteur_ne_modifie_pas_le_compte_rendu_d_autrui(client, s, cree):
+    c = client("fl")
+    assert c.put(url("cr1"), corps(s, revision=cree["revision"]), format="json").status_code == 403
+    assert c.delete(url("cr1")).status_code == 403
+    assert list(Brouillon.objects.values_list("owner", "ident")) == [("f-a", "cr1")]
+    assert Brouillon.objects.get(ident="cr1").contenu["revision"] == cree["revision"]
+
+
+def test_negatif_le_formateur_lecteur_ne_copie_pas_un_brouillon_sans_session(client, pdp_fidele):
+    stockage.ecrire("f-c", "perso", {"_id": "perso", "horsCatalogue": True, "textes": {"bilan": "A"}})
+    r = client("fl").put(url("perso"), {"horsCatalogue": True, "textes": {"bilan": "B"}}, format="json")
+    assert r.status_code == 403
+    assert list(Brouillon.objects.values_list("owner", flat=True)) == ["f-c"]
+
+
+def test_le_formateur_lecteur_ecrit_toujours_les_siens(client, pdp_fidele):
+    r = client("fl").put(url("a-moi"), {"horsCatalogue": True, "textes": {"bilan": "B"}}, format="json")
+    assert r.status_code == 200
+    assert client("fl").get("/cr-donnees/brouillons").json()["consultation"] == []
+
+
+def test_l_equipe_technique_n_est_pas_en_consultation(client, s, cree):
+    assert client("tech").get("/cr-donnees/brouillons").json()["consultation"] == []
+
+
+def test_negatif_un_formateur_ne_voit_toujours_que_les_siens(client, s, cree):
+    stockage.ecrire("f-c", "perso", {"_id": "perso", "textes": {}})
+    rep = client("f-a").get("/cr-donnees/brouillons").json()
+    assert len(rep["brouillons"]) == 1 and list(rep["formateurs"]) == ["cr1"]
+    assert client("f-a").get(url("perso")).status_code == 404
+
+
+def test_le_formateur_lecteur_co_formateur_ecrit_le_compte_rendu_partage(client, s, cree):
+    Animation.objects.filter(session=s, formateur_id="f-b").update(formateur_id="fl")
+    passer_le_verrou(client, a="fl")
+    c = client("fl")
+    assert c.put(url("cr1"), corps(s, revision=cree["revision"]), format="json").status_code == 200
+    assert c.get("/cr-donnees/brouillons").json()["consultation"] == []
+    assert list(Brouillon.objects.values_list("owner", "ident")) == [("f-a", "cr1")]
+
+
+def test_le_lecteur_lit_l_original_pas_la_copie_plus_recente_de_l_equipe_technique(client, s, cree):
+    assert client("tech").put(url("cr1"), corps(s, revision=cree["revision"]), format="json").status_code == 200
+    copie = Brouillon.objects.get(owner="tech", ident="cr1")
+    copie.contenu = {**copie.contenu, "textes": {"objectifs.objectifs": "Copie technique"}}
+    copie.save()
+    animateurs = ["Marie Fictive", "Paul Autre"]  # noms des profils, pas du planning
+    for qui in ("lect", "fl"):
+        c = client(qui)
+        assert c.get(url("cr1")).json()["textes"]["objectifs.objectifs"] == "Objectifs"
+        rep = c.get("/cr-donnees/brouillons").json()
+        (lu,) = rep["brouillons"]
+        assert lu["textes"]["objectifs.objectifs"] == "Objectifs"
+        assert sorted(rep["formateurs"]["cr1"]) == animateurs
+
+
+def test_un_formateur_porte_le_meme_nom_avec_ou_sans_session(client, s, cree):
+    stockage.ecrire("f-a", "libre", {"_id": "libre", "horsCatalogue": True, "textes": {}})
+    rep = client("lect").get("/cr-donnees/brouillons").json()
+    assert rep["formateurs"]["libre"] == ["Marie Fictive"]
+    assert "Marie Fictive" in rep["formateurs"]["cr1"]

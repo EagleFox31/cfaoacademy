@@ -96,6 +96,10 @@ def regles_cerbos(principal, resource, action):
             return "admin_referentiel" in roles or \
                 (bool(roles & set(FORMATEURS)) and id_ in attr["formateurs"])
         return False
+    if kind == "compte_rendu_photo" and action == "create":
+        return bool(roles & {*FORMATEURS, "superadmin"})
+    if kind == "compte_rendu_rendu" and action in ("render", "redact"):
+        return bool(roles & {*FORMATEURS, "superadmin"}) or (action == "render" and "lecteur_cr" in roles)
     if kind == "referentiel":
         return action in ("importer", "modifier") and "admin_referentiel" in roles
     if kind == "compte_rendu":
@@ -125,6 +129,8 @@ PROFILS_REFERENTIEL = [
     {"identifiant": "f.c", "id": "f-c", "roles": ["trainer"], "firstName": "Sans", "lastName": "Session",
      "scopeNodes": [], "brands": []},
     {"identifiant": "lect", "id": "lect", "roles": ["lecteur_cr"], "firstName": "Lise", "lastName": "Lectrice",
+     "scopeNodes": [], "brands": []},
+    {"identifiant": "fl", "id": "fl", "roles": ["trainer", "lecteur_cr"], "firstName": "Flore", "lastName": "Lectrice",
      "scopeNodes": [], "brands": []},
     {"identifiant": "adm", "id": "adm", "roles": ["admin_referentiel"], "firstName": "Admin", "lastName": "DEV1",
      "scopeNodes": [], "brands": []},

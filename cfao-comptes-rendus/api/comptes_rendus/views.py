@@ -35,7 +35,7 @@ from rest_framework.views import APIView
 
 import photos
 from core.auth import comptes, locale
-from core.auth.identity import profil_local
+from core.auth.identity import profils_locaux, profil_local
 from core.authz.cerbos import enforce_permission
 from moteur import rediger
 from moteur_certification import rediger_appreciation_certification, rediger_bilan_certification
@@ -93,6 +93,21 @@ def _voit_tout(request):
     return "superadmin" in (request.user.roles or [])
 
 
+def _lit_tout(request):
+    """Equipe technique et lecteurs des comptes rendus : lisent ceux de tous
+    les formateurs (liste, contenu, photos). Le lecteur n'ecrit jamais :
+    Cerbos lui refuse create, update et delete, et `_d_un_autre` ferme
+    l'ecriture a qui est aussi formateur."""
+    return _voit_tout(request) or "lecteur_cr" in (request.user.roles or [])
+
+
+def _d_un_autre(request, ident):
+    """Un compte rendu qui n'est ni a lui ni partage avec lui : celui qui le
+    lit par son droit de lecteur ne l'ecrit ni ne le supprime, meme s'il
+    anime lui-meme des sessions. L'equipe technique garde sa copie a part."""
+    return not _voit_tout(request) and Brouillon.objects.filter(ident=ident).exclude(owner=request.user.id).exists()
+
+
 def _corps(request):
     return request.data if isinstance(request.data, dict) else {}
 
@@ -120,7 +135,7 @@ def _photos_a_soi(request, valeurs):
     """
     valeurs = [v if isinstance(v, dict) else {} for v in valeurs]
     cites = set().union(*(_ids_cites(v.get("@photos")) for v in valeurs))
-    lisibles = Photo.objects.all() if _voit_tout(request) else Photo.objects.filter(owner=request.user.id)
+    lisibles = Photo.objects.all() if _lit_tout(request) else Photo.objects.filter(owner=request.user.id)
     a_soi = set(lisibles.filter(ident__in=cites)
                 .values_list("ident", flat=True)) if cites else set()
 
@@ -214,27 +229,75 @@ class Deconnexion(APIView):
 def _partages(request):
     """Les comptes rendus partages des sessions que le principal anime, crees par un autre."""
     return (Brouillon.objects.filter(session__animations__formateur_id=request.user.id)
-            .exclude(owner=request.user.id).distinct())
+            .exclude(owner=request.user.id).distinct()
+            .select_related("session").prefetch_related("session__animations"))
+
+
+def _ordre_de_lecture(request):
+    """Entre plusieurs comptes rendus du meme id, celui qu'un lecteur voit :
+    l'original (le premier cree) ; une copie de l'equipe technique, plus
+    recente, ne le masque que pour l'equipe technique."""
+    return "-modifie_le" if _voit_tout(request) else "pk"
+
+def _nom_de_profil(p):
+    return f"{(p or {}).get('firstName') or ''} {(p or {}).get('lastName') or ''}".strip()
+
+
+def _noms_formateurs(b, profils, originaux=None):
+    """Les formateurs d'un compte rendu, pour le filtre des listes : ceux
+    de sa session, a defaut son auteur, a defaut le formateur saisi.
+    Une seule forme par personne : le nom de son profil des qu'il est
+    connu, celui du planning sinon (sans quoi le filtre la montrerait deux
+    fois). `profils` : les profils locaux par id, lus une fois par requete ;
+    `originaux` : pour la copie de l'equipe technique, qui ne se rattache
+    pas, la session de l'original du meme id."""
+    session = b.session if b.session_id else (originaux or {}).get(b.ident)
+    if session is not None:
+        noms = [_nom_de_profil(profils.get(a.formateur_id)) or a.nom_fichier
+                for a in session.animations.all() if a.formateur_id or a.nom_fichier]
+        noms = list(dict.fromkeys(n for n in noms if n))
+        if noms:
+            return noms
+    nom = _nom_de_profil(profils.get(b.owner))
+    if not nom and isinstance(b.contenu, dict):
+        nom = str(b.contenu.get("formateur") or "").strip()
+    return [nom] if nom else []
+
 
 class BrouillonsListe(APIView):
     def get(self, request):
         _autoriser(request, COMPTE_RENDU, "*", "list")
         brouillons, supprimes, revisions = stockage.lister(request.user.id)
-        vus = {b.ident for b in Brouillon.objects.filter(owner=request.user.id)}
+        avec_session = Brouillon.objects.select_related("session").prefetch_related("session__animations")
+        siens = list(avec_session.filter(owner=request.user.id))
+        profils = {p.get("id"): p for p in profils_locaux() if isinstance(p, dict)}
+        originaux = {}
+        if _voit_tout(request):
+            sans_session = [b.ident for b in siens if not b.session_id]
+            originaux = {o.ident: o.session for o in avec_session.filter(
+                ident__in=sans_session, session__isnull=False).exclude(owner=request.user.id)}
+        formateurs = {b.ident: _noms_formateurs(b, profils, originaux) for b in siens}
+        vus = {b.ident for b in siens}
+        consultation = []
         for b in _partages(request).order_by("-modifie_le"):
             if b.ident not in vus:
                 vus.add(b.ident)
                 brouillons.append(b.contenu)
-        if _voit_tout(request):
-            # Ceux des formateurs ensuite ; la copie de l'equipe technique
-            # masque l'original du meme id.
-            vus = {b.ident for b in Brouillon.objects.filter(owner=request.user.id)}
-            for b in Brouillon.objects.exclude(owner=request.user.id).order_by("-modifie_le"):
+                formateurs[b.ident] = _noms_formateurs(b, profils)
+        if _lit_tout(request):
+            # Ceux des formateurs ensuite ; pour l'equipe technique, sa copie
+            # masque l'original du meme id, le lecteur lit l'original.
+            for b in avec_session.exclude(owner=request.user.id).order_by(_ordre_de_lecture(request)):
                 if b.ident not in vus:
                     vus.add(b.ident)
                     brouillons.append(b.contenu)
+                    formateurs[b.ident] = _noms_formateurs(b, profils)
+                    if not _voit_tout(request):
+                        consultation.append(b.ident)
+        # `consultation` : ceux que le principal lit sans pouvoir les modifier.
         return Response({"brouillons": brouillons, "supprimes": supprimes,
-                         "revisionsSupprimees": revisions})
+                         "revisionsSupprimees": revisions, "formateurs": formateurs,
+                         "consultation": consultation})
 
 
 def _verrouille(request, b):
@@ -260,8 +323,8 @@ class BrouillonDetail(APIView):
         if not stockage.valide(ident):
             return _erreur("requete invalide", 400)
         b = self._existant(request, ident)
-        if not b and _voit_tout(request):
-            b = Brouillon.objects.filter(ident=ident).order_by("-modifie_le").first()
+        if not b and _lit_tout(request):
+            b = Brouillon.objects.filter(ident=ident).order_by(_ordre_de_lecture(request)).first()
         if not b:
             return _erreur("introuvable", 404)
         _autoriser_brouillon(request, b, "read")
@@ -273,6 +336,8 @@ class BrouillonDetail(APIView):
         b = self._existant(request, ident)
         if b:
             _autoriser_brouillon(request, b, "update")
+        elif _d_un_autre(request, ident):
+            raise PermissionDenied("Ce compte rendu est en consultation : il n'est pas modifiable.")
         contenu = request.data
         lie = referentiel.session_liee(contenu)
         if lie:
@@ -340,6 +405,8 @@ class BrouillonDetail(APIView):
         b = self._existant(request, ident)
         if b:
             _autoriser_brouillon(request, b, "delete")
+        elif _d_un_autre(request, ident):
+            raise PermissionDenied("Ce compte rendu est en consultation : il n'est pas supprimable.")
         else:
             _autoriser(request, COMPTE_RENDU, ident, "delete")
         if b and b.session_id and not verrou.libre_ou_a(b, request.user.id):
@@ -446,7 +513,7 @@ class PhotoEnvoi(APIView):
 
 class PhotoServie(APIView):
     def get(self, request, ident):
-        lisibles = Photo.objects.all() if _voit_tout(request) else Photo.objects.filter(owner=request.user.id)
+        lisibles = Photo.objects.all() if _lit_tout(request) else Photo.objects.filter(owner=request.user.id)
         p = lisibles.filter(ident=ident).first()
         if not p:
             return _erreur("introuvable", 404)

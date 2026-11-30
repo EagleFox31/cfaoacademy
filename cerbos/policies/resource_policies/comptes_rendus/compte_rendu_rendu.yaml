@@ -23,6 +23,18 @@ resourcePolicy:
         match:
           expr: request.resource.attr.ownerId == request.principal.id
 
+    # Lecteur des comptes rendus : apercu et PowerPoint de ceux qu'il consulte,
+    # et lecture de ses propres taches de rendu. Pas d'aide a la redaction.
+    - actions: ["render"]
+      effect: EFFECT_ALLOW
+      roles: ["lecteur_cr"]
+    - actions: ["read"]
+      effect: EFFECT_ALLOW
+      roles: ["lecteur_cr"]
+      condition:
+        match:
+          expr: request.resource.attr.ownerId == request.principal.id
+
     # Equipe technique (PLATFORM_ROLES.md).
     - actions: ["*"]
       effect: EFFECT_ALLOW

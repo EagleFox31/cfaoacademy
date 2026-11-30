@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 
 from django.db import transaction
 
-from core.auth.identity import _profils_locaux
+from core.auth.identity import profils_locaux
 
 from .models import Animation, Formation, ImportReferentiel, Inscription, Session, Stagiaire
 
@@ -363,7 +363,7 @@ def _grouper(lignes):
 def _index_profils():
     """nom normalise (« prenom nom » ou « nom prenom ») -> ids de profil locaux."""
     index = {}
-    for p in _profils_locaux():
+    for p in profils_locaux():
         if not p.get("id"):
             continue
         prenom, nom = p.get("firstName") or "", p.get("lastName") or ""
@@ -376,7 +376,7 @@ def _index_profils():
 
 def _ids_externes():
     """Comptes locaux marques `categorie: externe` ; sans categorie, un compte est du centre."""
-    return {str(p["id"]) for p in _profils_locaux() if p.get("id") and p.get("categorie") == "externe"}
+    return {str(p["id"]) for p in profils_locaux() if p.get("id") and p.get("categorie") == "externe"}
 
 
 def _externe(fid, externes):

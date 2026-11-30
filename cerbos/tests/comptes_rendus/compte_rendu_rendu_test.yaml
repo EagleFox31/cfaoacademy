@@ -33,6 +33,10 @@ principals:
     id: anonymous
     roles: ["_anon"]
     attr: { scopeNode: "" }
+  lecteur:
+    id: l-1
+    roles: ["lecteur_cr"]
+    attr: { scopeNode: "", scopeNodes: [], brands: [] }
   superadmin:
     id: s-1
     roles: ["superadmin"]
@@ -51,6 +55,10 @@ resources:
     kind: compte_rendu_rendu
     id: r-3
     attr: { ownerId: "p-1", scopeNode: "CIV", brand: "suzuki" }
+  tache_du_lecteur:
+    kind: compte_rendu_rendu
+    id: r-4
+    attr: { ownerId: "l-1", scopeNode: "", brand: "" }
 
 tests:
   - name: chaque formateur agit sur ses propres ressources
@@ -120,6 +128,26 @@ tests:
       - principal: formateur
         resource: a_lui
         actions: { export: EFFECT_DENY, share: EFFECT_DENY }
+
+  - name: le lecteur telecharge et suit ses propres taches de rendu
+    input:
+      principals: ["lecteur"]
+      resources: ["tache_du_lecteur"]
+      actions: ["render", "read"]
+    expected:
+      - principal: lecteur
+        resource: tache_du_lecteur
+        actions: { render: EFFECT_ALLOW, read: EFFECT_ALLOW }
+
+  - name: NEGATIF le lecteur ne redige pas et ne lit pas la tache d un formateur
+    input:
+      principals: ["lecteur"]
+      resources: ["a_lui"]
+      actions: ["redact", "read", "export"]
+    expected:
+      - principal: lecteur
+        resource: a_lui
+        actions: { redact: EFFECT_DENY, read: EFFECT_DENY, export: EFFECT_DENY }
 
   - name: le superadmin a tous les droits
     input:

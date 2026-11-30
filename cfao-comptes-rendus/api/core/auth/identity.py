@@ -25,7 +25,7 @@ class IdentityProvider(Protocol):
         ...
 
 
-def _profils_locaux() -> list:
+def profils_locaux() -> list:
     try:
         return json.loads(Path(settings.PROFILS_LOCAUX).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -35,13 +35,13 @@ def _profils_locaux() -> list:
 def profil_local(identifiant: str) -> Optional[Dict[str, Any]]:
     """Le profil local qui porte cet identifiant de connexion, ou None."""
     identifiant = (identifiant or "").strip().lower()
-    return next((p for p in _profils_locaux()
+    return next((p for p in profils_locaux()
                  if str(p.get("identifiant", "")).lower() == identifiant), None)
 
 
 def profil_par_id(user_id: str) -> Optional[Dict[str, Any]]:
     """Le profil local de cet id (sans l'identifiant de connexion), ou None."""
-    for profil in _profils_locaux():
+    for profil in profils_locaux():
         if profil.get("id") == user_id:
             return {k: v for k, v in profil.items() if k != "identifiant"}
     return None

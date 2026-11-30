@@ -33,6 +33,10 @@ principals:
     id: anonymous
     roles: ["_anon"]
     attr: { scopeNode: "" }
+  lecteur:
+    id: l-1
+    roles: ["lecteur_cr"]
+    attr: { scopeNode: "", scopeNodes: [], brands: [] }
   superadmin:
     id: s-1
     roles: ["superadmin"]
@@ -120,6 +124,29 @@ tests:
       - principal: formateur
         resource: a_lui
         actions: { export: EFFECT_DENY, share: EFFECT_DENY }
+
+  - name: le lecteur voit les photos des comptes rendus qu il consulte
+    input:
+      principals: ["lecteur"]
+      resources: ["a_lui", "au_pic"]
+      actions: ["read"]
+    expected:
+      - principal: lecteur
+        resource: a_lui
+        actions: { read: EFFECT_ALLOW }
+      - principal: lecteur
+        resource: au_pic
+        actions: { read: EFFECT_ALLOW }
+
+  - name: NEGATIF le lecteur n ajoute pas de photo
+    input:
+      principals: ["lecteur"]
+      resources: ["a_lui"]
+      actions: ["create", "update", "delete", "export"]
+    expected:
+      - principal: lecteur
+        resource: a_lui
+        actions: { create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY, export: EFFECT_DENY }
 
   - name: le superadmin a tous les droits
     input:
