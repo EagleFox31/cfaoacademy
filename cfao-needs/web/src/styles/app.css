@@ -2784,7 +2784,10 @@ table.grid-table .grid-col--split {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(14, 17, 38, 0.65);
+  /* Voile + vignette : contraste ≥ 3:1 des pièces blanches/rouges quelle que soit la photo (WCAG 1.4.11). */
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(14, 17, 38, 0.55) 0%, rgba(14, 17, 38, 0.88) 75%),
+    rgba(14, 17, 38, 0.25);
 }
 
 @keyframes portal-loader-bg-zoom {
@@ -2806,7 +2809,7 @@ table.grid-table .grid-col--split {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 26px;
+  gap: 18px;
   padding: 0 24px;
 }
 
@@ -2839,64 +2842,63 @@ table.grid-table .grid-col--split {
   color: var(--red);
 }
 
-.portal-loader-progress {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.portal-loader-text {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
-  letter-spacing: 0.04em;
-  min-height: 20px;
-}
-
-.portal-loader-text span {
-  display: inline-block;
-  animation: portal-loader-text-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes portal-loader-text-in {
-  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
-}
-
-.portal-loader-bar {
-  width: 220px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow: hidden;
-}
-
-.portal-loader-bar-fill {
+/* Moteur miniature : piston, bielle et train de 3 pignons, animés en JS (une seule
+   boucle requestAnimationFrame, attributs SVG) — même écran que le portail (frontend). */
+.portal-loader-engine {
   display: block;
-  height: 100%;
-  width: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--red), #ff6a5d);
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: portal-loader-fill 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  /* Bande large et basse sous la marque, même axe, à l'échelle du logo ou en dessous (marque d'abord). */
+  width: clamp(136px, 42vw, 160px);
+  height: auto;
+  aspect-ratio: 134 / 42;
+  overflow: visible;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.45));
 }
+
+.portal-loader-part { fill: rgba(255, 255, 255, 0.94); fill-rule: evenodd; }
+.portal-loader-part--soft { fill: rgba(255, 255, 255, 0.62); }
+.portal-loader-part--red { fill: var(--red); }
+
+.portal-loader-cylinder {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.portal-loader-plug { fill: rgba(255, 255, 255, 0.85); }
+
+.portal-loader-rod,
+.portal-loader-rod-edge { stroke-linecap: round; }
+.portal-loader-rod { stroke: #d5d9e4; stroke-width: 3.4; }
+.portal-loader-rod-edge { stroke: var(--navy); stroke-width: 5.6; }
+
+.portal-loader-pin { fill: var(--red); }
+.portal-loader-ring { stroke: var(--navy); stroke-width: 0.8; }
 
 @keyframes portal-loader-brand-in {
   from { opacity: 0; transform: translateY(12px) scale(0.96); }
   to   { opacity: 1; transform: none; }
 }
 
-@keyframes portal-loader-fill {
-  to { transform: scaleX(1); }
+@keyframes portal-loader-breathe {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
 }
 
+@media (max-width: 480px) {
+  .portal-loader-inner { gap: 14px; }
+  .portal-loader-logo { width: 48px; height: 48px; border-radius: 12px; padding: 6px; }
+  .portal-loader-wordmark { font-size: 28px; }
+}
+
+/* Mouvement réduit (WCAG 2.3.3) : ni zoom du fond, ni rotation (le JS ne démarre pas) ;
+   seul le pignon rouge respire doucement, sans éclair. */
 @media (prefers-reduced-motion: reduce) {
   .portal-loader,
-  .portal-loader-brand { animation: none; }
-  .portal-loader-bar-fill { animation: none; transform: scaleX(1); }
+  .portal-loader-brand,
+  .portal-loader-bg { animation: none; }
+  .portal-loader-bg { transform: none; }
+  .portal-loader-part--red { animation: portal-loader-breathe 2s ease-in-out infinite; }
 }
 
 /* ── Bouton flottant — remonter en haut (aligné vitrine) ─────────────────── */

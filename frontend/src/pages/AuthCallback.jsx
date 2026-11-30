@@ -86,12 +86,6 @@ export default function AuthCallback() {
   }
 
   return (
-    <PortalLoader
-      messages={[
-        t.loaderAuth1 || 'Vérification du jeton de sécurité…',
-        t.loaderAuth2 || 'Résolution des rôles et du périmètre en base…',
-        t.loaderAuth3 || 'Chargement de votre tableau de bord…',
-      ]}
-    />
+    <PortalLoader />
   )
 }

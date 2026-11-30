@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocale } from '../i18n'
+import LoaderEngine from './LoaderEngine'
 
-/** Écran de chargement premium multilingue (FR / EN / PT) CFAO Academy */
+/** Écran de chargement CFAO Academy (FR / EN / PT) : marque + moteur miniature en boucle, sans texte visible ;
+ * l'état est annoncé aux lecteurs d'écran par le libellé (role="status"). */
 export default function PortalLoader({
   leaving = false,
-  messages: messagesProp,
   ariaLabel: ariaLabelProp,
 }) {
   let localeCtx = null
@@ -16,38 +16,7 @@ export default function PortalLoader({
   }
 
   const t = localeCtx?.t
-
-  const defaultMessages = useMemo(() => {
-    if (t) {
-      return [
-        t('loader.msg1'),
-        t('loader.msg2'),
-        t('loader.msg3'),
-      ]
-    }
-    return [
-      'Connexion sécurisée...',
-      'Chargement de la campagne...',
-      'Identification des besoins en formations...',
-    ]
-  }, [t])
-
-  const messages = messagesProp?.length ? messagesProp : defaultMessages
   const ariaLabel = ariaLabelProp || (t ? t('loader.ariaLabel') : 'Chargement de la campagne')
-
-  const [messageIndex, setMessageIndex] = useState(0)
-
-  useEffect(() => {
-    setMessageIndex(0)
-  }, [messages])
-
-  useEffect(() => {
-    if (!messages || messages.length <= 1) return undefined
-    const interval = setInterval(() => {
-      setMessageIndex((prev) => (prev + 1) % messages.length)
-    }, 2000)
-    return () => clearInterval(interval)
-  }, [messages])
 
   return createPortal(
     <div
@@ -64,7 +33,7 @@ export default function PortalLoader({
         <div className="portal-loader-brand">
           <img
             src="/assets/favicon.svg"
-            alt="CFAO"
+            alt=""
             className="portal-loader-logo"
             width={54}
             height={54}
@@ -73,16 +42,7 @@ export default function PortalLoader({
             CFAO Academy<span>.</span>
           </span>
         </div>
-        <div className="portal-loader-progress">
-          <div className="portal-loader-bar">
-            <span className="portal-loader-bar-fill" />
-          </div>
-          <div className="portal-loader-text">
-            <span key={`${messageIndex}-${messages[messageIndex]}`}>
-              {messages[messageIndex] || ''}
-            </span>
-          </div>
-        </div>
+        <LoaderEngine />
       </div>
     </div>,
     document.body,

@@ -73,11 +73,6 @@ export default function DpsTechnicianPifDetail() {
     return <Navigate to={`/portail#${listHash}`} replace />
   }
   const showLoader = !ready
-  const loaderMessages = [
-    t.dps_pif_open_loading_1,
-    t.dps_pif_open_loading_2,
-    t.dps_pif_open_loading_3,
-  ]
 
   async function handleBack() {
     if (closingRef.current) return
@@ -91,7 +86,6 @@ export default function DpsTechnicianPifDetail() {
     <>
       {showLoader ? (
         <PortalLoader
-          messages={loaderMessages}
           ariaLabel={t.dps_pif_open_loading_aria}
         />
       ) : null}

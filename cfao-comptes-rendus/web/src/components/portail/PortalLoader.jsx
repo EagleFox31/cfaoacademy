@@ -1,5 +1,7 @@
 import { adresse } from '../../lib/adresse'
-/** Écran de chargement premium à l'entrée du portail. */
+import LoaderEngine from './LoaderEngine'
+
+/** Écran de chargement à l'entrée du portail : marque + moteur miniature en boucle (même écran que le portail). */
 export default function PortalLoader({ leaving = false }) {
   return (
     <div
@@ -19,9 +21,7 @@ export default function PortalLoader({ leaving = false }) {
             Academy<span>.</span>
           </span>
         </div>
-        <div className="portal-loader-bar">
-          <span className="portal-loader-bar-fill" />
-        </div>
+        <LoaderEngine />
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import PortalLoader from '../../components/PortalLoader.jsx'
 import useLocale from '../../hooks/useLocale.js'
@@ -10,15 +10,6 @@ export default function MedacapLaunch() {
   const target = params.get('to')
   const { t } = useLocale('portal')
   const allowed = Boolean(target && isAllowedMedacapLaunchUrl(target))
-
-  const messages = useMemo(
-    () => [
-      t.dps_medacap_open_loading_1,
-      t.dps_medacap_open_loading_2,
-      t.dps_medacap_open_loading_3,
-    ],
-    [t],
-  )
 
   useEffect(() => {
     if (!allowed) return undefined
@@ -32,7 +23,6 @@ export default function MedacapLaunch() {
 
   return (
     <PortalLoader
-      messages={messages}
       ariaLabel={t.dps_medacap_open_loading_aria}
     />
   )

@@ -1355,7 +1355,7 @@ section:nth-of-type(even) .portal-team-label { color: rgba(255,255,255,0.3); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 26px;
+  gap: 18px;
   padding: 0 24px;
 }
 
@@ -1387,38 +1387,61 @@ section:nth-of-type(even) .portal-team-label { color: rgba(255,255,255,0.3); }
   color: var(--red);
 }
 
-.portal-loader-bar {
-  width: 200px;
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
+/* Moteur miniature : piston, bielle et train de 3 pignons, animés en JS (une seule
+   boucle requestAnimationFrame, attributs SVG) — même écran que le portail (frontend). */
+.portal-loader-engine {
+  display: block;
+  /* Bande large et basse sous la marque, même axe, à l'échelle du logo ou en dessous (marque d'abord). */
+  width: clamp(136px, 42vw, 160px);
+  height: auto;
+  aspect-ratio: 134 / 42;
+  overflow: visible;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.45));
 }
 
-.portal-loader-bar-fill {
-  display: block;
-  height: 100%;
-  width: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--red), #ff6a5d);
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: portal-loader-fill 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.portal-loader-part { fill: rgba(255, 255, 255, 0.94); fill-rule: evenodd; }
+.portal-loader-part--soft { fill: rgba(255, 255, 255, 0.62); }
+.portal-loader-part--red { fill: var(--red); }
+
+.portal-loader-cylinder {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
+
+.portal-loader-plug { fill: rgba(255, 255, 255, 0.85); }
+
+.portal-loader-rod,
+.portal-loader-rod-edge { stroke-linecap: round; }
+.portal-loader-rod { stroke: #d5d9e4; stroke-width: 3.4; }
+.portal-loader-rod-edge { stroke: var(--navy); stroke-width: 5.6; }
+
+.portal-loader-pin { fill: var(--red); }
+.portal-loader-ring { stroke: var(--navy); stroke-width: 0.8; }
 
 @keyframes portal-loader-brand-in {
   from { opacity: 0; transform: translateY(12px) scale(0.96); }
   to   { opacity: 1; transform: none; }
 }
 
-@keyframes portal-loader-fill {
-  to { transform: scaleX(1); }
+@keyframes portal-loader-breathe {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
 }
 
+@media (max-width: 480px) {
+  .portal-loader-inner { gap: 14px; }
+  .portal-loader-logo { width: 48px; height: 48px; border-radius: 12px; padding: 6px; }
+  .portal-loader-wordmark { font-size: 28px; }
+}
+
+/* Mouvement réduit (WCAG 2.3.3) : ni zoom du fond, ni rotation (le JS ne démarre pas) ;
+   seul le pignon rouge respire doucement, sans éclair. */
 @media (prefers-reduced-motion: reduce) {
   .portal-loader,
   .portal-loader-brand { animation: none; }
-  .portal-loader-bar-fill { animation: none; transform: scaleX(1); }
+  .portal-loader-part--red { animation: portal-loader-breathe 2s ease-in-out infinite; }
 }
 
 

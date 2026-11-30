@@ -59,7 +59,6 @@ export default function RouteMotion({ children }) {
     }
   }, [pathname])
 
-  const messages = [t.routeLoaderMsg1, t.routeLoaderMsg2, t.routeLoaderMsg3]
   const contentVisible = phase === 'leaving' || phase === 'done'
 
   return (
@@ -67,7 +66,6 @@ export default function RouteMotion({ children }) {
       {phase !== 'done' && (
         <PortalLoader
           leaving={phase === 'leaving'}
-          messages={messages}
           ariaLabel={t.routeLoaderAria}
         />
       )}
