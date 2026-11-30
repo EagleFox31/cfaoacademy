@@ -82,6 +82,18 @@ Noter pour chaque cas : **OK**, **KO** (avec la fiche d'anomalie ci-dessous) ou 
 | R6.3 | Testeur 2 | Passer le seuil de 70 % à 60 % | Résultats recalculés partout (écran et rapport) | |
 | R6.4 | Testeur 2 | Terminer et télécharger le rapport | Couverture, intercalaires, tableaux ; nom de fichier des comptes rendus formateur | |
 
+### R7 — Améliorations du 30/11 (groupe 1)
+
+| N° | Qui | Action | Attendu | Résultat |
+|---|---|---|---|---|
+| R7.1 | Testeur 1 | RECETTE-01, « Les notes » : changer le barème du test d'entrée, puis basculer en « % » et revenir en « Points » | Le barème se règle au-dessus de chaque colonne ; en %, les notes déjà saisies sont converties (15/30 → 50) et reviennent au dixième près | |
+| R7.2 | Testeur 1 | Saisir une note au-dessus du barème, puis une note illisible | Une alerte à la fois, la plus grave d'abord ; « Aller à la note » mène à la cellule ; l'alerte disparaît une fois corrigée | |
+| R7.3 | Testeur 1 | Nouveau compte rendu manuel : fin plus de 5 jours ouvrés après le début | La fin est ramenée au 5e jour ouvré | |
+| R7.4 | Testeur 1 | « En cours » puis « Terminés » : chercher par code ou intitulé (sans accent), filtrer par mois | Seuls les comptes rendus correspondants restent ; « Aucun compte rendu ne correspond à ces filtres » sinon | |
+| R7.5 | Testeur 1 | Remplir objectifs, une journée, quelques notes ; regarder le % de la carte | Le % monte avec le temps estimé de chaque élément (§ 7 de l'étude), 100 % seulement quand tout est fait | |
+| R7.6 | Lecteur des comptes rendus | Ouvrir les listes, filtrer par formateur, ouvrir RECETTE-01, télécharger | Tous les comptes rendus visibles avec leurs formateurs ; bandeau « Consultation » ; aucune modification, suppression ni création possible ; aperçu et PowerPoint disponibles | |
+| R7.7 | Formateur aussi lecteur des comptes rendus | Ouvrir son propre compte rendu, celui d'un collègue, puis celui d'une session animée à deux | Le sien et celui de la session à deux se modifient normalement ; celui du collègue s'ouvre en « Consultation », sans modification ni suppression | |
+
 ## Fiche d'anomalie
 
 | Cas | Écran / étape | Ce qui a été fait | Attendu | Obtenu | Gravité (bloquant / gênant / mineur) |
@@ -95,7 +107,7 @@ Appliqués par défaut depuis le GO du 16/11 ; à confirmer ou corriger.
 
 | Lot | Choix appliqué |
 |---|---|
-| L1 | Pondération provisoire du % de complétion (§ 7 de l'étude) |
+| L1 | % de complétion pondéré par le temps estimé de chaque élément (§ 7 de l'étude : 130 min pour 5 jours et 12 présents) ; temps à ajuster sur les durées mesurées en recette |
 | L2 | Formateurs externes : un compte chacun, mêmes droits qu'un interne sur leurs sessions |
 | L2 | Formation hors catalogue : saisie libre par un seul formateur, pas d'ajout au référentiel |
 | L2 | Main perdue après 2 min sans signe de vie ou 15 min sans saisie |
