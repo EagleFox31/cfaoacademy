@@ -2,27 +2,26 @@ import { useEffect, useMemo } from 'react'
 import { resolvePortalBackground } from '../utils/portalBackground.js'
 
 /**
- * Applique le fond d'écran hero sur `body` pour le portail, restauré au démontage.
+ * Photo de fond du portail sur `body` (variables lues par `body.portal-bg-active`
+ * dans portal.css, voile compris), retirée au démontage. Même code que
+ * frontend/src/hooks/usePortalBackground.js : chaque page sous la barre l'applique,
+ * sinon la barre translucide paraît blanche sur un fond blanc.
  */
-export default function usePortalBackground(user) {
+export default function usePortalBackground(user, { requireUser = false } = {}) {
   const background = useMemo(() => resolvePortalBackground(user), [user])
 
   useEffect(() => {
+    if (requireUser && !user) return undefined
     const body = document.body
     body.classList.add('portal-bg-active')
-    body.style.backgroundImage = `url('${background.src}')`
-    body.style.backgroundPosition = background.position
-    body.style.backgroundSize = 'cover'
-    body.style.backgroundAttachment = 'fixed'
-
+    body.style.setProperty('--portal-page-bg', `url('${background.src}')`)
+    body.style.setProperty('--portal-page-bg-position', background.position)
     return () => {
       body.classList.remove('portal-bg-active')
-      body.style.backgroundImage = ''
-      body.style.backgroundPosition = ''
-      body.style.backgroundSize = ''
-      body.style.backgroundAttachment = ''
+      body.style.removeProperty('--portal-page-bg')
+      body.style.removeProperty('--portal-page-bg-position')
     }
-  }, [background])
+  }, [background, requireUser, user])
 
   return background
 }

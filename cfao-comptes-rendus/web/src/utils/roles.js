@@ -15,6 +15,9 @@ const ECRIVAINS = [...ROLES_FORMATEUR, 'superadmin']
 
 export const rolesDe = user => (Array.isArray(user?.roles) ? user.roles : [])
 
+/** Le compte a au moins un role qui ecrit un compte rendu. */
+export const peutRediger = user => rolesDe(user).some(r => ECRIVAINS.includes(r))
+
 /**
  * Lecteur des comptes rendus, sans autre role qui ecrit : il consulte
  * tous les comptes rendus, les apercoit et les telecharge, sans jamais

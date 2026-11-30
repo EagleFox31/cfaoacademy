@@ -1,0 +1,43 @@
+/*
+ * Écarts voulus du module des comptes rendus par rapport aux feuilles du portail
+ * (index, academy, portal, motion sont des copies conformes). Chargé en dernier.
+ */
+
+/* Contrastes et tailles de cible WCAG 2.2 AA (6810445). */
+/* --muted-2 : 4,6:1 sur --paper-3 (#F5F5F5), 5:1 sur blanc. */
+:root { --muted-2: #6A6E7F; }
+
+.footer-stat-lbl,
+.footer-bottom,
+.footer-legal-link,
+.footer-location { color: rgba(255, 255, 255, 0.62); }
+.footer-col-title { color: rgba(255, 255, 255, 0.62); margin: 0 0 20px; }
+.footer-legal-link:hover { color: #fff; }
+
+.login-forgot { min-height: 24px; }
+.login-back-link { display: inline-flex; align-items: center; min-height: 24px; }
+
+.portal-status-chip.progress { color: #855800; }
+.portal-status-chip.done { color: #147a41; }
+
+/* Erreurs de connexion lisibles sur le fond rouge de la page de connexion (ffecc97). */
+.form-field-error { color: #ffffff; font-weight: 600; }
+.form-alert--error {
+  background: rgba(227, 0, 27, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/*
+ * Tiroir mobile : le flou de fond de la barre en fait le bloc conteneur du
+ * panneau fixe, qui tombait à 0 px de haut. Barre opaque, sans flou, tant
+ * que le tiroir est ouvert.
+ */
+.nav.nav--menu-open,
+body.portal-bg-active .nav.nav--menu-open,
+body.portal-bg-define-tech .nav.nav--menu-open {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

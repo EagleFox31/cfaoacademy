@@ -1,90 +1,165 @@
-import { useCallback, useEffect, useMemo, useState, useRef, useId } from 'react'
+import { useCallback, useEffect, useState, useRef, useId } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import useNavScrollSpy from '../../hooks/useNavScrollSpy.js'
 import { useAuth } from '../../lib/auth'
-import useSessionsFormateur from '../../hooks/useSessionsFormateur'
-import { sessionsAVenir } from '../../utils/planningFormateur.js'
-import { scrollToPortalSection } from '../../utils/portalScroll.js'
 import { adresse } from '../../lib/adresse'
+import { rolesDe } from '../../utils/roles'
+import { scrollToPortalSection } from '../../utils/portalScroll.js'
+import {
+  IconeBouee, IconeToque, IconeChevron, IconeEtoile, IconePressepapiers, IconeSortie,
+  IconeTableauDeBord,
+} from './NavIcones'
 
-// Adresse du portail, quand le module en est un satellite : le bouton
-// « Retour au site » n'existe que si elle est renseignée.
+// Adresse du portail, quand le module en est un satellite : « Retour au
+// portail » n'existe que si elle est renseignée.
 const PORTAIL_URL = import.meta.env.VITE_PORTAIL_URL
 
-/** Sections du menu formateur ; « Priorités » et « sessions » n'existent que si elles ont du contenu. */
-const SECTIONS_FORMATEUR = [
-  { key: 'a-documenter', id: 'a-documenter', libelle: 'Priorités' },
-  { key: 'comptes-rendus', id: 'comptes-rendus', libelle: 'Vos comptes rendus' },
-  { key: 'sessions-a-venir', id: 'sessions-a-venir', libelle: 'Vos sessions de formation' },
+/**
+ * Pastilles centrales, comme le mode `appNav` de la barre du portail : chacune
+ * mène à une section de l'accueil (même page), pas à un autre écran.
+ * Identiques pour tous les comptes ; seules les sections adaptent leur contenu.
+ */
+export const SECTIONS = [
+  { key: 'priorites', id: 'priorites', libelle: 'Priorités', aide: 'Ce qui attend votre action', Icone: IconeEtoile },
+  { key: 'comptes-rendus', id: 'comptes-rendus', libelle: 'Comptes rendus', aide: 'Vos comptes rendus, à rédiger, en cours et terminés', Icone: IconePressepapiers },
+  { key: 'sessions', id: 'sessions-a-venir', libelle: 'Sessions de formation', aide: 'Vos prochaines sessions de formation', Icone: IconeToque },
 ]
 
-function scrollToSection(hash) {
-  if (!hash) {
+/** La section désignée par l'ancre d'adresse (`#priorites`…), sinon null. */
+export function sectionDuHash(hash) {
+  const id = (hash ?? '').replace(/^#/, '')
+  return SECTIONS.find(s => s.id === id) ?? null
+}
+
+/** Défile jusqu'à la section (haut de page si aucune). */
+function defilerVers(id) {
+  if (!id) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
     return
   }
-  // Portail : les sections entrent au scroll, il faut les révéler avant de
-  // mesurer (cf. portalScroll.js). Ailleurs, l'ancrage natif suffit.
-  if (document.querySelector('.portal-page')) {
-    if (scrollToPortalSection(hash, { highlight: false })) return
-  }
-  const el = document.getElementById(hash)
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (scrollToPortalSection(id, { highlight: false })) return
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+/**
+ * Rôle affiché dans le menu du compte : le premier de cette liste que porte le
+ * compte (les droits d'administration avant l'animation des sessions).
+ * Aucun libellé pour un compte sans rôle connu.
+ */
+const LIBELLES_ROLES = [
+  ['superadmin', 'Super Admin'],
+  ['admin_referentiel', 'Administrateur du référentiel'],
+  ['ki', 'Key Instructor'],
+  ['pic', 'PIC'],
+  ['trainer', 'Formateur'],
+  ['formateur', 'Formateur'],
+  ['lecteur_cr', 'Lecteur des comptes rendus'],
+]
+
+export function libelleRole(user) {
+  const roles = rolesDe(user)
+  return LIBELLES_ROLES.find(([r]) => roles.includes(r))?.[1] ?? null
+}
+
+function initiales(user) {
+  return `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
+}
+
+/** Rôle et filiale du compte, dans le menu et dans le tiroir mobile. */
+function BadgesCompte({ user }) {
+  const role = libelleRole(user)
+  return (
+    <>
+      {role && <span className="nav-user-dropdown-role">{role}</span>}
+      {user.filiale && <span className="nav-user-dropdown-pays"><span>{user.filiale}</span></span>}
+    </>
+  )
+}
+
+/**
+ * Menu du compte : une liste de liens qui se déplie (motif « disclosure »),
+ * pas un `role="menu"`, qui promettrait une navigation aux flèches.
+ */
 function UserMenu({ user, onLogout }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  const btnRef = useRef(null)
+  const dropdownId = `nav-user-dropdown${useId()}`
+  const superadmin = rolesDe(user).includes('superadmin')
 
   useEffect(() => {
+    if (!open) return undefined
     function onClickOutside(e) {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false)
     }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        btnRef.current?.focus()
+      }
+    }
     document.addEventListener('mousedown', onClickOutside)
-    return () => document.removeEventListener('mousedown', onClickOutside)
-  }, [])
-
-  const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
-  const superadmin = (user.roles ?? []).includes('superadmin')
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
 
   return (
     <div className="nav-user-menu" ref={ref}>
       <button
+        ref={btnRef}
         type="button"
         className="nav-user-btn"
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-controls={open ? dropdownId : undefined}
+        aria-label={`Compte de ${[user.firstName, user.lastName].filter(Boolean).join(' ')}`}
       >
-        <span className="nav-user-avatar">{initials}</span>
+        <span className="nav-user-avatar" aria-hidden="true">{initiales(user)}</span>
         <span className="nav-user-name">{user.firstName}</span>
-        <span className="nav-user-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        <IconeChevron open={open} className="nav-user-chevron" />
       </button>
 
       {open && (
-        <div className="nav-user-dropdown" role="menu">
+        <div id={dropdownId} className="nav-user-dropdown">
           <div className="nav-user-dropdown-head">
             <span className="nav-user-dropdown-name">{user.firstName} {user.lastName}</span>
-            <span className="nav-user-dropdown-filiale">{user.filiale || (superadmin ? 'Super Admin' : 'Formateur')}</span>
+            <div className="nav-user-dropdown-meta">
+              <BadgesCompte user={user} />
+            </div>
           </div>
-          {superadmin && (
-            <Link
-              to="/portail/journal-erreurs"
-              className="nav-user-dropdown-item"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-            >
-              <span>Journal des erreurs</span>
-              <span className="nav-user-dropdown-arrow">→</span>
-            </Link>
+          {(PORTAIL_URL || superadmin) && (
+            <div className="nav-user-dropdown-section">
+              {PORTAIL_URL && (
+                <a href={PORTAIL_URL} className="nav-user-dropdown-item">
+                  <IconeTableauDeBord size={16} className="nav-user-dropdown-item-icon" />
+                  <span className="nav-user-dropdown-item-label">Retour au portail</span>
+                  <span className="nav-user-dropdown-arrow" aria-hidden="true">→</span>
+                </a>
+              )}
+              {superadmin && (
+                <Link
+                  to="/portail/journal-erreurs"
+                  className="nav-user-dropdown-item"
+                  onClick={() => setOpen(false)}
+                >
+                  <IconeBouee size={16} className="nav-user-dropdown-item-icon" />
+                  <span className="nav-user-dropdown-item-label">Journal des erreurs</span>
+                  <span className="nav-user-dropdown-arrow" aria-hidden="true">→</span>
+                </Link>
+              )}
+            </div>
           )}
+          <div className="nav-user-dropdown-divider" />
           <button
             type="button"
             className="nav-user-dropdown-item nav-user-dropdown-logout"
-            role="menuitem"
             onClick={() => { setOpen(false); onLogout() }}
           >
-            Se déconnecter
+            <IconeSortie size={16} className="nav-user-dropdown-item-icon" />
+            <span className="nav-user-dropdown-item-label">Se déconnecter</span>
           </button>
         </div>
       )}
@@ -92,111 +167,108 @@ function UserMenu({ user, onLogout }) {
   )
 }
 
-function NavLinkList({ variant, portalSections, isActive, handlePortalNavClick, onItemActivate }) {
-  const listClass = variant === 'mobile' ? 'nav-mobile-links' : 'nav-links'
-  const itemClass = (active) => {
-    if (variant === 'mobile') return `nav-mobile-link${active ? ' active' : ''}`
-    return active ? 'active' : ''
-  }
-
+function NavLinkList({ variant, activeKey, onSection }) {
+  const mobile = variant === 'mobile'
   return (
-    <ul className={listClass}>
-      {portalSections.map((s) => (
-        <li key={s.key}>
-          <a
-            href={`#${s.id}`}
-            className={itemClass(isActive(s))}
-            onClick={(e) => {
-              handlePortalNavClick(s)(e)
-              onItemActivate?.()
-            }}
-          >
-            {s.libelle}
-          </a>
-        </li>
-      ))}
+    <ul className={mobile ? 'nav-mobile-links' : 'nav-links nav-links--portal-pills'}>
+      {SECTIONS.map(section => {
+        const { key, id, libelle, aide, Icone } = section
+        const active = key === activeKey
+        return (
+          <li key={key}>
+            <Link
+              to={{ pathname: '/', hash: `#${id}` }}
+              className={`nav-portal-pill${active ? ' active' : ''}${mobile ? ' nav-mobile-link' : ''}`}
+              aria-current={active ? 'location' : undefined}
+              title={aide}
+              onClick={onSection(section)}
+            >
+              <span className="nav-portal-pill-icon" aria-hidden="true">
+                <Icone size={mobile ? 20 : 18} />
+              </span>
+              <span className="nav-portal-pill-label">{libelle}</span>
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
 /**
- * La barre du haut, au rendu de celle du portail.
+ * La barre du haut, au rendu de celle du portail (mode `appNav`).
  *
- * Connecté : mode portail formateur (sections de l'accueil, menu du compte).
+ * Connecté : pastilles des sections de l'accueil (suivi du défilement sur
+ * l'accueil ; depuis un autre écran, retour à l'accueil sur la section) et
+ * menu du compte.
  * Sur la connexion : mode « non connecté », sans lien vers d'autres pages.
  */
-export default function Nav({ sansPriorites = false }) {
+export default function Nav() {
   const { pathname, hash } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-  const onHome = pathname === '/'
   const onLogin = pathname === '/connexion'
   const onPortal = Boolean(user) && !onLogin
+  const onHome = pathname === '/'
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [hautTiroir, setHautTiroir] = useState(null)
+  const navRef = useRef(null)
   const toggleRef = useRef(null)
   const panelRef = useRef(null)
   const menuInstanceId = useId()
   const mobileMenuId = `nav-mobile-menu${menuInstanceId}`
 
-  const { sessions } = useSessionsFormateur(onPortal ? user : null)
-  const portalSections = useMemo(() => {
-    if (!onPortal) return []
-    const aVenir = sessionsAVenir(sessions).length > 0
-    return SECTIONS_FORMATEUR.filter(s => (aVenir || s.key !== 'sessions-a-venir')
-      && !(sansPriorites && s.key === 'a-documenter'))
-  }, [onPortal, sessions, sansPriorites])
-
-  // Le suivi de défilement n'a de sens que sur l'accueil, où sont les sections.
   const spyEnabled = onPortal && onHome
-  const { activeKey: scrollActive, setActiveKey, refresh } = useNavScrollSpy(spyEnabled, portalSections)
+  const { activeKey, setActiveKey, refresh } = useNavScrollSpy(spyEnabled, SECTIONS)
 
-  const closeMenu = useCallback(() => {
-    setMenuOpen(false)
-  }, [])
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
 
-  const openMenu = useCallback(() => {
-    setMenuOpen(true)
-  }, [])
-
-  function handleLogout() {
-    logout()
-    navigate('/connexion', { replace: true })
-    closeMenu()
-  }
-
-  const handlePortalNavClick = (section) => (e) => {
+  const onSection = section => (e) => {
     e.preventDefault()
-    // Depuis une autre page : retour à l'accueil, qui défile jusqu'à l'ancre.
+    closeMenu()
     if (!onHome) {
       navigate({ pathname: '/', hash: `#${section.id}` })
       return
     }
     setActiveKey(section.key)
-    scrollToSection(section.id)
-    window.history.pushState(null, '', `#${section.id}`)
+    defilerVers(section.id)
+    window.history.pushState(window.history.state, '', `#${section.id}`)
     window.setTimeout(refresh, 600)
   }
 
+  // Arrivée sur l'accueil par une ancre (depuis un autre écran ou un lien) :
+  // on attend que la page ait pris sa place avant de défiler.
   useEffect(() => {
     if (!spyEnabled) return undefined
-    const hashId = hash?.replace(/^#/, '')
+    const cible = sectionDuHash(hash)
     let defilement
-    if (hashId) {
-      const match = portalSections.find(s => s.id === hashId)
-      if (match) {
-        setActiveKey(match.key)
-        // Arrivée par un lien d'ancre depuis une autre page : la page vient
-        // de se monter, on attend qu'elle ait pris sa place.
-        defilement = window.setTimeout(() => scrollToSection(match.id), 450)
-      }
+    if (cible) {
+      setActiveKey(cible.key)
+      defilement = window.setTimeout(() => defilerVers(cible.id), 450)
     }
     const timers = [100, 450, 1000].map(ms => window.setTimeout(refresh, ms))
     return () => {
       timers.forEach(clearTimeout)
       window.clearTimeout(defilement)
     }
-  }, [hash, spyEnabled, refresh, portalSections, setActiveKey])
+  }, [hash, spyEnabled, refresh, setActiveKey])
+
+  const brandClick = spyEnabled
+    ? (e) => {
+        e.preventDefault()
+        setActiveKey(null)
+        defilerVers('')
+        window.history.pushState(window.history.state, '', '/')
+        closeMenu()
+      }
+    : undefined
+
+  function handleLogout() {
+    logout()
+    navigate('/connexion', { replace: true })
+    closeMenu()
+  }
 
   useEffect(() => {
     closeMenu()
@@ -207,9 +279,12 @@ export default function Nav({ sansPriorites = false }) {
 
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    // Le tiroir part du bas réel de la barre (plus basse que --nav-h sur mobile).
+    setHautTiroir(navRef.current?.getBoundingClientRect().bottom ?? null)
 
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      // Menu du compte ouvert par-dessus le tiroir : Échap ne ferme que lui.
+      if (e.key === 'Escape' && !navRef.current?.querySelector('.nav-user-dropdown')) {
         e.preventDefault()
         closeMenu()
         toggleRef.current?.focus()
@@ -217,70 +292,71 @@ export default function Nav({ sansPriorites = false }) {
     }
     document.addEventListener('keydown', onKeyDown)
 
+    // Le reste de la page, masqué par le fond du tiroir, sort de l'ordre du
+    // focus : les voisins de la barre deviennent inertes, à chaque niveau.
+    const inertes = []
+    for (let el = navRef.current; el && el !== document.body; el = el.parentElement) {
+      for (const voisin of el.parentElement?.children ?? []) {
+        if (voisin !== el && !voisin.inert) {
+          voisin.inert = true
+          inertes.push(voisin)
+        }
+      }
+    }
+
     const focusTimer = window.setTimeout(() => {
-      const first = panelRef.current?.querySelector('a, button')
-      first?.focus()
+      panelRef.current?.querySelector('a, button:not([tabindex="-1"])')?.focus()
     }, 0)
 
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
       window.clearTimeout(focusTimer)
+      inertes.forEach(el => { el.inert = false })
     }
   }, [menuOpen, closeMenu])
 
-  const isActive = (item) => onHome && scrollActive === item.key
-
-  const brandClick = onHome && onPortal
-    ? (e) => {
-        e.preventDefault()
-        setActiveKey(null)
-        scrollToSection('')
-        window.history.pushState(null, '', '/')
-        closeMenu()
-      }
-    : undefined
-
-  const linkListProps = {
-    portalSections,
-    isActive,
-    handlePortalNavClick,
-  }
+  const navClass = [
+    'nav',
+    onLogin ? 'nav--login' : '',
+    onPortal ? 'nav--portal nav--wide' : '',
+    menuOpen ? 'nav--menu-open' : '',
+  ].filter(Boolean).join(' ')
 
   return (
-    <nav
-      className={`nav${onLogin ? ' nav--login' : ''}${onPortal ? ' nav--portal' : ''}${menuOpen ? ' nav--menu-open' : ''}`}
-      aria-label="Navigation principale"
-    >
+    <nav ref={navRef} className={navClass} aria-label="Navigation principale">
       <div className="nav-shell">
         <Link to="/" className="brand nav-brand" style={{ textDecoration: 'none' }} onClick={brandClick}>
           <img src={adresse('/assets/logo-cfao-mobility.jpg')} alt="cfao mobility" className="brand-mark" />
           <div className="brand-label">Academy<span>.</span></div>
         </Link>
 
-        <button
-          ref={toggleRef}
-          type="button"
-          className="nav-toggle"
-          aria-expanded={menuOpen}
-          aria-controls={mobileMenuId}
-          aria-label="Menu"
-          onClick={() => (menuOpen ? closeMenu() : openMenu())}
-        >
-          <span className="nav-toggle-bars" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-        </button>
+        {onPortal && (
+          <button
+            ref={toggleRef}
+            type="button"
+            className="nav-toggle"
+            aria-expanded={menuOpen}
+            aria-controls={mobileMenuId}
+            aria-label="Menu"
+            onClick={() => setMenuOpen(v => !v)}
+          >
+            <span className="nav-toggle-bars" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </button>
+        )}
 
-        <NavLinkList variant="desktop" {...linkListProps} />
+        {onPortal && <NavLinkList variant="desktop" activeKey={activeKey} onSection={onSection} />}
 
         <div className="nav-actions">
           {onPortal && PORTAIL_URL && (
-            <a href={PORTAIL_URL} className="nav-cta nav-cta--ghost nav-home-btn">
-              ← Retour au site
-            </a>
+            <>
+              <span className="nav-actions-sep nav-actions-sep--account" aria-hidden="true" />
+              <a href={PORTAIL_URL} className="nav-cta nav-cta--ghost nav-home-btn">Retour au portail</a>
+            </>
           )}
 
           {onPortal ? (
@@ -297,40 +373,53 @@ export default function Nav({ sansPriorites = false }) {
         </div>
       </div>
 
-      <div
-        id={mobileMenuId}
-        ref={panelRef}
-        className="nav-mobile-panel"
-        hidden={!menuOpen}
-      >
-        <button
-          type="button"
-          className="nav-mobile-backdrop"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={closeMenu}
-        />
-        <div className="nav-mobile-drawer">
-          <NavLinkList
-            variant="mobile"
-            {...linkListProps}
-            onItemActivate={closeMenu}
+      {onPortal && (
+        <div
+          id={mobileMenuId}
+          ref={panelRef}
+          className="nav-mobile-panel"
+          hidden={!menuOpen}
+          style={menuOpen && hautTiroir != null ? { top: hautTiroir } : undefined}
+        >
+          <button
+            type="button"
+            className="nav-mobile-backdrop"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={closeMenu}
           />
+          <div className="nav-mobile-drawer">
+            <div className="nav-mobile-user-card">
+              <span className="nav-mobile-user-avatar" aria-hidden="true">{initiales(user)}</span>
+              <div className="nav-mobile-user-info">
+                <span className="nav-mobile-user-name">{user.firstName} {user.lastName}</span>
+                <div className="nav-mobile-user-badges">
+                  <BadgesCompte user={user} />
+                </div>
+              </div>
+            </div>
 
-          <div className="nav-mobile-foot">
-            {onPortal && PORTAIL_URL && (
-              <a href={PORTAIL_URL} className="nav-mobile-foot-link" onClick={closeMenu}>
-                ← Retour au site
-              </a>
-            )}
-            {!onPortal && (
-              <Link to="/connexion" className="nav-mobile-foot-link" onClick={closeMenu}>
-                Se connecter
-              </Link>
-            )}
+            <NavLinkList variant="mobile" activeKey={activeKey} onSection={onSection} />
+
+            <div className="nav-mobile-foot">
+              {PORTAIL_URL && (
+                <a href={PORTAIL_URL} className="nav-mobile-foot-link" onClick={closeMenu}>
+                  Retour au portail
+                </a>
+              )}
+              {rolesDe(user).includes('superadmin') && (
+                <Link to="/portail/journal-erreurs" className="nav-mobile-foot-link" onClick={closeMenu}>
+                  Journal des erreurs
+                </Link>
+              )}
+              <button type="button" className="nav-mobile-foot-link nav-mobile-logout" onClick={handleLogout}>
+                <IconeSortie size={16} />
+                <span>Se déconnecter</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </nav>
   )
 }

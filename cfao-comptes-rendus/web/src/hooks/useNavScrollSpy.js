@@ -17,6 +17,14 @@ function navViewportMarker() {
 export function getNavKeyAtScroll(_y = window.scrollY, sections = AUCUNE) {
   if (!sections?.length) return null
 
+  // Bas de page atteint : la dernière section ne peut plus franchir le
+  // marqueur ; on allume la dernière présente dans la page.
+  const doc = document.documentElement
+  if (window.scrollY > 0 && window.scrollY + window.innerHeight >= doc.scrollHeight - 2) {
+    const derniere = [...sections].reverse().find(({ id }) => document.getElementById(id))
+    if (derniere) return derniere.key
+  }
+
   const marker = navViewportMarker()
   let active = null
 

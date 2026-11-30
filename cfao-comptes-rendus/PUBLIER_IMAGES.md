@@ -40,7 +40,9 @@ Contexte : dossier `cfao-comptes-rendus/`. `V` est le nouveau tag, par exemple `
 
 ```sh
 V=v0.4.0
-docker build -t antifragile237/cfao-comptes-rendus-gateway:$V -f gateway/Dockerfile .
+# Adresse du portail figée dans le front (« Retour au portail ») ; vide : lien masqué.
+PORTAIL=https://portail.example
+docker build -t antifragile237/cfao-comptes-rendus-gateway:$V --build-arg VITE_PORTAIL_URL=$PORTAIL -f gateway/Dockerfile .
 docker build -t antifragile237/cfao-comptes-rendus-api:$V api
 # Bundle Cerbos commun (socle, needs, comptes rendus) : un seul jeu de policies.
 docker build -t antifragile237/cfao-comptes-rendus-cerbos:$V ../cerbos
@@ -54,7 +56,7 @@ Quand seul `web/` change, on ne refait que la couche du front sur l'image préc�
 Le front est compilé sous Windows avec npm.
 
 ```sh
-cd web && npm ci && npx vitest run && npm run build && cd ..
+cd web && npm ci && npx vitest run && VITE_PORTAIL_URL=$PORTAIL npm run build && cd ..
 mkdir -p ../patch-gateway && rm -rf ../patch-gateway/dist && cp -r web/dist ../patch-gateway/dist
 ```
 

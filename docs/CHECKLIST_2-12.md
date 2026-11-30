@@ -11,7 +11,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait.
 | # | Point | Décision | Présenté | Accord | Fait | Validé à l'écran | Commité |
 |---|---|---|---|---|---|---|---|
 | 1 | Sessions copiées du planning (fusion de la branche de Jennifer) | D2 | [x] | [x] | [x] | [x] | [x] |
-| 2 | Thème et navigation du portail (socle de l'interface) | D12 | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 2 | Thème et navigation du portail (socle de l'interface) | D12 | [x] | [x] | [x] | [x] | [ ] |
 | 3 | Écrans d'administration (référentiel, sessions, comptes, déverrouillage, journal) | D3, D4 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 4 | Une étape = un écran | D5 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 5 | Note manquante et progression | D7, D8 | [ ] | [ ] | [ ] | [ ] | [ ] |

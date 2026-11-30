@@ -76,13 +76,16 @@ function visuelSession(session) {
  * Memes briques, meme rythme : entete portail, barre collante, sections
  * `PortalReveal` avec surtitre et titre, grilles `PvCard`.
  *
- * Trois sections, dans l'ordre ou il en a besoin :
+ * Trois sections, dans l'ordre ou il en a besoin, toujours presentes (un
+ * message quand elles sont vides) : chacune est la cible d'une pastille de
+ * la barre du haut (`SECTIONS` de `Nav.jsx`, memes ids).
  *
- *   1. **Priorites** — les comptes rendus a documenter et les sessions a
- *      venir. L'ancre `a-documenter` est la cible du menu « Priorites ».
- *   2. **Comptes rendus** — les entrees du module : en ouvrir un,
- *      reprendre un brouillon, relire les precedents.
- *   3. **Vos prochaines sessions** — ce qu'il anime bientot.
+ *   1. **Priorites** (`#priorites`) — les comptes rendus a documenter et
+ *      les sessions a venir.
+ *   2. **Comptes rendus** (`#comptes-rendus`) — les entrees du module : en
+ *      ouvrir un, reprendre un brouillon, relire les precedents.
+ *   3. **Sessions de formation** (`#sessions-a-venir`) — ce qu'il anime
+ *      bientot.
  */
 export default function Accueil() {
   useEnHautDePage('Accueil')
@@ -169,7 +172,7 @@ export default function Accueil() {
 
   return (
     <>
-      <Nav sansPriorites={!aTraiter.length} />
+      <Nav />
       <PortalStickyBar user={user} headerRef={headerRef} />
       <main className="portal-page">
         <div ref={headerRef}>
@@ -178,13 +181,18 @@ export default function Accueil() {
 
         {/* ── 1. Priorites : ce qui attend une action du formateur ── */}
         {/* Seulement ce qui attend : le formateur voit d'un coup d'oeil ou agir. */}
-        {aTraiter.length > 0 && <PortalReveal id="a-documenter" className="portal-next-actions-viewport">
+        <PortalReveal id="priorites" className="portal-next-actions-viewport">
           <div ref={contenuPriorites} className="container" style={{ padding: '16px 32px' }}>
             <div className="portal-section-head">
               <p className="portal-section-eyebrow">Vos priorités</p>
               <h2 className="portal-section-title">À faire maintenant</h2>
             </div>
-            <PortalStaggerGrid>
+            {aTraiter.length === 0 ? (
+              <div className="portal-plan-subsection-empty">
+                <span className="portal-plan-subsection-empty-dot" aria-hidden="true" />
+                <p>Rien à faire pour l’instant.</p>
+              </div>
+            ) : <PortalStaggerGrid>
               {aTraiter.map(c => {
                 const actif = c.nombre !== 0 && Boolean(c.lien || c.section)
                 return <div key={c.id} className="portal-card-anchor">
@@ -206,9 +214,9 @@ export default function Accueil() {
                   />
                 </div>
               })}
-            </PortalStaggerGrid>
+            </PortalStaggerGrid>}
           </div>
-        </PortalReveal>}
+        </PortalReveal>
 
         {/* ── 2. Le module compte rendu ─────────────────────────── */}
         <PortalReveal id="comptes-rendus">
@@ -284,14 +292,18 @@ export default function Accueil() {
         </PortalReveal>
 
         {/* ── 3. Ce qu'il anime bientot ─────────────────────────── */}
-        {aVenir.length > 0 && (
-          <PortalReveal id="sessions-a-venir">
+        <PortalReveal id="sessions-a-venir">
             <div className="container" style={{ padding: '16px 32px' }}>
               <div className="portal-section-head">
                 <p className="portal-section-eyebrow">Planning — animation</p>
                 <h2 className="portal-section-title">Vos prochaines sessions de formation</h2>
               </div>
-              <PortalStaggerGrid>
+              {aVenir.length === 0 ? (
+                <div className="portal-plan-subsection-empty">
+                <span className="portal-plan-subsection-empty-dot" aria-hidden="true" />
+                <p>Aucune session de formation à venir.</p>
+              </div>
+              ) : <PortalStaggerGrid>
                 {aVenir.map(s => (
                   <div key={s.id} className="portal-card-anchor">
                     <PvCard
@@ -313,10 +325,9 @@ export default function Accueil() {
                     />
                   </div>
                 ))}
-              </PortalStaggerGrid>
+              </PortalStaggerGrid>}
             </div>
           </PortalReveal>
-        )}
       </main>
 
       <Footer />

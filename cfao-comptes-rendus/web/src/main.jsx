@@ -9,6 +9,7 @@ import './styles/portail/index.css'
 import './styles/portail/academy.css'
 import './styles/portail/portal.css'
 import './styles/portail/motion.css'
+import './styles/portail/ecarts.css'
 
 suivreEchelle()
 

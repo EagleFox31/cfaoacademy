@@ -35,6 +35,11 @@ L'interface et l'API sont servies sous `/cr/`, le préfixe de `cfao-edge` (préf
 de la passerelle par `CR_BASE`). La passerelle le retire avant l'API ; les anciens liens à la
 racine sont redirigés (308) sous `/cr/`. `npm run dev` reste servi à la racine.
 
+Le lien « Retour au portail » de la barre du haut n'apparaît que si l'adresse du portail est
+fournie **au build** de la passerelle (variable Vite, figée dans le bundle ; le `.env` lu à
+l'exécution n'y change rien) :
+`docker compose build --build-arg VITE_PORTAIL_URL=https://portail.example gateway`.
+
 ## Modes d'authentification (`DEPLOYMENT_MODE`)
 
 | Mode | Usage | Identité |
