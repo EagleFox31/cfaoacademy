@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { adresse } from './adresse'
+import { CLE_PROFIL as CLE } from '../utils/roles'
 
 const AuthContext = createContext(null)
 
 // Le profil connecté, pour les modules qui le lisent hors de React
 // (`brouillonsCompteRendu`). Il vient de la session du service ; on
 // ne s'y fie jamais sans l'avoir vérifiée auprès de lui.
-const CLE = 'cfao_mock_user'
 const SESSION = adresse('/cr-donnees/session')
 
 function retenir(profil) {

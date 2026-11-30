@@ -9,15 +9,12 @@
  * ne vit que dans l'onglet qui l'a cree.
  */
 
+import { profilRetenu } from './roles'
+
 const CHAMPS = ['nom', 'fonction', 'portrait']
 
 function cle() {
-  try {
-    const id = JSON.parse(sessionStorage.getItem('cfao_mock_user') || 'null')?.id
-    return `cfao.comptes-rendus.${id || 'anonyme'}.formateur`
-  } catch {
-    return 'cfao.comptes-rendus.anonyme.formateur'
-  }
+  return `cfao.comptes-rendus.${profilRetenu()?.id || 'anonyme'}.formateur`
 }
 
 function lire() {

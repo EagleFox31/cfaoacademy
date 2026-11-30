@@ -4,21 +4,33 @@
  * par le service.
  */
 
-/** Un formateur « pur » n'a aucun role au-dela de formateur : il ne voit que ses sessions. */
+import { ROLES_FORMATEUR, rolesDe } from './roles'
+
+/**
+ * Un formateur « pur » n'a aucun role au-dela de formateur : il ne voit
+ * que ses sessions. Le KI garde son role d'apprenant (`learner`).
+ */
 export function formateurPur(user) {
-  const roles = Array.isArray(user?.roles) ? user.roles : []
-  return roles.every(r => r === 'formateur')
+  return rolesDe(user).every(r => ROLES_FORMATEUR.includes(r) || r === 'learner')
 }
 
-/** Les noms des formateurs de la session. */
+const nomDe = f => String((f && typeof f === 'object' ? f.nom : f) || '').trim()
+
+/**
+ * Les noms des formateurs d'une session ou d'un compte rendu. Le planning
+ * donne des objets `{ nom }`, le service des comptes rendus des noms :
+ * les deux sont admis.
+ */
 export function formateursDeSession(s) {
   if (Array.isArray(s?.formateurs) && s.formateurs.length) {
-    return s.formateurs.map(f => String(f?.nom || '').trim()).filter(Boolean)
+    return s.formateurs.map(nomDe).filter(Boolean)
   }
-  return s?.formateur ? [String(s.formateur).trim()] : []
+  const seul = nomDe(s?.formateur)
+  return seul ? [seul] : []
 }
 
-const sansDoublon = valeurs => [...new Set(valeurs.filter(Boolean))]
+/** Les valeurs distinctes et renseignees, par ordre alphabetique. */
+export const sansDoublon = valeurs => [...new Set(valeurs.filter(Boolean))]
   .sort((a, b) => a.localeCompare(b, 'fr'))
 
 /** Les formateurs distincts d'une liste de sessions, par ordre alphabetique. */

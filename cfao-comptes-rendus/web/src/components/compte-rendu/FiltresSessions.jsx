@@ -42,7 +42,7 @@ export default function FiltresSessions({ filtres, onChange, options, user }) {
   )
 }
 
-function Liste({ label, valeur, choix, onChange }) {
+export function Liste({ label, valeur, choix, onChange }) {
   return (
     <label className="cr-field">
       <span className="cr-field-label">{label}</span>

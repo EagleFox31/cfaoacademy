@@ -33,13 +33,18 @@ function dateCourte(iso) {
     : ''
 }
 
-/** L'etat d'un compte rendu : en cours (etape), a rediger, session en cours, termine. */
-export function BadgeCompteRendu({ etat, phase = 0, termineLe }) {
+/**
+ * L'etat d'un compte rendu : en cours (etape), a rediger, session en cours,
+ * termine. Avec `consulter` (lecteur, compte rendu d'un autre), l'info-bulle
+ * ne propose pas de le reprendre.
+ */
+export function BadgeCompteRendu({ etat, phase = 0, termineLe, consulter = false }) {
   if (etat === 'en_cours_redaction') {
     const i = Math.min(phase ?? 0, ETAPES.length - 1)
     return (
-      <span className="cr-badge cr-badge--info" title={`Reprendre à l’étape ${i + 1} : ${ETAPES[i]}`}>
-        Non terminé · étape {i + 1}
+      <span className="cr-badge cr-badge--info"
+        title={`${consulter ? 'Arrêté' : 'Reprendre'} à l’étape ${i + 1} : ${ETAPES[i]}`}>
+        En cours · étape {i + 1}/{ETAPES.length}
       </span>
     )
   }
@@ -66,7 +71,7 @@ export function BadgeStatutSession({ statut, completion, etape }) {
   return (
     <span className={`cr-badge cr-badge--${ton}`}
       title={`${libelle}${etape ? ` — reprendre à l’étape ${etape}` : ''} : compte rendu rempli à ${pct} %`}>
-      {etape && statut !== 'termine' ? `Étape ${etape}` : libelle} · {pct} %
+      {etape && statut !== 'termine' ? `En cours · étape ${etape}/${ETAPES.length}` : libelle} · {pct} %
     </span>
   )
 }
@@ -114,7 +119,7 @@ export default function CarteCompteRendu({ carte, badge, onClick, onSupprimer, a
           {badge}
           {onSupprimer && (
             <button type="button" className="cr-brouillon-suppr cr-carte-suppr"
-              title="Supprimer ce compte rendu non terminé" aria-label="Supprimer ce compte rendu non terminé"
+              title="Supprimer ce compte rendu en cours" aria-label="Supprimer ce compte rendu en cours"
               onClick={e => { e.stopPropagation(); onSupprimer() }}>
               <IconeCorbeille />
             </button>

@@ -24,6 +24,7 @@ import { aDocumenter, sessionEnCours, sessionsAVenir } from '../utils/planningFo
 import { resolvePortalCardBrand } from '../utils/portalCardMedia.js'
 import { scrollToPortalSection } from '../utils/portalScroll.js'
 import { adresse } from '../lib/adresse'
+import { lecteurSeulement } from '../utils/roles'
 
 /** Visuel des cartes de session, par pole — meme table que `SessionCard`.
  *
@@ -132,14 +133,16 @@ export default function Accueil() {
   // Une carte par zone, au modele du portail : la pastille porte le nombre
   // d'elements qui attendent le formateur. Une zone a 0 n'est pas une
   // priorite : sa carte disparait, et la section avec la derniere.
+  // Le lecteur consulte : rien n'attend de lui une redaction.
+  const lecteur = lecteurSeulement(user)
   const priorites = [
-    {
+    ...(lecteur ? [] : [{
       id: 'cr', img: VISUEL_PRIORITE.comptesRendus, nombre: nbADocumenter,
       enAttente: 'à rédiger', titre: 'Comptes rendus à rédiger',
-      meta: `${enCours.length} non terminé${enCours.length > 1 ? 's' : ''}, ${aCommencer.length} à commencer.`,
+      meta: `${enCours.length} en cours, ${aCommencer.length} à commencer.`,
       metaVide: 'Tous vos comptes rendus sont à jour.', vide: 'Aucun compte rendu à rédiger',
       lien: '/portail/compte-rendu/a-documenter', cta: 'Voir les comptes rendus à rédiger',
-    },
+    }]),
     {
       id: 'sessions', img: VISUEL_PRIORITE.sessions, nombre: aVenir.length,
       enAttente: 'à venir', titre: 'Sessions de formation à venir',
@@ -219,7 +222,7 @@ export default function Accueil() {
                 (seulement s'il y a quelque chose). Les sessions a documenter se choisissent a
                 l'ouverture d'un nouveau compte rendu. */}
             <PortalStaggerGrid>
-              <div className="portal-card-anchor">
+              {!lecteur && <div className="portal-card-anchor">
                 <PvCard
                   img={VISUEL_ENTREE.nouveau}
                   kicker={
@@ -233,7 +236,7 @@ export default function Accueil() {
                   onClick={() => naviguer('/portail/compte-rendu/nouveau')}
                   corner
                 />
-              </div>
+              </div>}
 
               {/* Une seule entree vers les saisies commencees : la liste,
                   avec reprise et suppression, est sur sa propre page.
@@ -243,16 +246,16 @@ export default function Accueil() {
                   img={VISUEL_ENTREE.brouillon}
                   kicker={
                     <span className="portal-status-chip todo">
-                      {enCours.length} non terminé{enCours.length > 1 ? 's' : ''}
+                      {enCours.length} en cours
                     </span>
                   }
-                  title="Comptes rendus non terminés"
-                  meta={enCours.length
-                    ? `Reprendre ou supprimer un compte rendu commencé — le dernier modifié ${
-                      venuDe(enCours[0].modifieLe)}.`
-                    : 'Reprendre ou supprimer un compte rendu commencé.'}
-                  cta={enCours.length ? 'Voir les comptes rendus non terminés' : undefined}
-                  hoverHint={enCours.length ? 'Terminer un compte rendu' : 'Aucun compte rendu en cours'}
+                  title="Comptes rendus en cours"
+                  meta={`${lecteur ? 'Consulter' : 'Reprendre ou supprimer'} un compte rendu commencé${
+                    enCours.length ? ` — le dernier modifié ${venuDe(enCours[0].modifieLe)}` : ''}.`}
+                  cta={enCours.length ? 'Voir les comptes rendus en cours' : undefined}
+                  hoverHint={enCours.length
+                    ? (lecteur ? 'Consulter un compte rendu' : 'Terminer un compte rendu')
+                    : 'Aucun compte rendu en cours'}
                   onClick={enCours.length ? () => naviguer('/portail/compte-rendu/en-cours') : undefined}
                   corner={enCours.length > 0}
                 />

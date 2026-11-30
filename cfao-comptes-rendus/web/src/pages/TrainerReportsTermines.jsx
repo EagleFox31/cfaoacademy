@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import CarteCompteRendu, { BadgeCompteRendu, carteDeBrouillon } from '../components/compte-rendu/CarteCompteRendu'
 import ListeVide from '../components/compte-rendu/ListeVide'
+import FiltresComptesRendus from '../components/compte-rendu/FiltresComptesRendus'
+import {
+  FILTRES_CR_VIDES, filtrerComptesRendus, formateursDesComptesRendus,
+} from '../utils/filtresComptesRendus'
+import { lecteurSeulement } from '../utils/roles'
 import { brouillonsTermines, synchroniser } from '../utils/brouillonsCompteRendu'
 import '../styles/compte-rendu.css'
 
@@ -23,7 +29,12 @@ export default function TrainerReportsTermines() {
   useEnHautDePage('Mes comptes rendus')
   useSiteEffects()
   const naviguer = useNavigate()
-  const [termines, setTermines] = useState(() => brouillonsTermines())
+  const { user } = useAuth()
+  const lecteur = lecteurSeulement(user)
+  const [tous, setTermines] = useState(() => brouillonsTermines())
+  const [filtres, setFiltres] = useState(FILTRES_CR_VIDES)
+  const termines = filtrerComptesRendus(tous, filtres)
+  const aucunResultat = termines.length === 0 && tous.length > 0
   useEffect(() => {
     let actif = true
     synchroniser().then(liste => { if (actif && liste) setTermines(brouillonsTermines(liste)) })
@@ -50,16 +61,21 @@ export default function TrainerReportsTermines() {
             <div className="cr-panel cr-panel--choix">
               <div className="cr-panel-head">
                 <h2 className="cr-panel-title">
-                  {termines.length
+                  {aucunResultat ? 'Aucun résultat' : termines.length
                     ? `${termines.length} compte${termines.length > 1 ? 's' : ''} rendu${termines.length > 1 ? 's' : ''} terminé${termines.length > 1 ? 's' : ''}`
                     : 'Aucun compte rendu terminé'}
                 </h2>
                 <p className="cr-panel-hint">
-                  {termines.length
+                  {aucunResultat ? 'Aucun compte rendu terminé ne correspond à ces filtres.' : termines.length
                     ? 'Toutes leurs pages sont remplies. Ouvrez-en un pour télécharger son PowerPoint.'
                     : 'Un compte rendu arrive ici dès que toutes ses pages sont remplies.'}
                 </p>
               </div>
+
+              {tous.length > 0 && (
+                <FiltresComptesRendus filtres={filtres} onChange={setFiltres}
+                  formateurs={formateursDesComptesRendus(tous)} user={user} />
+              )}
 
               {termines.length > 0 && (
                 <div className="cr-session-grid">
@@ -70,15 +86,15 @@ export default function TrainerReportsTermines() {
                   ))}
                 </div>
               )}
-              {termines.length === 0 && <ListeVide />}
+              {termines.length === 0 && !aucunResultat && <ListeVide />}
 
-              <div className="cr-echappee">
+              {!lecteur && <div className="cr-echappee">
                 <span className="cr-echappee-texte">Un autre compte rendu à rédiger ?</span>
                 <button type="button" className="cr-echappee-lien"
                   onClick={() => naviguer('/portail/compte-rendu/nouveau')}>
                   Nouveau compte rendu →
                 </button>
-              </div>
+              </div>}
             </div>
           </div>
         </section>

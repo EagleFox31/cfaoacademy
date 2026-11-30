@@ -619,3 +619,81 @@ describe('l\'historique d\'un compte rendu', () => {
     expect(await a.chargerHistorique('42')).toBeNull()
   })
 })
+
+describe('le lecteur des comptes rendus', () => {
+  function serveur(json) {
+    vi.stubGlobal('fetch', async (url, options = {}) => {
+      if (options.method === 'PUT') envois.push(JSON.parse(options.body))
+      return { ok: true, status: 200, json: async () => json }
+    })
+  }
+  const NEUF = { s1: { sessionId: 's1', textes: { a: 'neuf' }, modifieLe: '2000-01-01T00:00:00.000Z' } }
+
+  it('n\'envoie jamais rien, meme un brouillon present sur son poste', async () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: k => (k === 'cfao_mock_user' ? '{"id":"l1","roles":["lecteur_cr"]}' : null),
+      setItem() {}, removeItem() {},
+    })
+    const a = await onglet()
+    stockage.set('cfao.comptes-rendus.l1', JSON.stringify(NEUF))
+    serveur({ brouillons: [] })
+    await a.synchroniser()
+    a.enregistrer('s1', { ...NEUF.s1, textes: { a: 'modifie' } })
+    await envoyer()
+    expect(envois).toEqual([])
+  })
+
+  it('un formateur garde ses envois', async () => {
+    const a = await onglet()
+    stockage.set('cfao.comptes-rendus.f1', JSON.stringify(NEUF))
+    serveur({ brouillons: [] })
+    await a.synchroniser()
+    await envoyer()
+    expect(envois).toHaveLength(1)
+  })
+
+  it('les formateurs donnes par le service accompagnent chaque compte rendu', async () => {
+    const a = await onglet()
+    stockage.set('cfao.comptes-rendus.f1', JSON.stringify(NEUF))
+    serveur({ brouillons: [], formateurs: { s1: ['Awa K.', 'Paul D.'] } })
+    await a.synchroniser()
+    expect(a.brouillonsEnregistres().map(b => b.formateurs)).toEqual([['Awa K.', 'Paul D.']])
+  })
+})
+
+describe('le formateur qui lit aussi les comptes rendus des autres', () => {
+  const D_AUTRUI = { _id: 'cr9', sessionId: 's9', textes: { a: 'serveur' }, modifieLe: '2000-01-01T00:00:00.000Z' }
+  const A_LUI = { sessionId: 's1', textes: { a: 'le sien' }, modifieLe: '2000-01-01T00:00:00.000Z' }
+  function serveur(json) {
+    vi.stubGlobal('fetch', async (url, options = {}) => {
+      if (options.method === 'PUT') envois.push(JSON.parse(options.body))
+      return { ok: true, status: 200, json: async () => json }
+    })
+  }
+
+  it("consulte celui d'un autre sans jamais le renvoyer, et garde ses envois", async () => {
+    const a = await onglet()
+    // Une copie d'ici plus recente que celle du serveur ne repart pas.
+    stockage.set('cfao.comptes-rendus.f1', JSON.stringify({
+      cr9: { ...D_AUTRUI, textes: { a: 'retouche ici' }, modifieLe: '2001-01-01T00:00:00.000Z' }, s1: A_LUI,
+    }))
+    serveur({ brouillons: [D_AUTRUI], consultation: ['cr9'] })
+    await a.synchroniser()
+    a.enregistrer('cr9', { ...D_AUTRUI, textes: { a: 'modifie' } })
+    await envoyer()
+    expect(envois.map(e => e._id)).toEqual(['s1'])
+    expect(a.enConsultation('cr9')).toBe(true)
+    expect(a.enConsultation('s1')).toBe(false)
+    const parId = Object.fromEntries(a.brouillonsEnregistres().map(b => [b.id, b.consultation]))
+    expect(parId).toEqual({ cr9: true, s1: false })
+  })
+
+  it('ne garde pas une consultation que le service ne donne plus', async () => {
+    const a = await onglet()
+    serveur({ brouillons: [D_AUTRUI], consultation: ['cr9'] })
+    await a.synchroniser()
+    serveur({ brouillons: [D_AUTRUI] })
+    await a.synchroniser()
+    expect(a.enConsultation('cr9')).toBe(false)
+  })
+})

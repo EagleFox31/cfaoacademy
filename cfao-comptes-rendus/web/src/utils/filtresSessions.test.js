@@ -10,6 +10,11 @@ describe('formateurPur', () => {
     expect(formateurPur({ roles: [] })).toBe(true)
     expect(formateurPur({ roles: ['formateur'] })).toBe(true)
   })
+  it('les roles formateur du service comptent aussi', () => {
+    expect(formateurPur({ roles: ['trainer'] })).toBe(true)
+    expect(formateurPur({ roles: ['trainer', 'ki'] })).toBe(true)
+    expect(formateurPur({ roles: ['trainer', 'lecteur_cr'] })).toBe(false)
+  })
   it('tout autre role sort du cas', () => {
     expect(formateurPur({ roles: ['formateur', 'superadmin'] })).toBe(false)
     expect(formateurPur({ roles: ['responsable'] })).toBe(false)

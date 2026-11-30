@@ -5,10 +5,10 @@ import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
 import useSessionsFormateur from '../hooks/useSessionsFormateur'
 import { FILTRES_VIDES, chargerSession, trouverSession } from '../data/sessionsReferentiel'
-import { syntheseGroupe, seuilDe } from '../utils/baremeCfao'
+import { syntheseGroupe, seuilDe, baremesDe } from '../utils/baremeCfao'
 import { estCertification, syntheseCertification } from '../utils/certification'
 import {
-  adopter, adopterAdoption, enregistrer, garder, inchangeDepuis, recuperer, recupererDuServeur,
+  adopter, adopterAdoption, enConsultation, enregistrer, garder, inchangeDepuis, recuperer, recupererDuServeur,
   surveillerAdoption, surveillerConnexion, surveiller, surveillerRefus, surveillerReprise, surveillerVerrou,
   telechargerCopie,
 } from '../utils/brouillonsCompteRendu'
@@ -24,6 +24,7 @@ import PhaseStructure from '../components/compte-rendu/PhaseStructure'
 import PhaseVerification from '../components/compte-rendu/PhaseVerification'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import { LectureSeule, enLectureSeule } from '../components/compte-rendu/lectureSeule'
+import { lecteurSeulement } from '../utils/roles'
 import { alignerSurAppel } from '../utils/assiduite'
 import '../styles/compte-rendu.css'
 
@@ -68,6 +69,10 @@ export default function TrainerReportNew() {
   const [params] = useSearchParams()
   const sessionDemandee = params.get('session')
   const { user } = useAuth()
+  // Le lecteur ne commence pas de compte rendu : seul un compte rendu existant s'ouvre.
+  useEffect(() => {
+    if (lecteurSeulement(user) && !sessionDemandee) naviguer('/', { replace: true })
+  }, [user, sessionDemandee, naviguer])
   // Recherche et filtres de la liste : le service les applique.
   const [filtres, setFiltres] = useState(FILTRES_VIDES)
   const liste = useSessionsFormateur(user, filtres)
@@ -121,6 +126,13 @@ export default function TrainerReportNew() {
       const ecartee = !distant && !!affiche.modifieLe
         && String(affiche.sessionId) === String(sessionDemandee) && !recuperer(sessionDemandee)
       let b = distant || (!affiche.modifieLe && recuperer(sessionDemandee))
+      // Le lecteur ne commence pas de compte rendu : sans compte rendu
+      // existant, rien ne s'ouvre.
+      if (!b && lecteurSeulement(user)) {
+        setErreurOuverture('Aucun compte rendu n’a encore été rédigé pour cette session.')
+        synchro.current = true
+        return
+      }
       // Ni brouillon ici ni sur le serveur : le compte rendu part de la
       // session, d'ou qu'elle vienne (referentiel ou planning d'essai).
       if (!b && (ecartee || !affiche.sessionId)) {
@@ -203,7 +215,11 @@ export default function TrainerReportNew() {
   const partage = identiteVerrouillee(brouillon)
   const [verrou, setVerrou] = useState(null)
   // Hors ligne, la saisie reste ouverte seulement pour celui qui tenait le verrou.
-  const lectureSeule = enLectureSeule(partage, verrou)
+  // Le lecteur des comptes rendus consulte : jamais de verrou, jamais de saisie.
+  // De meme le formateur qui lit, par ce droit, le compte rendu d'un autre.
+  const lecteur = lecteurSeulement(user)
+    || enConsultation(sessionDemandee) || enConsultation(idCourant)
+  const lectureSeule = lecteur || enLectureSeule(partage, verrou)
   const enLecture = useRef(false)
   enLecture.current = lectureSeule
   const verrouActuel = useRef(null)
@@ -212,9 +228,9 @@ export default function TrainerReportNew() {
   useEffect(() => { if (lectureSeule) setConflit(null) }, [lectureSeule])
   useEffect(() => {
     setVerrou(null)
-    if (!partage || !estSessionReferentiel(idCourant)) return undefined
+    if (lecteur || !partage || !estSessionReferentiel(idCourant)) return undefined
     return suivreVerrou(idCourant, setVerrou)
-  }, [idCourant, partage])
+  }, [idCourant, partage, lecteur])
 
   // Un envoi refuse faute de verrou : on redemande l'etat tout de suite.
   useEffect(() => surveillerVerrou(idCourant, () => reprendreMaintenant(idCourant)), [idCourant])
@@ -253,12 +269,12 @@ export default function TrainerReportNew() {
   // En lecture, les envois de celui qui modifie s'affichent au fil de l'eau.
   const modeVerrou = verrou?.mode
   useEffect(() => {
-    if (!partage || !['lecture', 'libre'].includes(modeVerrou)) return undefined
+    if (!lecteur && (!partage || !['lecture', 'libre'].includes(modeVerrou))) return undefined
     const relire = () => recupererDuServeur(idCourant).then(v => { if (v) setBrouillon(v) })
     relire()
     const minuteur = setInterval(relire, 30000)
     return () => clearInterval(minuteur)
-  }, [idCourant, partage, modeVerrou])
+  }, [idCourant, partage, modeVerrou, lecteur])
 
   // « Modifier » : prendre le verrou, puis repartir de la version du serveur.
   // Le bouton reste grise pendant la demande : un second clic n'en lance pas une autre.
@@ -371,8 +387,8 @@ export default function TrainerReportNew() {
   const synthese = useMemo(
     () => (certification
       ? syntheseCertification(brouillon.participants, brouillon.modules, seuilDe(brouillon))
-      : syntheseGroupe(brouillon.participants, brouillon.baremes, seuilDe(brouillon))),
-    [certification, brouillon.participants, brouillon.modules, brouillon.baremes, brouillon.seuil],
+      : syntheseGroupe(brouillon.participants, baremesDe(brouillon), seuilDe(brouillon))),
+    [certification, brouillon.participants, brouillon.modules, brouillon.baremes, brouillon.notesEnPourcentage, brouillon.seuil],
   )
 
   // Un patch, ou une fonction de l'etat courant quand la modification
@@ -521,6 +537,14 @@ export default function TrainerReportNew() {
                     Garder celle de cet onglet
                   </button>
                 </div>
+              </div>
+            )}
+            {lecteur && (
+              <div className="cr-alerte cr-alerte--info" role="status">
+                <p className="cr-alerte-texte">
+                  <strong>Consultation :</strong> vous lisez ce compte rendu sans pouvoir le modifier.
+                  {' '}L’aperçu et le téléchargement du PowerPoint restent disponibles.
+                </p>
               </div>
             )}
             {partage && verrou?.mode === 'lecture' && (

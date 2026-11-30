@@ -19,17 +19,14 @@ import { pagesARemplir } from '../components/compte-rendu/PhaseVerification'
 import { SESSIONS_FORMATEUR } from '../data/mock_sessions_formateur'
 import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSession'
 import { adresse } from '../lib/adresse'
+import { lecteurSeulement, profilRetenu } from './roles'
 
 const CLE_ANCIENNE = 'cfao.comptes-rendus'
 const API = adresse('/cr-donnees/brouillons')
 
 /** Le compte connecte : ses brouillons ne sont qu'a lui (le serveur le tient de la session). */
 function utilisateur() {
-  try {
-    return JSON.parse(sessionStorage.getItem('cfao_mock_user') || 'null')?.id || null
-  } catch {
-    return null
-  }
+  return profilRetenu()?.id || null
 }
 
 const cle = () => `${CLE_ANCIENNE}.${utilisateur() || 'anonyme'}`
@@ -359,6 +356,8 @@ async function partir(id) {
   }
 }
 function envoyer(id, brouillon) {
+  // Le lecteur consulte : rien de ce qu'il ouvre ne repart au service.
+  if (lecteurSeulement(profilRetenu()) || enConsultation(id)) return
   clearTimeout(enAttente.get(id))
   enFile.set(id, brouillon)
   enAttente.set(id, setTimeout(() => partir(id), 800))
@@ -388,8 +387,19 @@ if (typeof window !== 'undefined') {
  * Enregistre un brouillon sous son identifiant de session — seulement
  * s'il porte une saisie. Un brouillon redevenu vide est retire.
  */
-export function enregistrer(id, brouillon) {
+/**
+ * `termineLe` ne survit pas a une page redevenue a remplir : l'ecran et
+ * le serveur (statut du planning) suivent la meme marque (DECISIONS 30/11).
+ */
+function sansTermineSiIncomplet(b) {
+  if (!b?.termineLe || pagesARemplir(b, sessionDuBrouillon(b)) === 0) return b
+  const { termineLe, ...reste } = b
+  return reste
+}
+
+export function enregistrer(id, saisie) {
   if (!id) return false
+  const brouillon = sansTermineSiIncomplet(saisie)
   const tout = lire()
   // Un brouillon vide n'est jamais ecrit, et n'efface jamais rien.
   // Il effacait autrefois la copie existante : choisir une deuxieme fois
@@ -559,6 +569,40 @@ export function adopterAdoption(id, distant) {
  */
 const cleCopies = () => `${cle()}.copies`
 
+/** Les formateurs de chaque compte rendu, tels que le service les donne (filtre des listes). */
+const cleFormateurs = () => `${cle()}.formateurs`
+
+/**
+ * Les comptes rendus d'autres formateurs que ce compte lit sans les
+ * modifier (formateur qui a aussi le droit de lecture) : le service les
+ * donne avec la liste et refuse de les ecrire.
+ */
+const cleConsultation = () => `${cle()}.consultation`
+
+function lireConsultation() {
+  try {
+    const liste = JSON.parse(localStorage.getItem(cleConsultation()) || '[]')
+    return Array.isArray(liste) ? liste : []
+  } catch {
+    return []
+  }
+}
+
+/** Ce compte rendu est-il en consultation (lu, jamais ecrit ni supprime d'ici) ? */
+export function enConsultation(id) {
+  if (!id) return false
+  const liste = lireConsultation()
+  return liste.includes(String(id)) || liste.includes(String(identServeur(id)))
+}
+
+function lireFormateurs() {
+  try {
+    return JSON.parse(localStorage.getItem(cleFormateurs()) || '{}') || {}
+  } catch {
+    return {}
+  }
+}
+
 function lireCopies() {
   try {
     return JSON.parse(localStorage.getItem(cleCopies()) || '{}') || {}
@@ -668,6 +712,11 @@ export async function synchroniser() {
   if (!Array.isArray(distants)) return null
   const tout = lire()
   appliquerSuppressions(tout, reponse)
+  // Avant les envois : une copie d'ici d'un compte rendu en consultation ne repart pas.
+  try {
+    localStorage.setItem(cleConsultation(), JSON.stringify(
+      Array.isArray(reponse.consultation) ? reponse.consultation.map(String) : []))
+  } catch { /* quota plein */ }
   const presents = new Set()
   distants.forEach(d => {
     // Un compte rendu adopte garde sa cle d'ici, differente de son identifiant serveur.
@@ -682,6 +731,9 @@ export async function synchroniser() {
     if (!presents.has(id) && aDuContenu(b)) envoyer(id, { ...b, _id: id })
   })
   ecrire(tout)
+  if (reponse.formateurs && typeof reponse.formateurs === 'object') {
+    try { localStorage.setItem(cleFormateurs(), JSON.stringify(reponse.formateurs)) } catch { /* quota plein */ }
+  }
   return brouillonsEnregistres()
 }
 
@@ -694,11 +746,14 @@ export function brouillonsEnregistres() {
     vides.forEach(id => delete tout[id])
     ecrire(tout)
   }
+  const noms = lireFormateurs()
   return Object.entries(tout)
     .map(([id, b]) => {
       const presents = (b.participants || []).filter(p => p.present !== false)
       return {
         id,
+        formateurs: noms[b.identServeur || id] || [],
+        consultation: enConsultation(id),
         // L'id d'une saisie manuelle (`manuel-<horodatage>`) n'est pas un
         // titre presentable : mieux vaut dire que rien n'est encore saisi.
         session: b.intitule || (b.sessionId?.startsWith('manuel-') ? null : b.sessionId),
@@ -714,11 +769,11 @@ export function brouillonsEnregistres() {
         horsCatalogue: !!b.horsCatalogue,
         modifieLe: b.modifieLe,
         phase: b.phase ?? 0,
-        // Termine : toutes les pages remplies, selon la regle du sommaire
-        // de l'etape « Completer ». Calcule, pas enregistre : un compte
-        // rendu corrige jusqu'a laisser une page vide redevient en cours.
-        termine: pagesARemplir(b, sessionDuBrouillon(b)) === 0,
-        // Date du dernier « Terminer », a defaut de la derniere saisie.
+        // Termine : produit complet (`termineLe`, pose a la production du
+        // PowerPoint quand plus aucune page n'est a remplir), la meme marque
+        // que le statut du serveur. Une page videe ensuite la retire
+        // (`enregistrer`) : le compte rendu redevient en cours.
+        termine: !!b.termineLe && pagesARemplir(b, sessionDuBrouillon(b)) === 0,
         termineLe: b.termineLe || b.modifieLe,
       }
     })
