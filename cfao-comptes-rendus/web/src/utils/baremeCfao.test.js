@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   lireNote, nettoyerNote, enPourcentage, calculer, syntheseGroupe, anomalies, seuilDe, SEUIL_DEFAUT,
-  reglesAuSeuil, afficher, afficherProgression,
+  reglesAuSeuil, afficher, afficherProgression, baremesDe, convertirNote, alertesNotes,
+  BAREMES, BAREMES_POURCENTAGE,
 } from './baremeCfao'
 
 describe('nettoyerNote', () => {
@@ -132,5 +133,63 @@ describe('affichage à la française', () => {
     expect(afficherProgression(12.5)).toBe('+12,5 %')
     expect(afficherProgression(-3)).toBe('-3 %')
     expect(afficherProgression(null)).toBe('—')
+  })
+})
+
+describe('baremesDe', () => {
+  it('rend les baremes du compte rendu, completes par ceux par defaut', () => {
+    expect(baremesDe({ baremes: { sortiePratique: 40 } })).toEqual({ entreeTheorique: 30, sortieTheorique: 30, sortiePratique: 40 })
+    expect(baremesDe(null)).toEqual(BAREMES)
+  })
+  it('ecarte une valeur douteuse et une colonne inconnue, comme le service', () => {
+    for (const douteux of [true, Infinity, NaN, '1e1', '40', 0, -5, null, [40]]) {
+      expect(baremesDe({ baremes: { entreeTheorique: douteux } })).toEqual(BAREMES)
+    }
+    expect(baremesDe({ baremes: { entreeTheorique: 40.5, inconnu: 9 } })).toEqual({ ...BAREMES, entreeTheorique: 40.5 })
+  })
+  it('rend 100 partout en saisie en pourcentage', () => {
+    expect(baremesDe({ notesEnPourcentage: true, baremes: { sortiePratique: 40 } })).toEqual(BAREMES_POURCENTAGE)
+  })
+})
+
+describe('convertirNote', () => {
+  it('passe des points au pourcentage et retour, a une decimale', () => {
+    expect(convertirNote('15', 30, 100)).toBe('50')
+    expect(convertirNote('12,5', 20, 100)).toBe('62,5')
+    expect(convertirNote('50', 100, 30)).toBe('15')
+    expect(convertirNote('33', 100, 30)).toBe('9,9')
+  })
+  it('laisse une saisie vide ou illisible telle quelle', () => {
+    expect(convertirNote('', 30, 100)).toBe('')
+    expect(convertirNote('abc', 30, 100)).toBe('abc')
+  })
+})
+
+describe('alertesNotes', () => {
+  const p = (id, nom, e, t, pr) => ({ id, prenom: 'Jean', nom, entreeBrut: e, sortieTheoBrut: t, sortiePratBrut: pr })
+  it('nomme la ligne, le stagiaire, la colonne et le bareme depasse', () => {
+    const a = alertesNotes([p(1, 'Martin', '10', '20', '15'), p(2, 'Durand', '10', '20', '22')])
+    expect(a).toHaveLength(1)
+    expect(a[0]).toMatchObject({ participant: 2, champ: 'sortiePratBrut', niveau: 'erreur' })
+    expect(a[0].message).toBe('Ligne 2, Jean Durand, Pratique : 22 dépasse le barème de 20')
+  })
+  it('met les erreurs avant les avertissements', () => {
+    const a = alertesNotes([p(1, 'A', '20', '10', '15'), p(2, 'B', '35', '20', '15')])
+    expect(a.map(x => x.niveau)).toEqual(['erreur', 'avertissement'])
+    expect(a[1].message).toBe('Ligne 1, Jean A : la théorie finale est inférieure au test d’entrée')
+  })
+  it('signale une note illisible ou negative', () => {
+    const a = alertesNotes([p(1, 'A', 'x', '-2', '')])
+    expect(a.map(x => x.message)).toEqual([
+      'Ligne 1, Jean A, Test d’entrée : x n’est pas une note',
+      'Ligne 1, Jean A, Théorie finale : -2 est négatif',
+    ])
+  })
+  it('parle en pourcentage en saisie en pourcentage', () => {
+    const a = alertesNotes([p(1, 'A', '120', '', '')], BAREMES_POURCENTAGE, { pourcentage: true })
+    expect(a[0].message).toBe('Ligne 1, Jean A, Test d’entrée : 120 dépasse 100 %')
+  })
+  it('ne signale rien sans saisie', () => {
+    expect(alertesNotes([p(1, 'A', '', '', '')])).toEqual([])
   })
 })

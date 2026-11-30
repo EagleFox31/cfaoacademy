@@ -96,4 +96,31 @@ describe('import du classeur Résultats', () => {
     expect(ws.getCell('I4').value).toBe('Test de sortie pratique /25 ')
     expect(ws.getCell('F5').value.formula).toContain('/40')
   })
+  it("garde les notes importées au dixième, virgule décimale, comme à la saisie", async () => {
+    const { appliquerEvaluation } = await import('./importEvaluation')
+    const brouillon = {
+      type: 'certification', modules: [{ id: 'm1', code: 'X1' }],
+      participants: [{ id: 'p1', nom: 'NOM1', prenom: 'PRENOM1', entreeBrut: '', sortieTheoBrut: '', sortiePratBrut: '' }],
+    }
+    const { participants } = appliquerEvaluation(brouillon, [
+      { nom: 'NOM1 PRENOM1', entree: 14.5 / 30, sortie: null, pratique: 12 / 20, reponses: {}, tps: [{ numero: 1, note: 72.5 }] },
+    ])
+    expect(participants[0].entreeBrut).toBe('14,5')
+    expect(participants[0].sortiePratBrut).toBe('12')
+    expect(participants[0].notesModules).toEqual({ m1: '72,5' })
+  })
+  it("ne compte pas comme remplacée une note identique écrite autrement (point, zéro décimal)", async () => {
+    const { appliquerEvaluation } = await import('./importEvaluation')
+    const brouillon = {
+      type: 'certification', modules: [{ id: 'm1', code: 'X1' }],
+      participants: [{
+        id: 'p1', nom: 'NOM1', prenom: 'PRENOM1', entreeBrut: '14.5', sortieTheoBrut: '', sortiePratBrut: '12,0',
+        notesModules: { m1: '72.5' },
+      }],
+    }
+    const stagiaire = { nom: 'NOM1 PRENOM1', entree: 14.5 / 30, sortie: null, pratique: 12 / 20, reponses: {}, tps: [{ numero: 1, note: 72.5 }] }
+    expect(appliquerEvaluation(brouillon, [stagiaire]).remplaces).toBe(0)
+    const autre = { ...stagiaire, entree: 15 / 30 }
+    expect(appliquerEvaluation(brouillon, [autre]).remplaces).toBe(1)
+  })
 })

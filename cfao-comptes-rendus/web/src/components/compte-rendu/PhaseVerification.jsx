@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { dispositionsPour, partieRetenue } from '../../data/mock_sessions_formateur'
 import { idDisposition, modeLegende } from '../../data/dispositions_photos'
-import { calculer, afficher, afficherProgression, seuilDe } from '../../utils/baremeCfao'
+import { calculer, afficher, afficherProgression, seuilDe, baremesDe } from '../../utils/baremeCfao'
 import { periodeLongue, nombreDeJours, titreDeCouverture }
   from '../../utils/compteRendu'
 import { syntheseSatisfaction, satisfactionStagiaire, afficherTaux, detailParCritere,
@@ -64,7 +64,7 @@ function entreeMoteur(b, session, cle) {
     if (!p) return null
     if (certif) return candidatPourMoteur(p, b)
     const propre = satisfactionStagiaire(b.satisfaction?.[p.id] || {})
-    return participantPourMoteur(p, calculer(p, b.baremes, seuilDe(b)), propre?.formation, propre?.accueil, seuilDe(b))
+    return participantPourMoteur(p, calculer(p, baremesDe(b), seuilDe(b)), propre?.formation, propre?.accueil, seuilDe(b))
   }
   const d = certif ? donneesCertification(b, session) : donneesSession(b, session)
   if (!cle.startsWith('resultats.')) return d
@@ -220,7 +220,7 @@ export default function PhaseVerification({
     ;(brouillon.participants || []).filter(p => p.present !== false).forEach(p => {
       const k = `fiche-${p.id}.appreciation`
       const c = certif ? calculerCertification(p, brouillon.modules, seuilDe(brouillon))
-        : calculer(p, brouillon.baremes, seuilDe(brouillon))
+        : calculer(p, baremesDe(brouillon), seuilDe(brouillon))
       if (!absent(k) || p.appreciation || !chiffresSuffisants(c)) return
       travaux.push(proposerTexte(entreeMoteur(brouillon, session, k), certif ? 'certification' : 'accueil')
         .then(redige(k)))
@@ -445,7 +445,7 @@ export default function PhaseVerification({
             : termine ? 'Votre compte rendu est terminé.' : 'Votre version de travail est téléchargée.'}
           ensuite={lecture ? 'Vous le consultez en lecture : rien n’a été modifié.' : termine
             ? 'Il est rangé dans « Mes comptes rendus » : vous pourrez le rouvrir et le modifier à tout moment.'
-            : `${resteAFaire} page${resteAFaire > 1 ? 's restent' : ' reste'} à remplir : le compte rendu reste « non terminé » tant que tout n’est pas rempli.`} />
+            : `${resteAFaire} page${resteAFaire > 1 ? 's restent' : ' reste'} à remplir : le compte rendu reste « en cours » tant que tout n’est pas rempli.`} />
 
         <p className="cr-fin-fichier">
           Le PowerPoint <strong>{nomCompteRendu(brouillon, session)}.pptx</strong> est
@@ -1624,7 +1624,7 @@ function composerPages(b, session, s) {
     })
     if (certif) participants.forEach(p => pages.push(ficheCertification(b, p)))
     else participants.forEach(p => {
-      const c = calculer(p, b.baremes, seuilDe(b))
+      const c = calculer(p, baremesDe(b), seuilDe(b))
       // Les reponses du seul stagiaire : la fiche est la sienne.
       const siennes = b.satisfaction?.[p.id] ? { [p.id]: b.satisfaction[p.id] } : {}
       const satPropre = syntheseSatisfaction(siennes)

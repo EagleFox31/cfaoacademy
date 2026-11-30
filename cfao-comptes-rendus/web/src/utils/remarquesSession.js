@@ -1,4 +1,4 @@
-import { calculer, syntheseGroupe, seuilDe } from './baremeCfao'
+import { calculer, syntheseGroupe, seuilDe, baremesDe } from './baremeCfao'
 import { satisfactionStagiaire, detailParCritere, CRITERES_FORMATION, CRITERES_ACCUEIL }
   from './satisfactionCfao'
 import { periodeLongue } from './compteRendu'
@@ -49,7 +49,7 @@ export function satisfactionPresents(b) {
 
 /** Les chiffres de la session, calcules une fois pour tous. */
 export function chiffresSession(b) {
-  const s = syntheseGroupe(b?.participants, b?.baremes, seuilDe(b))
+  const s = syntheseGroupe(b?.participants, baremesDe(b), seuilDe(b))
   const reponses = satisfactionPresents(b)
   const sat = Object.values(reponses).map(satisfactionStagiaire)
   const moyenne = champ => {
@@ -87,7 +87,7 @@ export function donneesSession(b, session) {
     sat_formation: entier(c.satFormation),
     sat_accueil: entier(c.satAccueil),
     participants: presents(b).map(p => {
-      const k = calculer(p, b?.baremes, seuilDe(b))
+      const k = calculer(p, baremesDe(b), seuilDe(b))
       return {
         nom: [p.prenom, p.nom].filter(Boolean).join(' '),
         score: k.scoreFinal,

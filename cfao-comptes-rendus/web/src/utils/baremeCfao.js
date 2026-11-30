@@ -29,6 +29,84 @@ export const BAREMES = {
   sortiePratique: 20,
 }
 
+/** Les baremes quand le formateur saisit directement des pourcentages. */
+export const BAREMES_POURCENTAGE = {
+  entreeTheorique: 100,
+  sortieTheorique: 100,
+  sortiePratique: 100,
+}
+
+/** Les baremes qui s'appliquent a un compte rendu : 100 partout en saisie
+ * en pourcentage, sinon ceux du compte rendu, sinon ceux par defaut.
+ */
+export function baremesDe(brouillon) {
+  if (brouillon?.notesEnPourcentage) return BAREMES_POURCENTAGE
+  // Les seules colonnes connues ; une valeur qui n'est pas un nombre fini
+  // et positif (texte, booleen, infini) cede au bareme par defaut, comme
+  // le service le fait pour le % d'avancement.
+  const propres = brouillon?.baremes || {}
+  const valide = v => typeof v === 'number' && Number.isFinite(v) && v > 0
+  return Object.fromEntries(Object.entries(BAREMES)
+    .map(([cle, defaut]) => [cle, valide(propres[cle]) ? propres[cle] : defaut]))
+}
+
+/** Une note convertie d'un bareme a l'autre (points <-> pourcentage),
+ * arrondie a une decimale et ecrite a la francaise. Une saisie vide ou
+ * illisible est rendue telle quelle.
+ */
+export function convertirNote(brut, de, vers) {
+  const n = lireNote(brut)
+  if (n == null || !de || !vers) return brut
+  return String(Math.round((n * vers / de) * 10) / 10).replace('.', ',')
+}
+
+/** Les colonnes de notes du tableau, dans l'ordre d'affichage. */
+export const COLONNES_NOTES = [
+  { champ: 'entreeBrut', bareme: 'entreeTheorique', libelle: 'Test d’entrée' },
+  { champ: 'sortieTheoBrut', bareme: 'sortieTheorique', libelle: 'Théorie finale' },
+  { champ: 'sortiePratBrut', bareme: 'sortiePratique', libelle: 'Pratique' },
+]
+
+/** Les alertes d'un tableau de notes, une par cellule fautive : les
+ * erreurs d'abord (dans l'ordre des lignes), puis les avertissements.
+ * Chaque alerte nomme la ligne, le stagiaire et la colonne, pour que le
+ * formateur la retrouve sans chercher.
+ */
+export function alertesNotes(participants, baremes = BAREMES, { pourcentage = false } = {}) {
+  const erreurs = []
+  const avertissements = []
+  ;(participants || []).forEach((p, i) => {
+    const qui = `Ligne ${i + 1}, ${[p?.prenom, p?.nom].filter(Boolean).join(' ') || 'sans nom'}`
+    for (const col of COLONNES_NOTES) {
+      const brut = String(p?.[col.champ] ?? '').trim()
+      if (brut === '') continue
+      const n = lireNote(brut)
+      const max = baremes[col.bareme]
+      let message = null
+      if (n == null) message = `${brut} n’est pas une note`
+      else if (n < 0) message = `${brut} est négatif`
+      else if (n > max) {
+        message = pourcentage ? `${brut} dépasse 100 %` : `${brut} dépasse le barème de ${max}`
+      }
+      if (message) {
+        erreurs.push({
+          id: `${p?.id ?? i}-${col.champ}`, participant: p?.id, champ: col.champ,
+          niveau: 'erreur', message: `${qui}, ${col.libelle} : ${message}`,
+        })
+      }
+    }
+    const c = calculer(p, baremes)
+    if (c.progression != null && c.progression < 0) {
+      avertissements.push({
+        id: `${p?.id ?? i}-progression`, participant: p?.id, champ: 'sortieTheoBrut',
+        niveau: 'avertissement',
+        message: `${qui} : la théorie finale est inférieure au test d’entrée`,
+      })
+    }
+  })
+  return [...erreurs, ...avertissements]
+}
+
 /** Le seuil de validation CFAO par defaut. Chaque compte rendu peut porter
  * le sien (`brouillon.seuil`) ; sans lui, c'est celui-ci.
  */

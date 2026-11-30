@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react'
-import { BAREMES, seuilDe, calculer, anomalies, afficher, afficherProgression, nettoyerNote } from '../../utils/baremeCfao'
+import {
+  baremesDe, seuilDe, calculer, anomalies, afficher, afficherProgression, nettoyerNote,
+  alertesNotes, convertirNote, COLONNES_NOTES,
+} from '../../utils/baremeCfao'
 import {
   MENTIONS,
   CRITERES_FORMATION,
@@ -77,7 +80,8 @@ export default function PhaseResultats({
   brouillon, maj, session, synthese, onEnregistrer,
 }) {
   const participants = (brouillon.participants || []).filter(p => p.present !== false)
-  const baremes = brouillon.baremes || BAREMES
+  const baremes = baremesDe(brouillon)
+  const enPourcentage = !!brouillon.notesEnPourcentage
   const seuil = seuilDe(brouillon)
   // Une certification se note module par module : seul le premier volet
   // change, les deux questionnaires restent les memes.
@@ -299,6 +303,36 @@ export default function PhaseResultats({
     maj({ baremes: { ...baremes, [cle]: Number.isNaN(n) || n <= 0 ? 1 : n } })
   }
 
+  // Passer des points au pourcentage convertit les notes deja saisies :
+  // 15/30 devient 50 %, et revient a 15 au retour.
+  function basculerPourcentage(vers) {
+    if (vers === enPourcentage) return
+    const points = baremesDe({ baremes: brouillon.baremes })
+    maj({
+      notesEnPourcentage: vers,
+      participants: (brouillon.participants || []).map(p => {
+        const q = { ...p }
+        for (const col of COLONNES_NOTES) {
+          const max = points[col.bareme]
+          q[col.champ] = vers ? convertirNote(p[col.champ], max, 100)
+            : convertirNote(p[col.champ], 100, max)
+        }
+        return q
+      }),
+    })
+  }
+
+  const alertes = certif ? [] : alertesNotes(participants, baremes, { pourcentage: enPourcentage })
+
+  // Mene le formateur a la cellule fautive, centree a l'ecran.
+  function allerA(alerte) {
+    const champ = document.getElementById(`note-${alerte.participant}-${alerte.champ}`)
+    if (!champ) return
+    champ.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    champ.focus({ preventScroll: true })
+    champ.select?.()
+  }
+
   return (
     <div className="cr-panel cr-panel--resultats">
       {/* L'en-tete reste en haut pendant qu'on remplit : deux lignes, et
@@ -390,30 +424,35 @@ export default function PhaseResultats({
             : synthese.scoreFinal >= seuil ? 'ok' : 'ko'}
           ouvert={volet === 'tests'} onOuvrir={() => ouvrir('tests')}>
           <div className="cr-baremes">
-            <span className="cr-baremes-label">Notés sur</span>
-            {[
-              ['entreeTheorique', 'Test d’entrée'],
-              ['sortieTheorique', 'Théorie finale'],
-              ['sortiePratique', 'Pratique'],
-            ].map(([cle, libelle]) => (
-              <label key={cle} className="cr-bareme">
-                {libelle}
-                <input className="cr-num cr-num--court" type="number"
-                  min="1" max="200" inputMode="numeric"
-                  value={baremes[cle]} onChange={e => majBareme(cle, e.target.value)}
-                  aria-label={`Barème ${libelle}`} />
-              </label>
-            ))}
             <ChampSeuil seuil={seuil} maj={maj} />
             <BoutonEffacer disabled={!aDesNotes} onClick={() => effacerNotes(null)}>
               Effacer toutes les notes
             </BoutonEffacer>
           </div>
 
+          {/* Une seule alerte a la fois, la plus grave d'abord : un clic
+              mene a la cellule. Elle se met a jour a chaque correction. */}
+          {alertes.length > 0 && (
+            <div className={`cr-alerte cr-alerte--notes${alertes[0].niveau === 'erreur' ? '' : ' cr-alerte--info'}`}
+              role="alert">
+              <p className="cr-alerte-texte">
+                {alertes[0].message}
+                {alertes.length > 1 && (
+                  <span className="cr-doux"> (+ {alertes.length - 1} autre{alertes.length > 2 ? 's' : ''})</span>
+                )}
+              </p>
+              <div className="cr-alerte-actions">
+                <button type="button" className="cr-btn cr-btn--ghost"
+                  onClick={() => allerA(alertes[0])}>Aller à la note</button>
+              </div>
+            </div>
+          )}
+
           {/* L'en-tete reste visible pendant qu'on descend dans la liste :
               au huitieme stagiaire, on ne sait plus quelle colonne est la
               theorie. Les largeurs sont fixes pour que les notes restent
-              alignees quelle que soit la longueur des noms. */}
+              alignees quelle que soit la longueur des noms. La ligne du
+              bareme est au-dessus, chaque case sous sa colonne. */}
           <div className="cr-table-wrap cr-table-wrap--fige">
             <table className="cr-table cr-table--notes">
               <colgroup>
@@ -426,11 +465,35 @@ export default function PhaseResultats({
                 <col style={{ width: 44 }} />
               </colgroup>
               <thead>
+                <tr className="cr-ligne-bareme">
+                  <th scope="row">
+                    <span className="cr-bareme-titre">Barème (note maximale en point ou en pourcentage)</span>
+                    <span className="cr-bascule" role="group" aria-label="Saisie des notes">
+                      <button type="button" aria-pressed={!enPourcentage} disabled={lecture}
+                        onClick={() => basculerPourcentage(false)}>Points</button>
+                      <button type="button" aria-pressed={enPourcentage} disabled={lecture}
+                        onClick={() => basculerPourcentage(true)}>%</button>
+                    </span>
+                  </th>
+                  {COLONNES_NOTES.map(col => (
+                    <th key={col.bareme}>
+                      {enPourcentage
+                        ? <span className="cr-bareme-pct">100 %</span>
+                        : <input className="cr-num cr-num--court" type="number"
+                          min="1" max="200" inputMode="numeric" disabled={lecture}
+                          value={baremes[col.bareme]} onChange={e => majBareme(col.bareme, e.target.value)}
+                          aria-label={`Barème ${col.libelle}`} />}
+                    </th>
+                  ))}
+                  <th colSpan={3} />
+                </tr>
                 <tr>
                   <th>Stagiaire</th>
-                  <th>Test d’entrée<small>sur {baremes.entreeTheorique}</small></th>
-                  <th>Théorie finale<small>sur {baremes.sortieTheorique}</small></th>
-                  <th>Pratique<small>sur {baremes.sortiePratique}</small></th>
+                  {COLONNES_NOTES.map(col => (
+                    <th key={col.champ}>
+                      {col.libelle} <strong>({enPourcentage ? '%' : `/${baremes[col.bareme]}`})</strong>
+                    </th>
+                  ))}
                   <th>Progrès<small>calculé</small></th>
                   <th>Note finale<small>calculée</small></th>
                   <th><span className="sr-only">Effacer</span></th>
@@ -454,16 +517,17 @@ export default function PhaseResultats({
                         </div>
                       </td>
                       {[
-                        ['entreeBrut', 'entrée', 'entreeTheorique'],
-                        ['sortieTheoBrut', 'théorie', 'sortieTheorique'],
-                        ['sortiePratBrut', 'pratique', 'sortiePratique'],
+                        ['entreeBrut', 'entrée'],
+                        ['sortieTheoBrut', 'théorie'],
+                        ['sortiePratBrut', 'pratique'],
                       ].map(([champ, nom]) => (
                         <td key={champ}>
-                          <input
+                          <input id={`note-${p.id}-${champ}`}
                             className={`cr-num${erreurs.has(champ) ? ' cr-num--erreur' : ''}`}
                             type="text" inputMode="decimal" value={p[champ] ?? ''}
                             onChange={e => modifier(p.id, champ, e.target.value)}
                             placeholder="—"
+                            aria-invalid={erreurs.has(champ) || undefined}
                             aria-label={`Note ${nom} de ${p.prenom} ${p.nom}`} />
                         </td>
                       ))}
@@ -495,20 +559,6 @@ export default function PhaseResultats({
               </tbody>
             </table>
           </div>
-
-          {synthese.saisis > 0 && (
-            <div className="cr-kpis" style={{ marginTop: 20 }}>
-              <Indicateur valeur={afficher(synthese.scoreFinal)} legende="Note finale moyenne" />
-              <Indicateur
-                valeur={afficherProgression(synthese.progression)}
-                legende="Progrès moyen" />
-              <Indicateur valeur={synthese.enRetrait}
-                legende={`Sous le seuil de ${seuil} %`}
-                ton={synthese.enRetrait === 0 ? 'ok' : 'ko'} />
-              <Indicateur valeur={`${synthese.saisis}/${synthese.effectif}`}
-                legende="Notes saisies" />
-            </div>
-          )}
           <SuiteVolet onClick={() => ouvrir('avis')}>
             Passer aux avis des stagiaires
           </SuiteVolet>

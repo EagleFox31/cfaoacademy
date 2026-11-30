@@ -1,13 +1,22 @@
 import { describe, it, expect } from 'vitest'
-import { nombreDeJours, joursDeSession } from './compteRendu'
+import { nombreDeJours, joursDeSession, finMaximale } from './compteRendu'
 
 describe('jours de formation', () => {
   it('ne comptent ni les samedis ni les dimanches', () => {
     expect(nombreDeJours({ debut: '2026-09-30', fin: '2026-10-06' })).toBe(5)
   })
 
-  it('gardent le nombre donne par le planning', () => {
-    expect(nombreDeJours({ debut: '2026-09-30', fin: '2026-10-06', nbJours: 6 })).toBe(6)
+  it('gardent le nombre donne par le planning, 5 au plus', () => {
+    expect(nombreDeJours({ debut: '2026-09-30', fin: '2026-10-06', nbJours: 4 })).toBe(4)
+    expect(nombreDeJours({ debut: '2026-09-30', fin: '2026-10-06', nbJours: 6 })).toBe(5)
+    expect(nombreDeJours({ debut: '2026-09-28', fin: '2026-10-09' })).toBe(5)
+  })
+
+  it('bornent la fin au cinquieme jour ouvre', () => {
+    expect(finMaximale('2026-09-28')).toBe('2026-10-02') // lundi -> vendredi
+    expect(finMaximale('2026-09-30')).toBe('2026-10-06') // mercredi -> mardi
+    expect(finMaximale('2026-10-03')).toBe('2026-10-09') // samedi -> vendredi
+    expect(finMaximale('')).toBe(null)
   })
 
   it('valent un jour pour une session tenue un week-end', () => {

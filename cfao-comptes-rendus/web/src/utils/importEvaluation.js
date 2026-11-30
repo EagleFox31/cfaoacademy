@@ -1,4 +1,4 @@
-import { BAREMES } from './baremeCfao'
+import { baremesDe, lireNote } from './baremeCfao'
 import { MENTIONS, CRITERES_FORMATION, CRITERES_ACCUEIL } from './satisfactionCfao'
 import { chargerClasseur } from './chargerClasseur'
 import { presentSaufAppel } from './assiduite'
@@ -86,11 +86,11 @@ export function valeurDe(cell) {
   return v
 }
 
-/** Une note sur 100, ecrite en nombre ou en texte ; `null` sinon. */
+/** Une note sur 100, ecrite en nombre ou en texte, au dixieme comme a la saisie ; `null` sinon. */
 function note(v) {
   if (v == null || v === '') return null
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.').trim())
-  return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n) : null
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10) / 10 : null
 }
 
 /** Un taux lu dans le classeur, en fraction : 0,6 ou « 60 % ». */
@@ -246,8 +246,9 @@ export function reconnaitre(nom, participants, pris) {
  * pour demander confirmation avant d'ecraser.
  */
 export function appliquerEvaluation(brouillon, stagiaires) {
-  const baremes = brouillon.baremes || BAREMES
-  const brut = (v, sur) => (v == null ? '' : String(Math.round(v * sur)))
+  const baremes = baremesDe(brouillon)
+  // Au dixieme, virgule decimale, comme a la saisie.
+  const brut = (v, sur) => (v == null ? '' : String(Math.round(v * sur * 10) / 10).replace('.', ','))
   const participants = [...(brouillon.participants || [])]
   const satisfaction = { ...(brouillon.satisfaction || {}) }
   const pris = new Set()
@@ -274,7 +275,10 @@ export function appliquerEvaluation(brouillon, stagiaires) {
       ['sortieTheoBrut', s.sortie, baremes.sortieTheorique],
       ['sortiePratBrut', s.pratique, baremes.sortiePratique],
     ].filter(([, v]) => v != null).map(([k, v, sur]) => [k, brut(v, sur)]))
-    let change = Object.entries(notes).some(([k, v]) => p[k] !== '' && p[k] != null && p[k] !== v)
+    // Une note est remplacee si sa valeur change : « 14.5 » et « 14,5 »,
+    // ou « 12,0 » et « 12 », sont la meme note.
+    const differe = (avant, v) => lireNote(avant) != null && lireNote(avant) !== lireNote(v)
+    let change = Object.entries(notes).some(([k, v]) => differe(p[k], v))
     // En certification, chaque TP est la note d'un module : reconnu a
     // son code (« TP 1 (G28001) »), sinon a son rang.
     const modules = brouillon.type === 'certification' ? brouillon.modules || [] : []
@@ -283,9 +287,9 @@ export function appliquerEvaluation(brouillon, stagiaires) {
       const m = (t.code && modules.find(x => normaliser(x.code) === t.code))
         || (!t.code && modules[t.numero - 1])
       if (!m) return
-      const v = String(t.note)
+      const v = String(t.note).replace('.', ',')
       const avant = notesModules[m.id]
-      if (avant !== '' && avant != null && String(avant) !== v) change = true
+      if (differe(avant, v)) change = true
       notesModules[m.id] = v
     })
     if (change) remplaces++

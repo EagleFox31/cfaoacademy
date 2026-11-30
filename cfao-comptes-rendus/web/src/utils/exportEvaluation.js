@@ -1,4 +1,4 @@
-import { BAREMES, lireNote, reglesAuSeuil, seuilDe } from './baremeCfao'
+import { baremesDe, lireNote, reglesAuSeuil, seuilDe } from './baremeCfao'
 import { MENTIONS, CRITERES_FORMATION, CRITERES_ACCUEIL } from './satisfactionCfao'
 import { estCertification, niveauDe } from './certification'
 import { adresse } from '../lib/adresse'
@@ -164,7 +164,7 @@ function remplirDonnees(ws, stagiaires, brouillon, session, D, modules = []) {
   })
   if (modules.length === 1) ws.getCell(D.tp + 1, 1).value = null
 
-  const baremes = brouillon.baremes || BAREMES
+  const baremes = baremesDe(brouillon)
   // La note telle que saisie, meme hors bareme : le classeur garde la
   // trace de l'erreur au lieu d'une case vide.
   const taux = (v, sur) => {

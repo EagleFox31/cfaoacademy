@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { periodeLongue } from '../../utils/compteRendu'
+import { periodeLongue, finMaximale, JOURS_MAX } from '../../utils/compteRendu'
 import { libelleAssiduite } from '../../utils/assiduite'
 import CarteCompteRendu, { BadgeCompteRendu, BadgeStatutSession, carteDeSession } from './CarteCompteRendu'
 import Consigne from './Consigne'
@@ -60,6 +60,8 @@ export default function PhaseSession({
   const verrouille = identiteVerrouillee(brouillon)
   const saisie = mode === 'manuel' || (edition && !verrouille)
 
+  // La fin saisie a ete ramenee au cinquieme jour ouvre : on le dit.
+  const [finBornee, setFinBornee] = useState(false)
   // Les informations retouchees (dates, lieu, stagiaires) font du compte
   // rendu une saisie a enregistrer, meme sans note : le planning n'en est
   // pas modifie, seul ce compte rendu les garde.
@@ -210,9 +212,20 @@ export default function PhaseSession({
           <Champ label="Marque" valeur={brouillon.marque}
             surSaisie={v => majInfos({ marque: v })} exemple="Exemple : TOYOTA" />
           <Champ label="Début" type="date" valeur={brouillon.debut}
-            surSaisie={v => majInfos({ debut: v })} />
+            surSaisie={v => {
+              const fin = borneFin(v, brouillon.fin)
+              setFinBornee(fin !== brouillon.fin)
+              majInfos({ debut: v, fin })
+            }} />
           <Champ label="Fin" type="date" valeur={brouillon.fin}
-            surSaisie={v => majInfos({ fin: v })} />
+            max={finMaximale(brouillon.debut) || undefined}
+            aide={`${JOURS_MAX} jours ouvrés au plus : une formation sur plusieurs semaines forme une session par semaine.`}
+            erreur={finBornee ? `Au plus ${JOURS_MAX} jours ouvrés : la fin est ramenée au ${dateCourte(brouillon.fin)}.` : null}
+            surSaisie={v => {
+              const fin = borneFin(brouillon.debut, v)
+              setFinBornee(fin !== v)
+              majInfos({ fin })
+            }} />
         </div>
 
         <div className="cr-form-ligne cr-form-ligne--trois">
@@ -449,15 +462,25 @@ function estVide(p) {
     && !p.pays?.trim() && !p.fonction?.trim()
 }
 
-function Champ({ label, valeur, surSaisie, exemple, type = 'text', large }) {
+function Champ({ label, valeur, surSaisie, exemple, type = 'text', large, max, aide, erreur }) {
   return (
     <label className={`cr-field${large ? ' cr-field--large' : ''}`}>
       <span className="cr-field-label">{label}</span>
-      <input className="cr-input" type={type} value={valeur || ''}
-        placeholder={exemple} onChange={e => surSaisie(e.target.value)} />
+      <input className="cr-input" type={type} value={valeur || ''} max={max}
+        title={aide} placeholder={exemple} onChange={e => surSaisie(e.target.value)} />
+      {erreur && <small className="cr-field-erreur" role="status">{erreur}</small>}
     </label>
   )
 }
+
+/** Une fin au-dela du cinquieme jour ouvre est ramenee a celui-ci : le
+ * sixieme jour ne peut pas etre ajoute. On retient qu'elle l'a ete pour
+ * le dire au formateur. */
+function borneFin(debut, fin) {
+  const max = finMaximale(debut)
+  return max && fin && fin > max ? max : fin
+}
+const dateCourte = iso => (iso ? iso.split('-').reverse().join('/') : '')
 
 /**
  * Prenom et nom d'une saisie « Prénom NOM » : les mots en capitales

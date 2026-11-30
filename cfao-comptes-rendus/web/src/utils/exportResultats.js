@@ -1,4 +1,4 @@
-import { BAREMES, reglesAuSeuil, seuilDe } from './baremeCfao'
+import { baremesDe, reglesAuSeuil, seuilDe } from './baremeCfao'
 import { periodeCourte } from './exportEvaluation'
 import { adresse } from '../lib/adresse'
 
@@ -98,7 +98,7 @@ function etendreRegles(ws, derniere, seuil) {
  */
 export async function construireClasseurResultats(ExcelJS, modele, brouillon, session) {
   const stagiaires = (brouillon.participants || []).filter(p => p.present !== false)
-  const b = brouillon.baremes || BAREMES
+  const b = baremesDe(brouillon)
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(modele)
   const ws = wb.worksheets[0]

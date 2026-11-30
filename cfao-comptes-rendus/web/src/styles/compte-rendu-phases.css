@@ -175,6 +175,28 @@
 .cr-table thead th small {
   display: block; font-weight: 400; font-size: 10px; color: var(--muted); letter-spacing: 0;
 }
+/* Ligne du barème, au-dessus de l'en-tête : elle défile, l'en-tête reste. */
+.cr-table--notes thead .cr-ligne-bareme th {
+  position: static; background: var(--paper-2); text-transform: none;
+  letter-spacing: 0; vertical-align: middle; padding-block: 8px;
+}
+.cr-table--notes thead .cr-ligne-bareme th:first-child {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; font-weight: 400;
+}
+.cr-bareme-titre { font-size: 12.5px; color: var(--muted); }
+.cr-bareme-pct { display: block; text-align: center; font-size: 13px; color: var(--muted); }
+.cr-table--notes .cr-ligne-bareme .cr-num--court { width: 100%; }
+.cr-bascule { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; flex: none; }
+.cr-bascule button {
+  border: 0; background: var(--paper); color: var(--muted); padding: 4px 12px;
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.cr-bascule button + button { border-left: 1px solid var(--rule); }
+.cr-bascule button[aria-pressed="true"] { background: var(--navy); color: #fff; font-weight: 600; }
+.cr-bascule button:disabled { cursor: default; opacity: .6; }
+.cr-alerte--notes { margin: 0 0 12px; }
+.cr-table--notes thead th strong { font-weight: 700; white-space: nowrap; }
 .cr-avertissement { font-size: 11px; color: #8a5200; margin-top: 3px; line-height: 1.3; }
 
 .cr-appreciations {
