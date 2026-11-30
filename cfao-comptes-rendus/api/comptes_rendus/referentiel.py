@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from core.authz import cerbos
 
-from . import import_referentiel
+from . import import_referentiel, planning
 from .assiduite import assiduites
 from .models import Brouillon, Formation, Inscription
 from .models import Session as SessionFormation
@@ -305,6 +305,8 @@ def session_json(session, avancement=None, aujourdhui=None, assiduite=None):
         "statut": statut(c, valide, session.fin, aujourdhui),
         "completion": c,
         "participants": _participants(session, assiduite),
+        # « planning » : formation, dates, lieu et animateurs viennent du planning.
+        "source": session.source,
     }
 
 
@@ -341,6 +343,7 @@ def _mois_valide(mois):
 class SessionsListe(APIView):
     def get(self, request):
         _exiger(request, SESSION, "*", "list")
+        planning.rafraichir_si_du()  # copie du planning ; servie telle quelle s'il ne repond pas
         p = request.query_params
         mois = p.get("mois", "").strip()
         if mois and not _mois_valide(mois):
@@ -414,7 +417,10 @@ class InscriptionAbsence(APIView):
 class ReferentielEtat(APIView):
     def get(self, request):
         _exiger(request, SESSION, "*", "list")
-        return Response({"vide": not SessionFormation.objects.exists()})
+        # Planning branche : il fait foi, la liste (meme vide) remplace les
+        # sessions d'essai, et la copie part des la premiere visite.
+        planning.rafraichir_si_du()
+        return Response({"vide": not (planning.configure() or SessionFormation.objects.exists())})
 
 
 class ReferentielImport(APIView):
