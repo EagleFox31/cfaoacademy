@@ -28,7 +28,8 @@ describe('PhaseVerification en lecture seule', () => {
   it('garde la navigation et l\'export actifs', () => {
     const html = rendre(true)
     expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Page suivante/)
-    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>(<span[^>]*><\/span>)?Terminer le compte rendu/)
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>(<span[^>]*><\/span>)?Télécharger le PowerPoint/)
+    expect(html).not.toContain('Terminer le compte rendu')
   })
 
   it('laisse la saisie hors lecture seule', () => {

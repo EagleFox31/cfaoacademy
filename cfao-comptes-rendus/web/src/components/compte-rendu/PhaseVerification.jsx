@@ -122,6 +122,8 @@ export default function PhaseVerification({
   // exporte, sans champ a modifier.
   const lecture = useLectureSeule()
   const mode = lecture ? 'apercu' : modeChoisi
+  // Le lecteur ne termine rien : il telecharge.
+  const libelleProduire = lecture ? 'Télécharger le PowerPoint' : 'Terminer le compte rendu'
   const page = pages[active]
 
   // Les drapeaux transmis au service d'apercu. Memorises : une nouvelle
@@ -532,7 +534,7 @@ export default function PhaseVerification({
           faire={consigneDe(page)}
           ensuite={active < pages.length - 1
             ? `${page?.titre} · page ${active + 1} sur ${pages.length}. Ensuite : ${pages[active + 1].titre}.`
-            : `${page?.titre} · dernière page. Il ne reste qu’à cliquer sur « Terminer le compte rendu ».`}>
+            : `${page?.titre} · dernière page. Il ne reste qu’à cliquer sur « ${libelleProduire} ».`}>
           <div className="cr-modes" role="tablist" aria-label="Mode d’affichage">
             {[
               ['edition', 'Remplir', '✎'],
@@ -635,7 +637,7 @@ export default function PhaseVerification({
               className={`cr-btn ${active < pages.length - 1 ? 'cr-btn--ghost' : 'cr-btn--primary'}`}
               onClick={produire} disabled={etat === 'production'}>
               {etat === 'production' && <span className="cr-btn-roue" aria-hidden="true" />}
-              {etat === 'production' ? 'Préparation du PowerPoint…' : 'Terminer le compte rendu'}
+              {etat === 'production' ? 'Préparation du PowerPoint…' : libelleProduire}
             </button>
             {active < pages.length - 1 && (
               <button type="button" className="cr-btn cr-btn--primary"

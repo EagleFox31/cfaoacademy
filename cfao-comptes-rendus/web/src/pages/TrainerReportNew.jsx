@@ -4,6 +4,7 @@ import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
 import useSessionsFormateur from '../hooks/useSessionsFormateur'
+import { dejaAffiche } from '../utils/ouvertureCompteRendu'
 import { FILTRES_VIDES, chargerSession, trouverSession } from '../data/sessionsReferentiel'
 import { syntheseGroupe, seuilDe, baremesDe } from '../utils/baremeCfao'
 import { estCertification, syntheseCertification } from '../utils/certification'
@@ -127,8 +128,8 @@ export default function TrainerReportNew() {
         && String(affiche.sessionId) === String(sessionDemandee) && !recuperer(sessionDemandee)
       let b = distant || (!affiche.modifieLe && recuperer(sessionDemandee))
       // Le lecteur ne commence pas de compte rendu : sans compte rendu
-      // existant, rien ne s'ouvre.
-      if (!b && lecteurSeulement(user)) {
+      // existant, rien ne s'ouvre. Sa copie deja a l'ecran en est un.
+      if (!b && lecteurSeulement(user) && !dejaAffiche(affiche, sessionDemandee, ecartee)) {
         setErreurOuverture('Aucun compte rendu n’a encore été rédigé pour cette session.')
         synchro.current = true
         return

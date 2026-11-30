@@ -91,13 +91,14 @@ Noter pour chaque cas : **OK**, **KO** (avec la fiche d'anomalie ci-dessous) ou 
 | R7.3 | Testeur 1 | Nouveau compte rendu manuel : fin plus de 5 jours ouvrés après le début | La fin est ramenée au 5e jour ouvré | |
 | R7.4 | Testeur 1 | « En cours » puis « Terminés » : chercher par code ou intitulé (sans accent), filtrer par mois | Seuls les comptes rendus correspondants restent ; « Aucun compte rendu ne correspond à ces filtres » sinon | |
 | R7.5 | Testeur 1 | Remplir objectifs, une journée, quelques notes ; regarder le % de la carte | Le % monte avec le temps estimé de chaque élément (§ 7 de l'étude), 100 % seulement quand tout est fait | |
-| R7.6 | Lecteur des comptes rendus | Ouvrir les listes, filtrer par formateur, ouvrir RECETTE-01, télécharger | Tous les comptes rendus visibles avec leurs formateurs ; bandeau « Consultation » ; aucune modification, suppression ni création possible ; aperçu et PowerPoint disponibles | |
-| R7.7 | Formateur aussi lecteur des comptes rendus | Ouvrir son propre compte rendu, celui d'un collègue, puis celui d'une session animée à deux | Le sien et celui de la session à deux se modifient normalement ; celui du collègue s'ouvre en « Consultation », sans modification ni suppression | |
+| R7.6 | Lecteur des comptes rendus | Ouvrir les listes, filtrer par formateur, ouvrir RECETTE-01, télécharger | Tous les comptes rendus visibles avec leurs formateurs ; bandeau « Consultation » ; aucune modification, suppression ni création possible ; aperçu et PowerPoint disponibles | Conforme le 30/11 sur l'essai (enregistrement refusé par le serveur, base inchangée après téléchargement) ; 1 anomalie corrigée, voir fiche |
+| R7.7 | Formateur aussi lecteur des comptes rendus | Ouvrir son propre compte rendu, celui d'un collègue, puis celui d'une session animée à deux | Le sien et celui de la session à deux se modifient normalement ; celui du collègue s'ouvre en « Consultation », sans modification ni suppression | Conforme le 30/11 sur l'essai, vu par le propriétaire et par le co-formateur de la session à deux |
 
 ## Fiche d'anomalie
 
 | Cas | Écran / étape | Ce qui a été fait | Attendu | Obtenu | Gravité (bloquant / gênant / mineur) |
 |---|---|---|---|---|---|
+| R7.6 | Ouverture d'un compte rendu déjà affiché | Rouvrir en lecteur un compte rendu entièrement rempli | Le compte rendu s'affiche sans alerte | Alerte rouge « Aucun compte rendu n'a encore été rédigé » au-dessus du compte rendu ; libellé « Terminer le compte rendu » trompeur pour un lecteur | gênant (corrigé le 30/11 : plus d'alerte, bouton « Télécharger le PowerPoint ») |
 
 Un **bloquant** empêche la livraison du 2/12 ; les autres sont triés à la clôture de la recette.
 
