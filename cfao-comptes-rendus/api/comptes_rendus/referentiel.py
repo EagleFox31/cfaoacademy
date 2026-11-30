@@ -5,6 +5,7 @@ Ce module ne decide d'aucun droit : chaque route demande au PDP Cerbos
 par session pour les lectures. Le portail ne voit que ce que le PDP autorise.
 """
 import io
+import math
 from datetime import date, timedelta
 
 from rest_framework.exceptions import PermissionDenied
@@ -23,7 +24,6 @@ SESSION = "session_formation"
 REFERENTIEL = "referentiel"
 
 TAILLE_MAX = 10 * 1024 * 1024
-PARTIES = 5
 JOURS_MAX = import_referentiel.JOURS_MAX
 
 
@@ -80,32 +80,92 @@ def _textes(contenu):
     return textes if isinstance(textes, dict) else {}
 
 
-def _notes_saisies(contenu):
-    presents = _presents(contenu)
-    if not presents:
+# Temps estime de chaque element, en minutes (etude referentiel §7, decide
+# le 06/11) : le % suit la charge reelle du formateur et s'adapte au nombre
+# de jours et de presents. A ajuster apres la recette sur des durees mesurees.
+# Les informations de session viennent toutes de l'import : rien a compter.
+TEMPS = {
+    "objectifs": 10, "photos_objectifs": 3,
+    "journee": 10, "photos_journee": 2,
+    "note": 0.5, "commentaire": 2,
+    "appreciation": 5, "bilan": 10,
+}
+BAREMES = {"entreeTheorique": 30, "sortieTheorique": 30, "sortiePratique": 20}
+COLONNES_NOTES = (("entreeBrut", "entreeTheorique"), ("sortieTheoBrut", "sortieTheorique"),
+                  ("sortiePratBrut", "sortiePratique"))
+
+
+def _lignes(valeur):
+    return isinstance(valeur, list) and any(_rempli(v) for v in valeur)
+
+
+def _photos(contenu, rubrique):
+    photos = contenu.get("photos")
+    return isinstance(photos, dict) and isinstance(photos.get(rubrique), list) and bool(photos[rubrique])
+
+
+def _bareme_valide(v):
+    """Un nombre fini et positif ; ni booleen, ni texte (« 1e1 »), ni infini."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+
+
+def _baremes(contenu):
+    """Les baremes des seules colonnes connues ; une valeur douteuse cede au bareme par defaut."""
+    if contenu.get("notesEnPourcentage"):
+        return {cle: 100 for cle in BAREMES}
+    propres = contenu.get("baremes")
+    propres = propres if isinstance(propres, dict) else {}
+    return {cle: propres[cle] if _bareme_valide(propres.get(cle)) else defaut
+            for cle, defaut in BAREMES.items()}
+
+
+def _note_valide(brut, maximum):
+    """Saisie et lisible comme l'ecran (virgule francaise), entre 0 et le bareme."""
+    s = str(brut if brut is not None else "").strip().replace(",", ".")
+    try:
+        n = float(s)
+    except ValueError:
         return False
+    return n == n and 0 <= n <= maximum
+
+
+def _notes_valides(contenu, p):
+    """Nombre de notes valides d'un present, sur trois. En certification,
+    les notes des modules en tiennent lieu : toutes ou rien."""
     if contenu.get("type") == "certification":
-        return all(any(_rempli(v) for v in (p.get("notesModules") or {}).values()) for p in presents)
-    return all(_rempli(p.get("entreeBrut")) and _rempli(p.get("sortieTheoBrut"))
-               and _rempli(p.get("sortiePratBrut")) for p in presents)
+        return 3 if any(_rempli(v) for v in (p.get("notesModules") or {}).values()) else 0
+    baremes = _baremes(contenu)
+    return sum(_note_valide(p.get(champ), baremes.get(bareme, 100)) for champ, bareme in COLONNES_NOTES)
 
 
 def _objectifs_saisis(contenu):
+    objectifs = contenu.get("objectifs")
+    if isinstance(objectifs, list):
+        return any(isinstance(o, dict) and _rempli(o.get("texte")) for o in objectifs)
     return _rempli(_textes(contenu).get("objectifs.objectifs"))
 
 
-def _journees_saisies(contenu, jours=None):
-    textes = _textes(contenu)
-    if not jours:
-        nb = contenu.get("nbJours")
-        jours = nb if isinstance(nb, int) and nb > 0 else None
+def _journee_saisie(contenu, i):
+    """Une journee est faite quand sa page l'est : thematiques, points forts
+    et points d'amelioration (la regle du sommaire). Les anciens brouillons
+    ecrivaient la journee en texte libre : un texte suffit alors."""
+    jours = contenu.get("jours")
+    j = jours.get(str(i)) if isinstance(jours, dict) else None
+    if isinstance(j, dict):
+        return all(_lignes(j.get(k)) for k in ("thematiques", "forts", "ameliorations"))
+    return any(_rempli(v) for k, v in _textes(contenu).items() if k.startswith(f"jour-{i}."))
+
+
+def _nombre_de_jours(contenu, jours=None):
     if jours:
-        return all(any(_rempli(v) for k, v in textes.items() if k.startswith(f"jour-{i}."))
-                   for i in range(1, jours + 1))
-    return any(_rempli(v) for k, v in textes.items() if k.startswith("jour-"))
+        return jours
+    nb = contenu.get("nbJours")
+    if isinstance(nb, int) and not isinstance(nb, bool) and nb > 0:
+        return min(nb, JOURS_MAX)
+    return 1
 
 
-def _satisfaction_saisie(contenu):
+def _appreciation_saisie(contenu):
     presents = _presents(contenu)
     reponses = contenu.get("satisfaction")
     if not presents or not isinstance(reponses, dict):
@@ -120,6 +180,41 @@ def _bilan_saisi(contenu):
                if k.startswith("bilan.") and k != "bilan.forme")
 
 
+def _retenue(contenu, partie):
+    """La partie figure-t-elle au document ? Comme l'ecran (`partieRetenue`) :
+    retenue sauf choix contraire du formateur a l'etape « structure »."""
+    parties = contenu.get("parties")
+    choix = parties.get(partie) if isinstance(parties, dict) else None
+    return True if choix is None else bool(choix)
+
+
+def temps_estime(contenu, jours=None):
+    """(minutes faites, minutes attendues) du compte rendu. Une partie ecartee
+    a l'etape « structure » ne compte pas : le document ne la contient pas."""
+    presents = _presents(contenu)
+    nb_jours = _nombre_de_jours(contenu, jours)
+    textes = _textes(contenu)
+    r = {p: _retenue(contenu, p) for p in ("objectifs", "deroule", "resultats", "bilan", "fiches")}
+    # Les notes nourrissent les resultats du groupe et les fiches : il suffit d'une des deux.
+    notes = r["resultats"] or r["fiches"]
+    t = {"objectifs": TEMPS["objectifs"] * r["objectifs"], "photos_objectifs": TEMPS["photos_objectifs"] * r["objectifs"],
+         "journee": TEMPS["journee"] * r["deroule"], "photos_journee": TEMPS["photos_journee"] * r["deroule"],
+         "note": TEMPS["note"] * notes, "commentaire": TEMPS["commentaire"] * r["fiches"],
+         "appreciation": TEMPS["appreciation"] * r["resultats"], "bilan": TEMPS["bilan"] * r["bilan"]}
+    attendu = (t["objectifs"] + t["photos_objectifs"] + nb_jours * (t["journee"] + t["photos_journee"])
+               + len(presents) * (3 * t["note"] + t["commentaire"]) + t["appreciation"] + t["bilan"])
+    fait = (t["objectifs"] * _objectifs_saisis(contenu)
+            + t["photos_objectifs"] * _photos(contenu, "objectifs")
+            + sum(t["journee"] * _journee_saisie(contenu, i) + t["photos_journee"] * _photos(contenu, f"jour-{i}")
+                  for i in range(1, nb_jours + 1))
+            + sum(t["note"] * _notes_valides(contenu, p)
+                  + t["commentaire"] * _rempli(textes.get(f"fiche-{p.get('id')}.appreciation"))
+                  for p in presents)
+            + t["appreciation"] * _appreciation_saisie(contenu)
+            + t["bilan"] * _bilan_saisi(contenu))
+    return fait, attendu
+
+
 def jours_retenus(session):
     """Duree de la session pour le compte rendu : ses jours ouvres (week-ends
     exclus, comme l'ecran), un au moins, bornes a `JOURS_MAX`.
@@ -132,19 +227,24 @@ def jours_retenus(session):
 
 
 def completion(contenu, jours=None):
-    """Part des cinq parties remplies (notes, objectifs, journees, satisfaction, bilan), en %."""
+    """Temps des elements remplis sur le temps total estime, en % entier.
+    100 seulement quand tout est fait : un reste minime ne s'arrondit pas a 100."""
     if not isinstance(contenu, dict):
         return 0
-    faites = sum([_notes_saisies(contenu), _objectifs_saisis(contenu),
-                  _journees_saisies(contenu, jours), _satisfaction_saisie(contenu),
-                  _bilan_saisi(contenu)])
-    return round(100 * faites / PARTIES)
+    fait, attendu = temps_estime(contenu, jours)
+    if not attendu or fait >= attendu:
+        return 100
+    return min(99, round(100 * fait / attendu))
 
 
 def statut(avancement, valide, fin, aujourdhui=None):
-    """a_venir, a_rediger, en_cours ou termine, d'apres le brouillon le plus avance."""
+    """a_venir, a_rediger, en_cours ou termine, d'apres le brouillon le plus avance.
+
+    Termine des que le compte rendu a ete produit complet (`termineLe`, pose par
+    l'ecran quand plus aucune page n'est a remplir) : l'ecran fait foi, le % reste
+    une indication (decision B2 du 30/11/2026)."""
     aujourdhui = aujourdhui or date.today()
-    if avancement >= 100 and valide:
+    if valide:
         return "termine"
     if avancement > 0:
         return "en_cours"
@@ -163,7 +263,8 @@ def _avancement_des_sessions(sessions):
                 continue
             c = completion(contenu, jours_retenus(idents[cle]))
             valide = bool(contenu.get("termineLe"))
-            if cle not in meilleur or (c, valide) > meilleur[cle]:
+            # Un compte rendu termine l'emporte sur un brouillon plus rempli.
+            if cle not in meilleur or (valide, c) > meilleur[cle][::-1]:
                 meilleur[cle] = (c, valide)
     return meilleur
 

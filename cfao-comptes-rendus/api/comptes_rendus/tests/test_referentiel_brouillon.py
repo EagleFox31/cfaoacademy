@@ -126,9 +126,10 @@ def test_la_copie_de_l_equipe_technique_d_un_ancien_brouillon_non_lie_reste_libr
     r = client("tech").put(url("vieux2"), {"sessionId": "manuel-1", "intitule": "Repro", "textes": {}},
                            format="json")
     assert r.status_code == 200 and r.json()["brouillon"]["intitule"] == "Repro"
-    # Un formateur n'herite pas de la liberte du brouillon d'un autre.
+    # Un formateur n'ecrit pas le brouillon d'un autre, meme ancien et libre.
     r = client("f-b").put(url("vieux2"), {"sessionId": "manuel-1", "intitule": "X", "textes": {}}, format="json")
-    assert r.status_code == 400
+    assert r.status_code == 403
+    assert not Brouillon.objects.filter(owner="f-b").exists()
 
 
 def test_sans_droit_le_refus_precede_la_validation(client, pdp_fidele, referentiel):

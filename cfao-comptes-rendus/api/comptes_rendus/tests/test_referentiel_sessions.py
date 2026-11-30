@@ -191,22 +191,63 @@ def test_l_etat_est_refuse_sans_droit_de_liste(client, pdp_fidele, referentiel):
 # ── Avancement et statut ───────────────────────────────────────────────
 
 def contenu_complet(ident="1", jours=3):
-    textes = {"objectifs.objectifs": "ok", "bilan.points": "ok", "bilan.forme": "libre"}
-    textes.update({f"jour-{i}.theme": "ok" for i in range(1, jours + 1)})
+    """Un compte rendu entierement rempli, dans la forme que l'ecran enregistre."""
+    idents = [ident] if isinstance(ident, str) else list(ident)
+    textes = {"bilan.points": "ok", "bilan.forme": "libre"}
+    textes.update({f"fiche-{i}.appreciation": "Bon travail." for i in idents})
+    photos = {"objectifs": [{"id": "p0"}]}
+    photos.update({f"jour-{n}": [{"id": f"p{n}"}] for n in range(1, jours + 1)})
     return {"type": "formation", "nbJours": jours,
-            "participants": [{"id": ident, "present": True, "entreeBrut": "10", "sortieTheoBrut": "12",
-                              "sortiePratBrut": "14"}],
-            "textes": textes, "satisfaction": {ident: {"q1": "4"}}}
+            "participants": [{"id": i, "present": True, "entreeBrut": "10", "sortieTheoBrut": "12,5",
+                              "sortiePratBrut": "14"} for i in idents],
+            "objectifs": [{"texte": "Diagnostiquer"}],
+            "jours": {str(n): {"thematiques": ["Moteur"], "forts": ["Implication"], "ameliorations": ["Ponctualité"]}
+                      for n in range(1, jours + 1)},
+            "photos": photos, "textes": textes,
+            "satisfaction": {i: {"formation": 4, "accueil": 5} for i in idents}}
 
 
-def test_completion_totale_et_par_partie():
-    c = contenu_complet()
+def pct(minutes_manquantes, total):
+    return round(100 * (total - minutes_manquantes) / total)
+
+
+def test_l_exemple_de_l_etude_totalise_130_minutes():
+    # 5 jours, 12 presents : journees 46 %, commentaires 18 %, notes 14 %,
+    # appreciation et bilan 12 %, objectifs 10 %.
+    c = contenu_complet([str(i) for i in range(12)], jours=5)
+    assert ref.temps_estime(c) == (130, 130)
     assert ref.completion(c) == 100
-    sans_satisfaction = {**c, "satisfaction": {}}
-    assert ref.completion(sans_satisfaction) == 80
-    assert ref.completion({**c, "textes": {k: v for k, v in c["textes"].items() if not k.startswith("bilan.")}}) == 80
-    assert ref.completion({**c, "textes": {**c["textes"], "bilan.points": ""}}) == 80
+    assert ref.completion({**c, "jours": {}, "photos": {"objectifs": [{"id": "p0"}]}}) == pct(60, 130)
+
+
+def test_chaque_element_pese_son_temps():
+    c = contenu_complet(jours=3)  # total : 13 + 3 x 12 + 1 x 3,5 + 15 = 67,5 min
+    total = ref.temps_estime(c)[1]
+    assert total == 67.5 and ref.completion(c) == 100
+    assert ref.completion({**c, "objectifs": []}) == pct(10, total)
+    assert ref.completion({**c, "photos": {k: v for k, v in c["photos"].items() if k != "objectifs"}}) == pct(3, total)
+    assert ref.completion({**c, "satisfaction": {}}) == pct(5, total)
+    assert ref.completion({**c, "textes": {"bilan.forme": "libre", "fiche-1.appreciation": "ok"}}) == pct(10, total)
+    assert ref.completion({**c, "textes": {"bilan.points": "ok"}}) == pct(2, total)
     assert ref.completion({}) == 0 and ref.completion(None) == 0 and ref.completion("x") == 0
+
+
+def test_un_reste_minime_ne_s_arrondit_pas_a_100():
+    c = contenu_complet([str(i) for i in range(12)], jours=5)
+    c["participants"][0]["entreeBrut"] = ""
+    assert ref.completion(c) == 99
+
+
+def test_une_note_hors_bareme_ou_illisible_ne_compte_pas():
+    c = contenu_complet(jours=1)  # total : 13 + 12 + 3,5 + 15 = 43,5 min
+    total = ref.temps_estime(c)[1]
+    for brut in ("31", "-1", "abc", ""):
+        c["participants"][0]["entreeBrut"] = brut
+        assert ref.temps_estime(c)[0] == total - 0.5, brut
+    c["participants"][0]["entreeBrut"] = "45"
+    assert ref.temps_estime({**c, "baremes": {"entreeTheorique": 50}})[0] == total
+    c["participants"][0]["entreeBrut"] = "95"
+    assert ref.temps_estime({**c, "notesEnPourcentage": True})[0] == total
 
 
 def test_le_choix_du_bilan_ne_compte_pas_comme_texte():
@@ -214,33 +255,70 @@ def test_le_choix_du_bilan_ne_compte_pas_comme_texte():
     assert ref.completion(c) == 0
 
 
-def test_toutes_les_journees_doivent_etre_remplies():
+def test_une_journee_n_est_faite_que_complete():
     c = contenu_complet(jours=3)
-    manque = {**c, "textes": {k: v for k, v in c["textes"].items() if not k.startswith("jour-3.")}}
-    assert ref.completion(manque) == 80
-    assert ref.completion(manque, jours=2) == 100
-    # Sans nombre de jours connu, une seule journee suffit.
-    sans_nb = {k: v for k, v in manque.items() if k != "nbJours"}
+    total = ref.temps_estime(c)[1]
+    c["jours"]["3"] = {**c["jours"]["3"], "ameliorations": [" "]}
+    assert ref.completion(c) == pct(10, total)
+    # La duree retenue pour la session prime sur celle du brouillon.
+    assert ref.completion(c, jours=2) == 100
+    # Sans duree connue, une journee est attendue.
+    sans_nb = {k: v for k, v in c.items() if k != "nbJours"}
     assert ref.completion(sans_nb) == 100
 
 
-def test_un_absent_n_est_pas_attendu_dans_les_notes_ni_la_satisfaction():
+def test_un_ancien_brouillon_en_texte_libre_compte_encore():
+    c = {"textes": {"objectifs.objectifs": "ok", "jour-1.theme": "ok"}, "nbJours": 1}
+    assert ref.temps_estime(c) == (20, 40)
+
+
+def test_un_absent_n_est_pas_attendu():
     c = contenu_complet()
+    total = ref.temps_estime(c)[1]
     c["participants"].append({"id": "2", "present": False})
     assert ref.completion(c) == 100
     c["participants"][1]["present"] = True
-    assert ref.completion(c) == 60
+    # Ses trois notes, son commentaire et sa satisfaction manquent.
+    assert ref.temps_estime(c) == (total - 5, total + 3.5)
 
 
 def test_une_certification_compte_les_notes_de_modules():
     c = contenu_complet()
     c["type"] = "certification"
-    assert ref.completion(c) == 80
+    total = ref.temps_estime(c)[1]
+    assert ref.completion(c) == pct(1.5, total)
     c["participants"][0]["notesModules"] = {"m1": "", "m2": "15"}
     assert ref.completion(c) == 100
 
 
-def test_le_statut_depend_de_l_avancement_de_la_validation_et_de_la_date():
+def test_une_partie_ecartee_a_la_structure_ne_compte_pas():
+    c = contenu_complet(jours=3)  # 67,5 min, dont objectifs 13, journees 36, notes 1,5, commentaire 2, appreciation 5, bilan 10
+    ecarte = lambda *ids: {**c, "parties": {i: False for i in ids}}
+    assert ref.temps_estime(ecarte("objectifs")) == (54.5, 54.5)
+    assert ref.temps_estime(ecarte("deroule")) == (31.5, 31.5)
+    assert ref.temps_estime(ecarte("bilan"))[1] == 57.5
+    assert ref.temps_estime(ecarte("fiches"))[1] == 65.5            # les notes restent : les resultats s'en servent
+    assert ref.temps_estime(ecarte("resultats"))[1] == 62.5         # les notes restent : les fiches s'en servent
+    assert ref.temps_estime(ecarte("resultats", "fiches"))[1] == 59
+    # Le travail d'une partie ecartee ne fait pas monter le % ; une partie retenue manquante, si.
+    vide = {**ecarte("objectifs", "deroule", "resultats", "fiches"), "textes": {}}
+    assert ref.completion(vide, 3) == 0 and ref.completion({**vide, "textes": {"bilan.points": "ok"}}, 3) == 100
+    # Comme l'ecran : `true` ou absent = retenue.
+    assert ref.temps_estime({**c, "parties": {"objectifs": True}}) == ref.temps_estime(c)
+    assert ref.temps_estime({**c, "parties": "x"}) == ref.temps_estime(c)
+    tout = {"parties": {i: False for i in ("objectifs", "deroule", "resultats", "bilan", "fiches")}}
+    assert ref.temps_estime(tout, 2) == (0, 0) and ref.completion(tout, 2) == 100
+
+
+def test_un_bareme_douteux_cede_au_bareme_par_defaut():
+    for douteux in (True, False, float("inf"), float("nan"), "1e1", "40", 0, -5, None, [40]):
+        assert ref._baremes({"baremes": {"entreeTheorique": douteux}}) == ref.BAREMES, douteux
+    assert ref._baremes({"baremes": {"entreeTheorique": 40.5, "inconnu": 9}}) == {**ref.BAREMES, "entreeTheorique": 40.5}
+    assert ref._baremes({"baremes": "x"}) == ref.BAREMES
+    assert ref._baremes({"notesEnPourcentage": True}) == {k: 100 for k in ref.BAREMES}
+
+
+def test_le_statut_depend_de_la_validation_de_l_avancement_et_de_la_date():
     hier, demain = date(2026, 5, 9), date(2026, 5, 11)
     jour = date(2026, 5, 10)
     assert ref.statut(0, False, demain, jour) == "a_venir"
@@ -250,7 +328,9 @@ def test_le_statut_depend_de_l_avancement_de_la_validation_et_de_la_date():
     assert ref.statut(40, False, demain, jour) == "en_cours"
     assert ref.statut(100, False, hier, jour) == "en_cours"
     assert ref.statut(100, True, hier, jour) == "termine"
-    assert ref.statut(40, True, hier, jour) == "en_cours"
+    # Decision B2 : produit complet a l'ecran (`termineLe`) = termine, quel que soit le %.
+    assert ref.statut(40, True, hier, jour) == "termine"
+    assert ref.statut(0, True, demain, jour) == "termine"
 
 
 def lier(owner, session, contenu, suffixe=""):
@@ -267,21 +347,32 @@ def test_le_statut_d_une_session_suit_les_brouillons(client, pdp_fidele, referen
     assert avant["S-2601"]["statut"] == "a_venir" and avant["S-2602"]["statut"] == "a_rediger"
     lier("f-a", passe, {"textes": {"objectifs.objectifs": "ok"}})
     apres = par_numero()
-    assert apres["S-2602"]["statut"] == "en_cours" and apres["S-2602"]["completion"] == 20
-    complet = {**contenu_complet(jours=passe.jours), "termineLe": "2026-01-01"}
-    complet["participants"] = [{"id": str(i.pk), "present": True, "entreeBrut": "1", "sortieTheoBrut": "1",
-                                "sortiePratBrut": "1"} for i in passe.inscriptions.all()]
-    complet["satisfaction"] = {str(i.pk): {"q1": "4"} for i in passe.inscriptions.all()}
+    passe.refresh_from_db()  # ses dates viennent de changer
+    attendu = ref.completion({"textes": {"objectifs.objectifs": "ok"}}, ref.jours_retenus(passe))
+    assert 0 < attendu < 100
+    assert apres["S-2602"]["statut"] == "en_cours" and apres["S-2602"]["completion"] == attendu
+    inscrits = [str(i.pk) for i in passe.inscriptions.all()]
+    complet = {**contenu_complet(inscrits, jours=ref.jours_retenus(passe)), "termineLe": "2026-01-01"}
     lier("f-a", passe, complet, "-bis")
     fini = par_numero()["S-2602"]
     assert (fini["statut"], fini["completion"]) == ("termine", 100)
 
 
+def test_un_compte_rendu_termine_l_emporte_sur_un_brouillon_plus_rempli(client, pdp_fidele, referentiel):
+    s = referentiel["S-2601"]
+    lier("f-a", s, {"textes": {"objectifs.objectifs": "ok"}, "termineLe": "2026-01-01"})
+    lier("f-b", s, {"textes": {"objectifs.objectifs": "ok", "bilan.points": "ok"}})
+    fiche = client("adm").get(f"{LISTE}/{s.pk}").json()
+    assert fiche["statut"] == "termine"
+    assert fiche["completion"] == ref.completion({"textes": {"objectifs.objectifs": "ok"}}, ref.jours_retenus(s))
+
+
 def test_le_brouillon_le_plus_avance_est_retenu(client, pdp_fidele, referentiel):
     s = referentiel["S-2601"]
     lier("f-a", s, {"textes": {"objectifs.objectifs": "ok"}})
-    lier("f-b", s, {"textes": {"objectifs.objectifs": "ok", "bilan.points": "ok"}})
-    assert client("adm").get(f"{LISTE}/{s.pk}").json()["completion"] == 40
+    plus_avance = {"textes": {"objectifs.objectifs": "ok", "bilan.points": "ok"}}
+    lier("f-b", s, plus_avance)
+    assert client("adm").get(f"{LISTE}/{s.pk}").json()["completion"] == ref.completion(plus_avance, ref.jours_retenus(s))
 
 
 def test_un_brouillon_manuel_ou_d_une_autre_session_ne_compte_pas(client, pdp_fidele, referentiel):

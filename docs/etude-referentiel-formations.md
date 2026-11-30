@@ -120,21 +120,26 @@ remplis divisé par le temps total. Les poids s'adaptent donc au nombre de jours
 
 | Élément à fournir | Temps estimé | Compté quand |
 |---|---|---|
-| Information de session obligatoire **absente de l'import** | 1 min chacune | Renseignée (rien à compter si l'import a tout fourni) |
+| ~~Information de session obligatoire absente de l'import~~ | — | Non compté : l'import fournit toutes les informations de session (écart acté le 30/11, voir `DECISIONS.md`) |
 | Objectifs | 10 min | Texte saisi |
 | Photos des objectifs | 3 min | Au moins une photo |
-| Chaque journée | 10 min | 4 à 5 thématiques et texte du jour |
+| Chaque journée | 10 min | Thématiques, points forts et points d'amélioration remplis (règle du sommaire) |
 | Photos de chaque journée | 2 min | Au moins une photo |
 | Chaque note (3 par stagiaire présent) | 0,5 min | Saisie et valide |
-| Commentaire de chaque stagiaire présent | 2 min | Saisi ou proposition acceptée |
+| Commentaire de chaque stagiaire présent | 2 min | Appréciation de la fiche saisie |
 | Appréciation de la formation (qualité, accueil) | 5 min | Remplie |
 | Bilan général | 10 min | Rempli |
 
 Exemple : 5 jours, 12 présents. Total 130 min : journées 46 %, commentaires 18 %, notes 14 %, appréciation et
 bilan 12 %, objectifs 10 %. Les temps sont à ajuster après la recette, sur des durées mesurées.
 
-Statut : **À rédiger** (session terminée, 0 %), **En cours** (1 à 99 %), **Terminé** (100 % et validé par le
-formateur). Une session dont la date de fin n'est pas passée n'est pas due : elle n'apparaît pas « À
+Une partie écartée à l'étape « structure » (`parties`) ne compte pas : objectifs (et leurs photos), journées
+(et leurs photos), bilan, fiches (commentaires), résultats (appréciation). Les notes comptent tant que les
+résultats ou les fiches sont retenus. Si tout est écarté, le compte rendu est à 100 %.
+
+Statut : **À rédiger** (session terminée, 0 %), **En cours** (dès 1 %), **Terminé** dès que l'écran a produit le
+compte rendu complet (`termineLe`, plus aucune page à remplir), quel que soit le % qui reste indicatif (décision
+B2 du 30/11, `DECISIONS.md`). Un compte rendu terminé l'emporte sur un brouillon plus rempli de la même session. Une session dont la date de fin n'est pas passée n'est pas due : elle n'apparaît pas « À
 rédiger ». Les absents ne comptent pas.
 
 ## 8. Import du fichier « Liste des participants »
@@ -190,7 +195,8 @@ rapport, puis application en production sur go explicite.
 
 ## 12. Points à trancher
 
-1. Pondération du % de complétion (§ 7) : à valider avec Jennifer Lawrynn.
+1. Pondération du % de complétion (§ 7) : appliquée le 30/11 avec les temps provisoires du § 7, à valider avec
+   Jennifer Lawrynn puis à ajuster sur des durées mesurées.
 2. Durées du verrou (2 min, 15 min) : défaut proposé.
 3. ~~Regroupement des semaines~~ : tranché le 06/11, une session par semaine, chacune avec son compte rendu.
 
@@ -225,7 +231,7 @@ formation`. Colonnes de frais, vols, hébergement et notes ignorées.
 | Code non modifiable | À l'enregistrement d'un brouillon lié à une session du référentiel, le serveur réimpose code, libellé, dates, lieu, marque et liste des stagiaires (nom, prénom, pays) ; les notes, absences et textes restent ceux du formateur | « Refusé par le serveur » sans casser les brouillons existants |
 | Saisie manuelle | Gardée tant que le référentiel est vide (transition), retirée ensuite | Pas de rupture le jour du déploiement |
 | Import | API essai / application, réservée à `admin_referentiel` ; commande `importer_referentiel --essai/--appliquer` ; écran administrateur en étape 7 | L'API et la commande suffisent à charger la base dès L1 |
-| Statut et % | Statut calculé (À rédiger / En cours / Terminé) ; % provisoire = parties remplies du brouillon, pondération § 7 en L5 | La pondération reste à valider (§ 12) |
+| Statut et % | Statut calculé (À rédiger / En cours / Terminé) ; % pondéré selon le § 7 (appliqué le 30/11) ; « Terminé » suit `termineLe` (décision B2) | La pondération reste à valider (§ 12) |
 
 Tests : fichier Excel fictif construit dans les tests, jamais le fichier réel.
 
