@@ -8,7 +8,7 @@ Deux sources, comme le kit `template-service` :
 Le mode autonome ne verifie aucun mot de passe : il n'est autorise
 qu'avec DEBUG (voir `config/settings/base.py`). Le mode local verifie le
 mot de passe a la connexion (`comptes.py`) et ne reconnait que les
-profils de `PROFILS_LOCAUX`.
+profils locaux actifs (`PROFILS_LOCAUX` et base des comptes `COMPTES_LOCAUX`).
 """
 from django.conf import settings
 from django.core import signing
@@ -51,9 +51,10 @@ class LocaleAuthentication(authentication.BaseAuthentication):
         if not user_id:
             return None
         # Un compte retire des profils perd l'acces, meme avec un cookie encore valide.
-        if not autonome and not profil_par_id(user_id):
+        profil = profil_par_id(user_id)
+        if not autonome and not profil:
             return None
-        resolu = get_identity_provider().resolve_user(user_id=user_id)
+        resolu = profil or get_identity_provider().resolve_user(user_id=user_id)
         return construire_principal({**resolu, "id": user_id}), None
 
     def authenticate_header(self, request):

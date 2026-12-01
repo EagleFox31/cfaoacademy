@@ -1,0 +1,17 @@
+# Ressource « compte_local » — comptes locaux du module (D4) : creer,
+# changer les roles, desactiver, donner un nouveau mot de passe.
+# Default-deny : seule l'equipe technique (superadmin) administre les comptes,
+# et seulement par ces trois actions : aucune suppression, meme pour elle.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: default
+  resource: compte_local
+  schemas:
+    principalSchema:
+      ref: cerbos:///comptes_rendus/principal.json
+    resourceSchema:
+      ref: cerbos:///comptes_rendus/ressource.json
+  rules:
+    - actions: ["read", "create", "update"]
+      effect: EFFECT_ALLOW
+      roles: ["superadmin"]

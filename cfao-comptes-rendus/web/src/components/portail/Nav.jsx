@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import useNavScrollSpy from '../../hooks/useNavScrollSpy.js'
 import { useAuth } from '../../lib/auth'
 import { adresse } from '../../lib/adresse'
-import { administre, rolesDe } from '../../utils/roles'
+import { LIBELLES_ROLES, administre, rolesDe } from '../../utils/roles'
 import { scrollToPortalSection } from '../../utils/portalScroll.js'
 import {
   IconeBouee, IconeToque, IconeChevron, IconeEtoile, IconePressepapiers, IconeSortie,
@@ -42,20 +42,10 @@ function defilerVers(id) {
 }
 
 /**
- * Rôle affiché dans le menu du compte : le premier de cette liste que porte le
- * compte (les droits d'administration avant l'animation des sessions).
+ * Rôle affiché dans le menu du compte : le premier de `LIBELLES_ROLES` que
+ * porte le compte (les droits d'administration avant l'animation des sessions).
  * Aucun libellé pour un compte sans rôle connu.
  */
-const LIBELLES_ROLES = [
-  ['superadmin', 'Super Admin'],
-  ['admin_referentiel', 'Administrateur du référentiel'],
-  ['ki', 'Key Instructor'],
-  ['pic', 'PIC'],
-  ['trainer', 'Formateur'],
-  ['formateur', 'Formateur'],
-  ['lecteur_cr', 'Lecteur des comptes rendus'],
-]
-
 export function libelleRole(user) {
   const roles = rolesDe(user)
   return LIBELLES_ROLES.find(([r]) => roles.includes(r))?.[1] ?? null

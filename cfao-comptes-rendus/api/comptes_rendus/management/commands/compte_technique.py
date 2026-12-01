@@ -16,7 +16,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from core.auth import comptes
-from core.auth.identity import profils_locaux, profil_local
+from core.auth.identity import profil_connu, profils_fichier, profils_locaux
 
 PROFIL = {"id": "equipe.technique", "roles": ["superadmin"],
           "firstName": "Equipe", "lastName": "TECHNIQUE", "scopeNodes": [], "brands": []}
@@ -35,13 +35,19 @@ class Command(BaseCommand):
             self.stdout.write("compte technique : CR_COMPTE_TECHNIQUE ou "
                               "CR_COMPTE_TECHNIQUE_MDP absent, aucun compte cree")
             return
-        if not profil_local(identifiant):
-            profils = profils_locaux() + [{"identifiant": identifiant, **PROFIL}]
+        if not profil_connu(identifiant):
+            # Un id deja porte par un autre compte lui donnerait ce superadmin.
+            pris = {str(p.get("id", "")).lower() for p in profils_locaux()} | {
+                str((l["profil"] or {}).get("id", "")).lower() for l in comptes.lignes().values()}
+            if PROFIL["id"] in pris:
+                self.stderr.write(f"compte technique : l'id {PROFIL['id']} est deja pris, aucun compte cree")
+                return
+            profils = profils_fichier() + [{"identifiant": identifiant, **PROFIL}]
             Path(settings.PROFILS_LOCAUX).write_text(
                 json.dumps(profils, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             self.stdout.write(f"compte technique : profil {identifiant} ajoute")
         if comptes.existe(identifiant):
             self.stdout.write(f"compte technique : {identifiant} a deja un mot de passe")
             return
-        comptes.changer_mot_de_passe(identifiant, mot_de_passe)
+        comptes.changer_mot_de_passe(identifiant, mot_de_passe, auteur="commande")
         self.stdout.write(f"compte technique : mot de passe initial de {identifiant} cree")

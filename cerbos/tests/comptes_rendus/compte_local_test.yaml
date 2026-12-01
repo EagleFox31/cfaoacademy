@@ -1,0 +1,92 @@
+# Tests de la politique « compte_local » (cerbos compile --tests).
+# Tests negatifs obligatoires : ni l'administrateur du referentiel, ni un
+# formateur, ni un lecteur, ni un anonyme n'administrent les comptes.
+name: CompteLocalSuite
+description: Acces a la ressource compte_local
+
+principals:
+  formateur:
+    id: f-a
+    roles: ["trainer"]
+    attr: { scopeNode: "", scopeNodes: [], brands: ["TOYOTA"] }
+  ki:
+    id: k-1
+    roles: ["ki", "pic"]
+    attr: { scopeNode: "", scopeNodes: [], brands: [] }
+  lecteur:
+    id: l-1
+    roles: ["lecteur_cr"]
+    attr: { scopeNode: "", scopeNodes: [], brands: [] }
+  admin_ref:
+    id: r-1
+    roles: ["admin_referentiel"]
+    attr: { scopeNode: "", scopeNodes: [], brands: [] }
+  anonyme:
+    id: anonymous
+    roles: ["_anon"]
+    attr: { scopeNode: "" }
+  superadmin:
+    id: s-1
+    roles: ["superadmin"]
+    attr: { scopeNode: "" }
+
+resources:
+  comptes:
+    kind: compte_local
+    id: "*"
+    attr: { ownerId: "s-1", scopeNode: "", brand: "" }
+  compte:
+    kind: compte_local
+    id: "f.a"
+    attr: { ownerId: "s-1", scopeNode: "", brand: "" }
+
+tests:
+  - name: l'equipe technique administre les comptes, sans jamais supprimer
+    input:
+      principals: ["superadmin"]
+      resources: ["comptes", "compte"]
+      actions: ["read", "create", "update", "delete"]
+    expected:
+      - principal: superadmin
+        resource: comptes
+        actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_DENY }
+      - principal: superadmin
+        resource: compte
+        actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, update: EFFECT_ALLOW, delete: EFFECT_DENY }
+
+  - name: personne d'autre ne lit ni ne modifie les comptes
+    input:
+      principals: ["admin_ref", "formateur", "ki", "lecteur", "anonyme"]
+      resources: ["comptes", "compte"]
+      actions: ["read", "create", "update", "delete"]
+    expected:
+      - principal: admin_ref
+        resource: comptes
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: admin_ref
+        resource: compte
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: formateur
+        resource: comptes
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: formateur
+        resource: compte
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: ki
+        resource: comptes
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: ki
+        resource: compte
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: lecteur
+        resource: comptes
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: lecteur
+        resource: compte
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: anonyme
+        resource: comptes
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }
+      - principal: anonyme
+        resource: compte
+        actions: { read: EFFECT_DENY, create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY }

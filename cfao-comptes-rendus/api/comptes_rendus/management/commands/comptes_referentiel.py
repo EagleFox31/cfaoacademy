@@ -17,7 +17,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from core.auth import comptes
-from core.auth.identity import profils_locaux, profil_local
+from core.auth.identity import profil_connu, profils_fichier
 
 COMPTES = {
     "admin.dev1": ("CR_COMPTE_ADMIN_DEV1_MDP", "DEV1"),
@@ -37,15 +37,15 @@ class Command(BaseCommand):
             if not mot_de_passe:
                 self.stdout.write(f"comptes referentiel : {variable} absent, {identifiant} non cree")
                 continue
-            if not profil_local(identifiant):
+            if not profil_connu(identifiant):
                 profil = {"identifiant": identifiant, "id": identifiant, "roles": ["admin_referentiel"],
                           "firstName": "Admin", "lastName": nom, "scopeNodes": [], "brands": []}
                 Path(settings.PROFILS_LOCAUX).write_text(
-                    json.dumps(profils_locaux() + [profil], ensure_ascii=False, indent=2) + "\n",
+                    json.dumps(profils_fichier() + [profil], ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8")
                 self.stdout.write(f"comptes referentiel : profil {identifiant} ajoute")
             if comptes.existe(identifiant):
                 self.stdout.write(f"comptes referentiel : {identifiant} a deja un mot de passe")
                 continue
-            comptes.changer_mot_de_passe(identifiant, mot_de_passe)
+            comptes.changer_mot_de_passe(identifiant, mot_de_passe, auteur="commande")
             self.stdout.write(f"comptes referentiel : mot de passe initial de {identifiant} cree")

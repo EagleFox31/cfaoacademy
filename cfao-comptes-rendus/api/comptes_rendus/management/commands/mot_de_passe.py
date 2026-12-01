@@ -9,7 +9,7 @@ import secrets
 from django.core.management.base import BaseCommand, CommandError
 
 from core.auth import comptes
-from core.auth.identity import profil_local
+from core.auth.identity import profil_connu
 
 
 class Command(BaseCommand):
@@ -21,11 +21,11 @@ class Command(BaseCommand):
 
     def handle(self, identifiant, mot_de_passe=None, **options):
         identifiant = identifiant.strip().lower()
-        if not profil_local(identifiant):
+        if not profil_connu(identifiant):
             raise CommandError(f"aucun profil local pour {identifiant}")
         mot_de_passe = mot_de_passe or secrets.token_urlsafe(9)
         try:
-            comptes.changer_mot_de_passe(identifiant, mot_de_passe)
+            comptes.changer_mot_de_passe(identifiant, mot_de_passe, auteur="commande")
         except ValueError as e:
             raise CommandError(str(e)) from e
         self.stdout.write(f"nouveau mot de passe de {identifiant} : {mot_de_passe}")

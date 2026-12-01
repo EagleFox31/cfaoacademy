@@ -3814,3 +3814,17 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 .cr-admin-cr-outils { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 8px 0; }
 .cr-admin-cr-outils input { min-width: 260px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; }
 .cr-admin-cr-actions { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+
+/* Administration : comptes (superadmin) */
+.cr-admin-compte-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 8px 0; padding: 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); }
+.cr-admin-compte-form input { padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; }
+.cr-admin-compte-form .cr-admin-roles, .cr-admin-compte-form .cr-admin-cr-actions { grid-column: 1 / -1; }
+.cr-admin-roles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; border: 0; font-size: 13px; color: var(--ink); }
+.cr-admin-roles legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.cr-admin-roles label { display: inline-flex; align-items: center; gap: 6px; }
+.cr-admin-mdp { margin: 8px 0; padding: 12px 14px; border: 1px solid var(--rule); border-left: 4px solid var(--red); border-radius: 10px; background: var(--paper-2); font-size: 13.5px; }
+.cr-admin-mdp p { margin: 0 0 8px; }
+.cr-admin-mdp-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cr-admin-mdp code { padding: 4px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); font-size: 15px; user-select: all; }
+.cr-admin-inactif td { color: var(--muted-2); }
+.cr-admin-traces { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }

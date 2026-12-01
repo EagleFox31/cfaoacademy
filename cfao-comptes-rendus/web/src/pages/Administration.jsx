@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
-import { administre } from '../utils/roles'
+import { administre, estSuperadmin } from '../utils/roles'
 import {
   ETATS_SESSION, TAILLE_MAX, chiffresRapport, importerReferentiel, libelleAnomalie, rienAChanger,
 } from '../utils/importReferentiel'
@@ -11,6 +11,7 @@ import {
   deverrouiller, filtrer, lireComptesRendus, lireHistoriqueAdmin, texteSession, texteVerrou,
 } from '../utils/comptesRendusAdmin'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
+import ComptesLocaux from '../components/administration/ComptesLocaux'
 import '../styles/compte-rendu.css'
 
 const jour = iso => new Date(iso).toLocaleDateString('fr-FR')
@@ -56,6 +57,7 @@ export default function Administration() {
                 </Link>
               </div>
               <ComptesRendusPartages />
+              {estSuperadmin(user) && <ComptesLocaux user={user} />}
             </>
           ) : (
             <div className="cr-panel"><p className="cr-panel-hint">Accès réservé à l’administration.</p></div>

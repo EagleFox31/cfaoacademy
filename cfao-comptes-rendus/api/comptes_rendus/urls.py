@@ -1,7 +1,7 @@
 """Routes explicites, sans barre finale : celles que le portail appelle deja."""
 from django.urls import path, re_path
 
-from . import appel, referentiel, views
+from . import appel, comptes_admin, referentiel, views
 
 urlpatterns = [
     path("apercu/sante", views.Sante.as_view()),
@@ -21,6 +21,9 @@ urlpatterns = [
     path("cr-donnees/brouillons/<str:ident>", views.BrouillonDetail.as_view()),
     path("cr-donnees/brouillons/<str:ident>/verrou", views.VerrouDetail.as_view()),
     path("cr-donnees/brouillons/<str:ident>/historique", views.HistoriqueDetail.as_view()),
+    path("cr-donnees/administration/comptes", comptes_admin.Comptes.as_view()),
+    path("cr-donnees/administration/comptes/<str:identifiant>", comptes_admin.Compte.as_view()),
+    path("cr-donnees/administration/comptes/<str:identifiant>/mot-de-passe", comptes_admin.MotDePasse.as_view()),
     path("cr-donnees/administration/comptes-rendus", views.ComptesRendusAdmin.as_view()),
     path("cr-donnees/administration/comptes-rendus/<str:ident>/historique", views.HistoriqueAdmin.as_view()),
     path("cr-donnees/sessions", referentiel.SessionsListe.as_view()),

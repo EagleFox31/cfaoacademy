@@ -35,6 +35,27 @@ export function lecteurSeulement(user) {
   return roles.includes('lecteur_cr') && !roles.some(r => ECRIVAINS.includes(r))
 }
 
+/** Le compte est superadmin : lui seul gere les comptes (D4). */
+export const estSuperadmin = user => rolesDe(user).includes('superadmin')
+
+/**
+ * Libelle de chaque role, des droits d'administration a l'animation des
+ * sessions : le menu du compte affiche le premier que porte le compte,
+ * l'ecran des comptes les affiche tous.
+ */
+export const LIBELLES_ROLES = [
+  ['superadmin', 'Super Admin'],
+  ['admin_referentiel', 'Administrateur du référentiel'],
+  ['ki', 'Key Instructor'],
+  ['pic', 'PIC'],
+  ['trainer', 'Formateur'],
+  ['formateur', 'Formateur'],
+  ['lecteur_cr', 'Lecteur des comptes rendus'],
+]
+
+/** Le libelle d'un role, ou le role lui-meme s'il n'est pas connu. */
+export const libelleDe = role => LIBELLES_ROLES.find(([r]) => r === role)?.[1] ?? role
+
 /** Ou `lib/auth.jsx` retient le profil connecte, pour les modules hors de React. */
 export const CLE_PROFIL = 'cfao_mock_user'
 

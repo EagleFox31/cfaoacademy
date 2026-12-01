@@ -105,7 +105,8 @@ def test_chaque_kind_du_code_a_sa_resource_policy():
 
 @pytest.mark.parametrize("module, attendus", [
     ("cfao-comptes-rendus", {"compte_rendu", "compte_rendu_photo", "compte_rendu_rendu",
-                             "compte_rendu_journal", "session_formation", "referentiel"}),
+                             "compte_rendu_journal", "session_formation", "referentiel",
+                             "compte_local"}),
     ("cfao-planning", {"planning_cost_key", "planning_import"}),
     ("cfao-needs", {"needs_campaign"}),
     ("cfao-core", {"user_account", "role_assignment", "course"}),
