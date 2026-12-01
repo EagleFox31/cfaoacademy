@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
-import { administre, rolesDe } from '../utils/roles'
+import { administre } from '../utils/roles'
 import {
   ETATS_SESSION, TAILLE_MAX, chiffresRapport, importerReferentiel, libelleAnomalie, rienAChanger,
 } from '../utils/importReferentiel'
@@ -42,17 +42,15 @@ export default function Administration() {
           {administre(user) ? (
             <>
               <ImportReferentiel />
-              {rolesDe(user).includes('superadmin') && (
-                <div className="cr-panel">
-                  <div className="cr-panel-head">
-                    <h2 className="cr-panel-title">Journal des erreurs</h2>
-                    <p className="cr-panel-hint">Les erreurs du service des comptes rendus et de ses pages.</p>
-                  </div>
-                  <Link to="/portail/journal-erreurs" className="cr-btn cr-btn--ghost cr-btn--petit">
-                    Ouvrir le journal
-                  </Link>
+              <div className="cr-panel">
+                <div className="cr-panel-head">
+                  <h2 className="cr-panel-title">Journal des erreurs</h2>
+                  <p className="cr-panel-hint">Les erreurs du service des comptes rendus et de ses pages.</p>
                 </div>
-              )}
+                <Link to="/portail/journal-erreurs" className="cr-btn cr-btn--ghost cr-btn--petit">
+                  Ouvrir le journal
+                </Link>
+              </div>
             </>
           ) : (
             <div className="cr-panel"><p className="cr-panel-hint">Accès réservé à l’administration.</p></div>

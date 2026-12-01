@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import ListeVide from '../components/compte-rendu/ListeVide'
+import { useAuth } from '../lib/auth'
+import { administre, rolesDe } from '../utils/roles'
 import { lireErreurs, supprimerErreurs } from '../utils/journalErreurs'
 import '../styles/compte-rendu.css'
 
@@ -13,19 +15,22 @@ const date = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', 
 
 /**
  * Le journal des erreurs du service des comptes rendus (et de ses pages
- * portail), pour l'équipe technique ; il ne couvre pas le reste du site.
+ * portail), pour l'équipe technique et l'administrateur du référentiel
+ * (lecture seule) ; il ne couvre pas le reste du site.
  *
  * `/portail/journal-erreurs`, ouvert depuis les priorités du superadmin ou
  * le menu de son profil ; le retour ramène au portail. Le service
  * décide seul qui le lit (Cerbos) ; un refus affiche l'accès réservé.
  * La liste se relit toutes les 5 s tant que l'onglet est visible.
  * Chaque ligne se déplie sur sa pile et son contexte ; les lignes cochées
- * se suppriment d'un coup.
+ * se suppriment d'un coup (superadmin seul).
  */
 export default function JournalErreurs() {
   useEnHautDePage('Journal des erreurs')
   useSiteEffects()
   const naviguer = useNavigate()
+  const { user } = useAuth()
+  const peutSupprimer = rolesDe(user).includes('superadmin')
   const [erreurs, setErreurs] = useState()
   const [probleme, setProbleme] = useState(false)
   const [choisies, setChoisies] = useState(() => new Set())
@@ -84,8 +89,9 @@ export default function JournalErreurs() {
       <main className="portal-page cr-assistant">
         <header className="cr-home-header cr-home-header--slim">
           <div className="container cr-entete-assistant">
-            <button type="button" className="cr-retour" onClick={() => naviguer('/')}>
-              ← Accueil
+            <button type="button" className="cr-retour"
+              onClick={() => naviguer(administre(user) ? '/portail/administration' : '/')}>
+              ← {administre(user) ? 'Administration' : 'Accueil'}
             </button>
             <h1 className="cr-home-title cr-home-title--sm">Journal des erreurs des comptes rendus</h1>
           </div>
@@ -95,7 +101,7 @@ export default function JournalErreurs() {
           <div className="container" style={{ padding: '12px 32px 20px' }}>
             <div className="cr-panel">
               {erreurs === null ? (
-                <p className="cr-panel-hint">Accès réservé à l’équipe technique.</p>
+                <p className="cr-panel-hint">Accès réservé à l’administration.</p>
               ) : (
                 <>
                   <div className="cr-panel-head">
@@ -109,7 +115,7 @@ export default function JournalErreurs() {
                     </p>
                   </div>
                   {probleme && <p className="cr-panel-hint" role="alert">Journal indisponible pour le moment.</p>}
-                  {erreurs?.length > 0 && (
+                  {peutSupprimer && erreurs?.length > 0 && (
                     <div className="cr-journal-actions">
                       <button type="button" className="cr-btn cr-btn--primary cr-btn--petit"
                         disabled={!choisies.size} onClick={supprimer}>
@@ -122,20 +128,24 @@ export default function JournalErreurs() {
                     <table className="cr-journal">
                       <thead>
                         <tr>
-                          <th className="cr-journal-choix">
-                            <input type="checkbox" checked={toutes} onChange={basculerToutes}
-                              aria-label="Tout sélectionner" />
-                          </th>
+                          {peutSupprimer && (
+                            <th className="cr-journal-choix">
+                              <input type="checkbox" checked={toutes} onChange={basculerToutes}
+                                aria-label="Tout sélectionner" />
+                            </th>
+                          )}
                           <th>Date</th><th>Origine</th><th>Utilisateur</th><th>Action</th><th>Message</th>
                         </tr>
                       </thead>
                       <tbody>
                         {erreurs.map(e => (
                           <tr key={e.id}>
-                            <td className="cr-journal-choix">
-                              <input type="checkbox" checked={choisies.has(e.id)} onChange={() => basculer(e.id)}
-                                aria-label={`Sélectionner l’erreur du ${date(e.le)}`} />
-                            </td>
+                            {peutSupprimer && (
+                              <td className="cr-journal-choix">
+                                <input type="checkbox" checked={choisies.has(e.id)} onChange={() => basculer(e.id)}
+                                  aria-label={`Sélectionner l’erreur du ${date(e.le)}`} />
+                              </td>
+                            )}
                             <td>{date(e.le)}</td>
                             <td>{e.origine}</td>
                             <td>{e.nom || e.utilisateur || '—'}</td>

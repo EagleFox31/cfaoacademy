@@ -21,6 +21,10 @@ principals:
     id: anonymous
     roles: ["_anon"]
     attr: { scopeNode: "" }
+  admin_ref:
+    id: r-1
+    roles: ["admin_referentiel"]
+    attr: { scopeNode: "", scopeNodes: [], brands: [] }
   superadmin:
     id: s-1
     roles: ["superadmin"]
@@ -68,3 +72,13 @@ tests:
       - principal: superadmin
         resource: journal
         actions: { read: EFFECT_ALLOW, create: EFFECT_ALLOW, delete: EFFECT_ALLOW }
+
+  - name: l'administrateur du referentiel lit le journal sans y ecrire ni le vider
+    input:
+      principals: ["admin_ref"]
+      resources: ["journal"]
+      actions: ["read", "create", "delete", "update"]
+    expected:
+      - principal: admin_ref
+        resource: journal
+        actions: { read: EFFECT_ALLOW, create: EFFECT_DENY, delete: EFFECT_DENY, update: EFFECT_DENY }
