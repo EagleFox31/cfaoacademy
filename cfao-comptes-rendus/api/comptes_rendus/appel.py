@@ -29,7 +29,7 @@ import photos
 from service import CACHE
 
 from .assiduite import statut_effectif
-from .models import Appel, HistoriqueAppel, Photo, Presence
+from .models import Appel, HistoriqueAppel, Inscription, Photo, Presence, verrouiller_session
 from .referentiel import SESSION, _erreur, _exiger, _permis, _sessions, formateurs_ids, jours_retenus
 from .verrou import nom_de
 
@@ -145,6 +145,26 @@ def _refus(message, code, session, jour, appel, statut=409):
                     status=statut)
 
 
+def _creer_appel(session, j):
+    """Cree l'appel du jour sous le verrou de la session ; None si le jour n'en fait plus partie
+    (dates corrigees entre-temps par l'administration)."""
+    try:
+        with transaction.atomic():
+            dates = verrouiller_session(session.pk)
+            if not dates or not dates[0][0] <= j <= dates[0][1]:
+                return None
+            Appel.objects.get_or_create(session=session, jour=j)
+    except IntegrityError:
+        pass  # cree au meme instant par un collegue : on continue sur le sien
+    return True
+
+
+def _inscrits_vivants(session):
+    """{id d'inscription: absent} des inscriptions encore presentes, relues sous le verrou de la session."""
+    verrouiller_session(session.pk)
+    return dict(Inscription.objects.filter(session_id=session.pk).values_list("pk", "absent"))
+
+
 def _revision(donnees):
     revision = donnees.get("revision") if isinstance(donnees, dict) else None
     return revision if isinstance(revision, int) and not isinstance(revision, bool) and revision >= 0 else None
@@ -204,13 +224,13 @@ class AppelDetail(APIView):
                 return _erreur("stagiaire non inscrit a cette session", 400)
             if valeur not in (None, "", *Presence.STATUTS):
                 return _erreur(f"statut inconnu : {valeur}", 400)
-        try:
-            with transaction.atomic():
-                Appel.objects.get_or_create(session=session, jour=j)
-        except IntegrityError:
-            pass  # cree au meme instant par un collegue : on continue sur le sien
+        if not _creer_appel(session, j):
+            return _erreur("ce jour ne fait plus partie de la session", 409, "dates")
         with transaction.atomic():
+            vivants = _inscrits_vivants(session)
             appel = _appel(session, j, verrouiller=True)
+            if any(inscriptions[cle].pk not in vivants for cle in statuts):
+                return _refus("la liste des stagiaires a change entre-temps", "conflit", session, j, appel)
             if appel.etat == Appel.VALIDE:
                 return _refus("cet appel est deja valide", "appel_valide", session, j, appel)
             if revision != appel.revision:
@@ -254,6 +274,7 @@ class AppelValidation(APIView):
         if revision is None:
             return _erreur("« revision » est attendue", 400)
         with transaction.atomic():
+            verrouiller_session(session.pk)
             appel = _appel(session, j, verrouiller=True)
             if j > aujourdhui():
                 return _refus("un jour a venir ne se valide pas", "jour_a_venir", session, j, appel, 400)
@@ -435,15 +456,16 @@ class AppelJustificatif(APIView):
     def _joindre(self, request, session, j, insc, inscription, ident):
         if inscription.absent:
             # Absent de la session : sa ligne ne nait qu'a la validation ; on la cree pour y joindre.
-            try:
-                with transaction.atomic():
-                    Appel.objects.get_or_create(session=session, jour=j)
-            except IntegrityError:
-                pass
+            if not _creer_appel(session, j):
+                return _erreur("ce jour ne fait plus partie de la session", 409, "dates")
         with transaction.atomic():
+            vivants = _inscrits_vivants(session)
+            if inscription.pk not in vivants:
+                return _erreur("stagiaire introuvable dans cette session", 404, "introuvable")
+            absent = vivants[inscription.pk]  # relu sous le verrou : l'administration a pu le changer
             appel = _appel(session, j, verrouiller=True)
             ligne = _ligne_justifiable(appel, insc)
-            if not ligne and appel and appel.etat != Appel.VALIDE and inscription.absent:
+            if not ligne and appel and appel.etat != Appel.VALIDE and absent:
                 ligne = Presence.objects.create(appel=appel, inscription=inscription, statut=Presence.ABSENT)
             refus = None
             if not ligne:

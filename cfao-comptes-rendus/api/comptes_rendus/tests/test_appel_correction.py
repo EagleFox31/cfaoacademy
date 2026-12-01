@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 
 import photos
+from comptes_rendus import appel as appel_module
 from comptes_rendus.models import Appel, HistoriqueAppel, HistoriqueEnAjoutSeul, Inscription, Photo, Presence
 
 JOUR = "2026-03-09"
@@ -534,3 +535,11 @@ def test_une_ligne_vide_d_un_absent_de_session_se_justifie_et_le_garde(client, p
     assert r.status_code == 200, r.json()
     assert Presence.objects.get(inscription_id=int(i["KONE"])).statut == ""
     assert Presence.objects.get(inscription_id=int(i["KONE"])).justificatif
+
+
+def test_un_justificatif_pour_un_stagiaire_retire_entre_temps_est_introuvable(
+        client, pdp_fidele, s2602, valide, monkeypatch):
+    monkeypatch.setattr(appel_module, "_inscrits_vivants", lambda session: {})
+    r = deposer(client("f-a"), s2602, valide["KONE"])
+    assert r.status_code == 404 and r.json()["code"] == "introuvable"
+    assert not Photo.objects.exists()

@@ -1,7 +1,7 @@
 """Routes explicites, sans barre finale : celles que le portail appelle deja."""
 from django.urls import path, re_path
 
-from . import appel, comptes_admin, referentiel, views
+from . import appel, comptes_admin, referentiel, sessions_admin, views
 
 urlpatterns = [
     path("apercu/sante", views.Sante.as_view()),
@@ -25,6 +25,11 @@ urlpatterns = [
     path("cr-donnees/administration/comptes/<str:identifiant>", comptes_admin.Compte.as_view()),
     path("cr-donnees/administration/comptes/<str:identifiant>/mot-de-passe", comptes_admin.MotDePasse.as_view()),
     path("cr-donnees/administration/comptes-rendus", views.ComptesRendusAdmin.as_view()),
+    path("cr-donnees/administration/sessions/<str:pk>", sessions_admin.SessionCorrection.as_view()),
+    path("cr-donnees/administration/sessions/<str:pk>/animateurs", sessions_admin.Animateurs.as_view()),
+    path("cr-donnees/administration/sessions/<str:pk>/animateurs/<str:ident>", sessions_admin.Animateur.as_view()),
+    path("cr-donnees/administration/sessions/<str:pk>/stagiaires", sessions_admin.Stagiaires.as_view()),
+    path("cr-donnees/administration/sessions/<str:pk>/stagiaires/<str:insc_id>", sessions_admin.Inscrit.as_view()),
     path("cr-donnees/administration/comptes-rendus/<str:ident>/historique", views.HistoriqueAdmin.as_view()),
     path("cr-donnees/sessions", referentiel.SessionsListe.as_view()),
     path("cr-donnees/sessions/<str:pk>", referentiel.SessionDetail.as_view()),

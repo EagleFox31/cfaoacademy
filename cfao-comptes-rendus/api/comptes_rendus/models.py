@@ -252,6 +252,34 @@ class HistoriqueCompteRendu(models.Model):
         raise HistoriqueEnAjoutSeul("historique en ajout seul")
 
 
+class CorrectionSession(models.Model):
+    """Une correction a la main d'une session par l'administration : qui, quand, quoi.
+
+    Ajout seul. `numero` est recopie : la trace survit a la session.
+    `changements` : [{"champ", "avant", "apres"}].
+    """
+    session = models.ForeignKey(Session, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="corrections")
+    numero = models.CharField(max_length=40)
+    auteur = models.CharField(max_length=128)
+    auteur_nom = models.CharField(max_length=160, blank=True, default="")
+    le = models.DateTimeField(auto_now_add=True, db_index=True)
+    changements = models.JSONField(default=list, blank=True)
+
+    objects = _HistoriqueQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-le", "-id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise HistoriqueEnAjoutSeul("historique en ajout seul")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise HistoriqueEnAjoutSeul("historique en ajout seul")
+
+
 # ── Appel quotidien (lot L3) ───────────────────────────────────────────
 
 class Appel(models.Model):
@@ -333,3 +361,17 @@ class HistoriqueAppel(models.Model):
 
     def delete(self, *args, **kwargs):
         raise HistoriqueEnAjoutSeul("historique en ajout seul")
+
+
+def verrouiller_session(pk):
+    """Pose un verrou de ligne sur la session (dans une transaction).
+
+    Ordre de prise commun : la session d'abord. La correction a la main
+    (sessions_admin) et l'appel (appel.py) se succedent ainsi sans se croiser :
+    ni dates changees pendant la creation d'un appel, ni stagiaire retire
+    pendant qu'on enregistre sa presence. Sans `select_related` : FOR UPDATE
+    refuse une jointure externe sous PostgreSQL. L'import du referentiel
+    (import_referentiel) ne le prend pas : un import lance pendant une
+    correction peut la croiser (docs/revues/t4-sessions.md, N4).
+    """
+    return list(Session.objects.select_for_update().filter(pk=pk).values_list("debut", "fin"))

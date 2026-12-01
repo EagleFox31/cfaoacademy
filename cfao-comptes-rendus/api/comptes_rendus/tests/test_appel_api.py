@@ -294,3 +294,21 @@ def test_la_liste_compte_les_inscrits_du_jour_valide(client, pdp_fidele, s2602, 
     jours = {j["jour"]: j for j in client("f-a").get(url(s2602)).json()["jours"]}
     assert (jours["2026-03-09"]["inscrits"], jours["2026-03-09"]["renseignes"]) == (2, 2)
     assert jours["2026-03-10"]["inscrits"] == 3
+
+
+# ── Correction de la session pendant l'appel (T4) ──────────────────────
+
+def test_un_jour_retire_des_dates_entre_temps_est_refuse(client, pdp_fidele, s2602, monkeypatch):
+    # Dates corrigees par l'administration entre la lecture et l'ecriture : le 09/03 n'en fait plus partie.
+    monkeypatch.setattr(module_appel, "verrouiller_session", lambda pk: [(date(2026, 3, 10), date(2026, 3, 13))])
+    r = enregistrer(client("f-a"), s2602, "2026-03-09", {ids(s2602)["KONE"]: "present"})
+    assert r.status_code == 409 and r.json()["code"] == "dates"
+    assert not Appel.objects.filter(session=s2602).exists()
+
+
+def test_un_stagiaire_retire_entre_temps_fait_refuser_l_appel(client, pdp_fidele, s2602, monkeypatch):
+    # Inscription retiree par l'administration entre la lecture et l'ecriture.
+    monkeypatch.setattr(module_appel, "_inscrits_vivants", lambda session: {})
+    r = enregistrer(client("f-a"), s2602, "2026-03-09", {ids(s2602)["KONE"]: "present"})
+    assert r.status_code == 409 and r.json()["code"] == "conflit"
+    assert not Presence.objects.exists()

@@ -3819,6 +3819,11 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 .cr-admin-compte-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 8px 0; padding: 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); }
 .cr-admin-compte-form input { padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; }
 .cr-admin-compte-form .cr-admin-roles, .cr-admin-compte-form .cr-admin-cr-actions { grid-column: 1 / -1; }
+.cr-admin-compte-form select, .cr-journal select { padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper, #fff); max-width: 100%; }
+.cr-admin-compte-form .cr-admin-alerte { grid-column: 1 / -1; margin: 0; }
+.cr-admin-compte-form input:disabled, .cr-admin-compte-form select:disabled { opacity: .6; cursor: not-allowed; }
+.cr-admin-cr-outils input[type="month"] { min-width: 0; }
+.cr-admin-bandeau { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--ink); background: var(--paper-2); font-size: 13px; color: var(--ink); }
 .cr-admin-roles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; border: 0; font-size: 13px; color: var(--ink); }
 .cr-admin-roles legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .cr-admin-roles label { display: inline-flex; align-items: center; gap: 6px; }

@@ -35,6 +35,9 @@ export function lecteurSeulement(user) {
   return roles.includes('lecteur_cr') && !roles.some(r => ECRIVAINS.includes(r))
 }
 
+/** Correction des sessions (T4) : l'administrateur du referentiel seul (Cerbos `referentiel:modifier`). */
+export const corrigeSessions = user => rolesDe(user).includes('admin_referentiel')
+
 /** Le compte est superadmin : lui seul gere les comptes (D4). */
 export const estSuperadmin = user => rolesDe(user).includes('superadmin')
 

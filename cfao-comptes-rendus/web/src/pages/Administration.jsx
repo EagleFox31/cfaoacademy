@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
-import { administre, estSuperadmin } from '../utils/roles'
+import { administre, corrigeSessions, estSuperadmin } from '../utils/roles'
 import {
   ETATS_SESSION, TAILLE_MAX, chiffresRapport, importerReferentiel, libelleAnomalie, rienAChanger,
 } from '../utils/importReferentiel'
@@ -12,6 +12,7 @@ import {
 } from '../utils/comptesRendusAdmin'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import ComptesLocaux from '../components/administration/ComptesLocaux'
+import SessionsAdmin from '../components/administration/SessionsAdmin'
 import '../styles/compte-rendu.css'
 
 const jour = iso => new Date(iso).toLocaleDateString('fr-FR')
@@ -57,6 +58,7 @@ export default function Administration() {
                 </Link>
               </div>
               <ComptesRendusPartages />
+              {corrigeSessions(user) && <SessionsAdmin />}
               {estSuperadmin(user) && <ComptesLocaux user={user} />}
             </>
           ) : (

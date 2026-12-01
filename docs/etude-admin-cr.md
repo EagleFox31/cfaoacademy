@@ -51,3 +51,23 @@ pour `admin_referentiel` seul ; `compte_rendu_journal` lecture `superadmin` seul
 
 - Profils en deux endroits pendant la transition : règle unique « la base prime », testée.
 - Ouverture de droits : chaque action nouvelle a son test de refus (formateur, lecteur, sans rôle).
+- Correction d'une session venue du fichier : si la date de début change puis que l'ancien fichier
+  est réimporté, la session revient en double (clé numéro + début). L'écran demande de corriger
+  aussi le fichier source.
+
+## Tranche 4 — règles de correction des sessions
+
+- Réservée à `admin_referentiel` (Cerbos `referentiel:modifier`) ; le superadmin ne la voit pas.
+- Numéro figé. Modifiables : formation rattachée, libellé (seulement sans formation), lieu, pays,
+  dates (fin ≥ début, 5 jours au plus, pas de doublon numéro + début).
+- Dates gelées dès qu'un compte rendu ou un appel existe sur la session.
+- Session venue du planning : il fait foi ; seuls les stagiaires se corrigent ici.
+- Formateurs : ajout, rattachement à un compte, case « externe », retrait.
+- Stagiaires : ajout ; retrait seulement s'ils ne sont cités par aucun compte rendu ni appel,
+  sinon on les marque absents.
+- Chaque changement effectif est tracé (`CorrectionSession`, en ajout seul, gardé même si la
+  session disparaît) et affiché en bas de la fiche.
+- Concurrence : chaque écriture verrouille d'abord la ligne de la session (`verrouiller_session`),
+  comme l'appel ; deux ajouts simultanés finissent en 409 `doublon`, pas en erreur.
+- L'écran avertit : réimport après correction du début (seconde session), CR déjà créés qui gardent
+  leur copie, accès au CR partagé qui suit les formateurs rattachés. Revue : `docs/revues/t4-sessions.md`.

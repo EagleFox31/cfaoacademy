@@ -27,8 +27,8 @@ Tranches du point 3 (ordre décidé : 1, 2, 3, 5, puis 4) :
 - [x] T1 menu « Administration » et import du référentiel (essai à blanc, rapport, Appliquer)
 - [x] T2 journal des erreurs lisible par l'administrateur du référentiel
 - [x] T3 comptes rendus verrouillés : liste, déverrouillage, historique
-- [ ] T5 comptes (superadmin) : créer, rôles, désactiver, nouveau mot de passe
-- [ ] T4 sessions : recherche et correction
+- [x] T5 comptes (superadmin) : créer, rôles, désactiver, nouveau mot de passe
+- [x] T4 sessions : recherche et correction
 
 Le thème du portail passe avant les écrans d'administration : ces écrans naissent directement
 dans le bon style, sans reprise.
