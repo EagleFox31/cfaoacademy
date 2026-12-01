@@ -56,6 +56,7 @@ Point d'entrée pour la documentation du dépôt. Les fichiers listés ci-dessou
 | [etude-referentiel-formations.md](./etude-referentiel-formations.md) | Étude : référentiel des formations, profils, édition partagée, import Excel et reprise des comptes rendus |
 | [etude-evaluations-l0.md](./etude-evaluations-l0.md) | Étude : corrections des évaluations (lot L0) — saisie décimale, notes hors barème, seuil réglable |
 | [etude-theme-portail-cr.md](./etude-theme-portail-cr.md) | Étude : thème et navigation du portail repris dans le module des comptes rendus (D12) |
+| [etude-admin-cr.md](./etude-admin-cr.md) | Étude : écrans d'administration du module des comptes rendus (D3, D4) |
 | [audit-comptes-rendus-2026-11.md](./audit-comptes-rendus-2026-11.md) | État des lieux des comptes rendus face au plan d’amélioration du 03/11/2026 |
 | [PORTAL_PROFILES.md](../PORTAL_PROFILES.md) | Profils & données mock portail |
 
