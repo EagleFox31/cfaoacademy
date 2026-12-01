@@ -14,7 +14,7 @@ import { aDocumenter } from '../utils/planningFormateur.js'
 import {
   FILTRES_CR_VIDES, filtrerComptesRendus, formateursDesComptesRendus, sessionCommeCompteRendu,
 } from '../utils/filtresComptesRendus'
-import { lecteurSeulement } from '../utils/roles'
+import { lecteurSeulement, peutRediger } from '../utils/roles'
 import '../styles/compte-rendu.css'
 
 /**
@@ -47,7 +47,7 @@ export default function TrainerReportsEnCours({ aDocumenterAussi = false }) {
   const lecteur = lecteurSeulement(user)
   // Le lecteur ne commence pas de compte rendu : les sessions qui n'en ont
   // pas encore ne lui sont pas proposees.
-  const avecACommencer = aDocumenterAussi && !lecteur
+  const avecACommencer = aDocumenterAussi && peutRediger(user)
   const [filtres, setFiltres] = useState(FILTRES_CR_VIDES)
   const { aContinuer: enCours, aCommencer: sessionsSansCompteRendu } = aDocumenter(sessions, tous)
   // Les sessions sans compte rendu passent par les memes filtres que les brouillons.
@@ -148,7 +148,7 @@ export default function TrainerReportsEnCours({ aDocumenterAussi = false }) {
                 {total === 0 && !aucunResultat && <ListeVide />}
               </div>
 
-              {!lecteur && <div className="cr-echappee">
+              {peutRediger(user) && <div className="cr-echappee">
                 <span className="cr-echappee-texte">Un autre compte rendu à rédiger ?</span>
                 <button type="button" className="cr-echappee-lien"
                   onClick={() => naviguer('/portail/compte-rendu/nouveau')}>

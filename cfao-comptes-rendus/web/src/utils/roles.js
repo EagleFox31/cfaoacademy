@@ -19,6 +19,13 @@ export const rolesDe = user => (Array.isArray(user?.roles) ? user.roles : [])
 export const peutRediger = user => rolesDe(user).some(r => ECRIVAINS.includes(r))
 
 /**
+ * Acces au menu « Administration » (D3) : l'administrateur du referentiel
+ * et le superadmin. Le service decide seul de chaque action (Cerbos).
+ */
+export const administre = user =>
+  rolesDe(user).some(r => r === 'admin_referentiel' || r === 'superadmin')
+
+/**
  * Lecteur des comptes rendus, sans autre role qui ecrit : il consulte
  * tous les comptes rendus, les apercoit et les telecharge, sans jamais
  * les modifier ni les supprimer.

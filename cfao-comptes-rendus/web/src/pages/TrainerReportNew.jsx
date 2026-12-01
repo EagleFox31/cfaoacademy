@@ -25,7 +25,7 @@ import PhaseStructure from '../components/compte-rendu/PhaseStructure'
 import PhaseVerification from '../components/compte-rendu/PhaseVerification'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import { LectureSeule, enLectureSeule } from '../components/compte-rendu/lectureSeule'
-import { lecteurSeulement } from '../utils/roles'
+import { lecteurSeulement, peutRediger } from '../utils/roles'
 import { alignerSurAppel } from '../utils/assiduite'
 import '../styles/compte-rendu.css'
 
@@ -72,7 +72,7 @@ export default function TrainerReportNew() {
   const { user } = useAuth()
   // Le lecteur ne commence pas de compte rendu : seul un compte rendu existant s'ouvre.
   useEffect(() => {
-    if (lecteurSeulement(user) && !sessionDemandee) naviguer('/', { replace: true })
+    if (!peutRediger(user) && !sessionDemandee) naviguer('/', { replace: true })
   }, [user, sessionDemandee, naviguer])
   // Recherche et filtres de la liste : le service les applique.
   const [filtres, setFiltres] = useState(FILTRES_VIDES)

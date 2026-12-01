@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './lib/auth'
 import Accueil from './pages/Accueil'
 import Connexion from './pages/Connexion'
 import JournalErreurs from './pages/JournalErreurs'
+import Administration from './pages/Administration'
 import AppelQuotidien from './pages/AppelQuotidien'
 import TrainerReportNew from './pages/TrainerReportNew'
 import TrainerReportsEnCours from './pages/TrainerReportsEnCours'
@@ -52,6 +53,7 @@ export default function App() {
             element={<TrainerReportsEnCours aDocumenterAussi />} />
           <Route path="/portail/compte-rendu/mes-rapports" element={<TrainerReportsTermines />} />
           <Route path="/portail/journal-erreurs" element={<JournalErreurs />} />
+          <Route path="/portail/administration" element={<Administration />} />
           <Route path="/portail/appel/:session" element={<AppelQuotidien />} />
           <Route path="/portail/appel/:session/:jour" element={<AppelQuotidien />} />
           <Route path="/portail/compte-rendu" element={<Navigate to="/" replace />} />

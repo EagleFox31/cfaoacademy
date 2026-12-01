@@ -24,7 +24,7 @@ import { aDocumenter, sessionEnCours, sessionsAVenir } from '../utils/planningFo
 import { resolvePortalCardBrand } from '../utils/portalCardMedia.js'
 import { scrollToPortalSection } from '../utils/portalScroll.js'
 import { adresse } from '../lib/adresse'
-import { lecteurSeulement } from '../utils/roles'
+import { lecteurSeulement, peutRediger } from '../utils/roles'
 
 /** Visuel des cartes de session, par pole — meme table que `SessionCard`.
  *
@@ -138,14 +138,16 @@ export default function Accueil() {
   // priorite : sa carte disparait, et la section avec la derniere.
   // Le lecteur consulte : rien n'attend de lui une redaction.
   const lecteur = lecteurSeulement(user)
+  // Rediger : roles qui ecrivent un compte rendu (admin_referentiel en est exclu, D3).
+  const redacteur = peutRediger(user)
   const priorites = [
-    ...(lecteur ? [] : [{
+    ...(redacteur ? [{
       id: 'cr', img: VISUEL_PRIORITE.comptesRendus, nombre: nbADocumenter,
       enAttente: 'à rédiger', titre: 'Comptes rendus à rédiger',
       meta: `${enCours.length} en cours, ${aCommencer.length} à commencer.`,
       metaVide: 'Tous vos comptes rendus sont à jour.', vide: 'Aucun compte rendu à rédiger',
       lien: '/portail/compte-rendu/a-documenter', cta: 'Voir les comptes rendus à rédiger',
-    }]),
+    }] : []),
     {
       id: 'sessions', img: VISUEL_PRIORITE.sessions, nombre: aVenir.length,
       enAttente: 'à venir', titre: 'Sessions de formation à venir',
@@ -230,7 +232,7 @@ export default function Accueil() {
                 (seulement s'il y a quelque chose). Les sessions a documenter se choisissent a
                 l'ouverture d'un nouveau compte rendu. */}
             <PortalStaggerGrid>
-              {!lecteur && <div className="portal-card-anchor">
+              {redacteur && <div className="portal-card-anchor">
                 <PvCard
                   img={VISUEL_ENTREE.nouveau}
                   kicker={

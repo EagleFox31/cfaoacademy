@@ -101,7 +101,8 @@ def regles_cerbos(principal, resource, action):
     if kind == "compte_rendu_rendu" and action in ("render", "redact"):
         return bool(roles & {*FORMATEURS, "superadmin"}) or (action == "render" and "lecteur_cr" in roles)
     if kind == "referentiel":
-        return action in ("importer", "modifier") and "admin_referentiel" in roles
+        return "admin_referentiel" in roles and action in ("importer", "modifier") or \
+            "superadmin" in roles and action == "importer"
     if kind == "compte_rendu":
         if "superadmin" in roles:
             return True

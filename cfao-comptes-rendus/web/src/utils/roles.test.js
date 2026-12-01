@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lecteurSeulement, rolesDe } from './roles'
+import { administre, lecteurSeulement, peutRediger, rolesDe } from './roles'
 
 describe('lecteurSeulement', () => {
   it('le role lecteur seul', () => {
@@ -18,5 +18,19 @@ describe('lecteurSeulement', () => {
     expect(lecteurSeulement(null)).toBe(false)
     expect(lecteurSeulement({ roles: ['trainer'] })).toBe(false)
     expect(rolesDe({ roles: 'trainer' })).toEqual([])
+  })
+})
+
+describe('administre / peutRediger', () => {
+  it("l'administration est ouverte a admin_referentiel et au superadmin seulement", () => {
+    expect(administre({ roles: ['admin_referentiel'] })).toBe(true)
+    expect(administre({ roles: ['superadmin'] })).toBe(true)
+    for (const r of ['trainer', 'ki', 'pic', 'lecteur_cr', 'inconnu']) expect(administre({ roles: [r] })).toBe(false)
+    expect(administre(null)).toBe(false)
+  })
+  it("admin_referentiel ne redige pas", () => {
+    expect(peutRediger({ roles: ['admin_referentiel'] })).toBe(false)
+    expect(peutRediger({ roles: ['admin_referentiel', 'lecteur_cr'] })).toBe(false)
+    expect(peutRediger({ roles: ['trainer'] })).toBe(true)
   })
 })

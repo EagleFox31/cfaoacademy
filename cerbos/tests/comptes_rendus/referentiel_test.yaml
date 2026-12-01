@@ -1,6 +1,7 @@
 # Tests de la politique « referentiel » (cerbos compile --tests).
-# Tests negatifs obligatoires : seul l'administrateur du referentiel importe
-# et modifie ; formateur, lecteur, superadmin, role inconnu et anonyme sont refuses.
+# Tests negatifs obligatoires : l'administrateur du referentiel importe et
+# modifie ; le superadmin importe sans modifier ;
+# formateur, lecteur, role inconnu et anonyme sont refuses.
 name: ReferentielSuite
 description: Import et modification du referentiel des formations
 
@@ -80,7 +81,7 @@ tests:
         resource: referentiel
         actions: { importer: EFFECT_DENY, modifier: EFFECT_DENY }
 
-  - name: NEGATIF le superadmin n'importe pas (reserve a l'administrateur du referentiel)
+  - name: le superadmin importe (D3) mais NEGATIF ne modifie pas
     input:
       principals: ["superadmin"]
       resources: ["referentiel"]
@@ -88,7 +89,7 @@ tests:
     expected:
       - principal: superadmin
         resource: referentiel
-        actions: { importer: EFFECT_DENY, modifier: EFFECT_DENY }
+        actions: { importer: EFFECT_ALLOW, modifier: EFFECT_DENY }
 
   - name: NEGATIF role inconnu et anonyme sont refuses partout
     input:

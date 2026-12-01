@@ -3,11 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import useNavScrollSpy from '../../hooks/useNavScrollSpy.js'
 import { useAuth } from '../../lib/auth'
 import { adresse } from '../../lib/adresse'
-import { rolesDe } from '../../utils/roles'
+import { administre, rolesDe } from '../../utils/roles'
 import { scrollToPortalSection } from '../../utils/portalScroll.js'
 import {
   IconeBouee, IconeToque, IconeChevron, IconeEtoile, IconePressepapiers, IconeSortie,
-  IconeTableauDeBord,
+  IconeTableauDeBord, IconeEngrenage,
 } from './NavIcones'
 
 // Adresse du portail, quand le module en est un satellite : « Retour au
@@ -86,6 +86,7 @@ function UserMenu({ user, onLogout }) {
   const btnRef = useRef(null)
   const dropdownId = `nav-user-dropdown${useId()}`
   const superadmin = rolesDe(user).includes('superadmin')
+  const admin = administre(user)
 
   useEffect(() => {
     if (!open) return undefined
@@ -130,7 +131,7 @@ function UserMenu({ user, onLogout }) {
               <BadgesCompte user={user} />
             </div>
           </div>
-          {(PORTAIL_URL || superadmin) && (
+          {(PORTAIL_URL || admin) && (
             <div className="nav-user-dropdown-section">
               {PORTAIL_URL && (
                 <a href={PORTAIL_URL} className="nav-user-dropdown-item">
@@ -138,6 +139,17 @@ function UserMenu({ user, onLogout }) {
                   <span className="nav-user-dropdown-item-label">Retour au portail</span>
                   <span className="nav-user-dropdown-arrow" aria-hidden="true">→</span>
                 </a>
+              )}
+              {admin && (
+                <Link
+                  to="/portail/administration"
+                  className="nav-user-dropdown-item"
+                  onClick={() => setOpen(false)}
+                >
+                  <IconeEngrenage size={16} className="nav-user-dropdown-item-icon" />
+                  <span className="nav-user-dropdown-item-label">Administration</span>
+                  <span className="nav-user-dropdown-arrow" aria-hidden="true">→</span>
+                </Link>
               )}
               {superadmin && (
                 <Link
@@ -406,6 +418,11 @@ export default function Nav() {
                 <a href={PORTAIL_URL} className="nav-mobile-foot-link" onClick={closeMenu}>
                   Retour au portail
                 </a>
+              )}
+              {administre(user) && (
+                <Link to="/portail/administration" className="nav-mobile-foot-link" onClick={closeMenu}>
+                  Administration
+                </Link>
               )}
               {rolesDe(user).includes('superadmin') && (
                 <Link to="/portail/journal-erreurs" className="nav-mobile-foot-link" onClick={closeMenu}>

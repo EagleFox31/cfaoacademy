@@ -12,7 +12,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait.
 |---|---|---|---|---|---|---|---|
 | 1 | Sessions copiées du planning (fusion de la branche de Jennifer) | D2 | [x] | [x] | [x] | [x] | [x] |
 | 2 | Thème et navigation du portail (socle de l'interface) | D12 | [x] | [x] | [x] | [x] | [x] |
-| 3 | Écrans d'administration (référentiel, sessions, comptes, déverrouillage, journal) | D3, D4 | [x] | [x] | [ ] | [ ] | [ ] |
+| 3 | Écrans d'administration (référentiel, sessions, comptes, déverrouillage, journal) | D3, D4 | [x] | [x] | [~] | [~] | [~] |
 | 4 | Une étape = un écran | D5 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 5 | Note manquante et progression | D7, D8 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 6 | Thématiques (4 à 5 par jour) | D6 | [ ] | [ ] | [ ] | [ ] | [ ] |
@@ -21,6 +21,14 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait.
 | 9 | Petites corrections | D11 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 10 | Revue UI / UX / CX page par page | D12 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 11 | Recette R1 à R9, audit, livraison | D13 | [ ] | [ ] | [ ] | [ ] | [ ] |
+
+Tranches du point 3 (ordre décidé : 1, 2, 3, 5, puis 4) :
+
+- [x] T1 menu « Administration » et import du référentiel (essai à blanc, rapport, Appliquer)
+- [ ] T2 journal des erreurs lisible par l'administrateur du référentiel
+- [ ] T3 comptes rendus verrouillés : liste, déverrouillage, historique
+- [ ] T5 comptes (superadmin) : créer, rôles, désactiver, nouveau mot de passe
+- [ ] T4 sessions : recherche et correction
 
 Le thème du portail passe avant les écrans d'administration : ces écrans naissent directement
 dans le bon style, sans reprise.

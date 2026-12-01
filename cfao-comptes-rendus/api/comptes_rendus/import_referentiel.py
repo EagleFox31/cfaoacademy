@@ -273,16 +273,16 @@ def _grouper(lignes):
     pays_inconnus = Counter()
     for l in lignes:
         if not l["numero"] or not l["nom"] or l["debut"] is None:
-            raison = ("numero de formation absent" if not l["numero"]
-                      else "nom absent" if not l["nom"] else "date de debut absente ou illisible")
+            raison = ("numéro de formation absent" if not l["numero"]
+                      else "nom absent" if not l["nom"] else "date de début absente ou illisible")
             anomalies.append({"type": "ligne_ignoree", "session": l["numero"],
-                              "message": f"ligne {l['ligne']} ignoree : {raison}"})
+                              "message": f"ligne {l['ligne']} ignorée : {raison}"})
             continue
         trop = _trop_longues(l)
         if trop:
             for titre, n, limite in trop:
                 anomalies.append({"type": "valeur_trop_longue", "session": l["numero"][:LIMITES["numero"]],
-                                  "message": f"ligne {l['ligne']} ignoree : « {titre} » compte {n} caracteres "
+                                  "message": f"ligne {l['ligne']} ignorée : « {titre} » compte {n} caractères "
                                              f"(au plus {limite})"})
             continue
         groupes.setdefault((l["numero"], l["debut"]), []).append(l)
@@ -296,15 +296,15 @@ def _grouper(lignes):
 
         references = Counter(r["reference"] for r in rows if r["reference"])
         if not references:
-            note("reference_vide", "Reference vide : code de formation a completer")
+            note("reference_vide", "Référence vide : code de formation à compléter")
         elif len({normaliser(r) for r in references}) > 1:
-            note("references_multiples", "plusieurs references pour la meme session : "
+            note("references_multiples", "plusieurs références pour la même session : "
                  + ", ".join(sorted(references)))
         reference = _frequent([r["reference"] for r in rows])
 
         libelles = {normaliser(r["designation"]): r["designation"] for r in rows if r["designation"]}
         if len(libelles) > 1:
-            note("libelles_multiples", "deux libelles pour la meme session : "
+            note("libelles_multiples", "deux libellés pour la même session : "
                  + " / ".join(sorted(libelles.values())))
         designation = _frequent([r["designation"] for r in rows])
 
@@ -332,7 +332,7 @@ def _grouper(lignes):
                 vus.add(normaliser(a))
                 if len(a) > LIMITE_ANIMATEUR:
                     note("valeur_trop_longue", f"ligne {r['ligne']} : « {_TITRES['animateurs']} » : un nom compte "
-                         f"{len(a)} caracteres (au plus {LIMITE_ANIMATEUR}) : animateur ignore")
+                         f"{len(a)} caractères (au plus {LIMITE_ANIMATEUR}) : animateur ignoré")
                     continue
                 animateurs.append(a)
 
@@ -356,7 +356,7 @@ def _grouper(lignes):
         })
     for pays, n in sorted(pays_inconnus.items()):
         anomalies.append({"type": "pays_inconnu", "session": "",
-                          "message": f"pays inconnu « {pays} » ({n} ligne{'s' if n > 1 else ''}) : garde tel quel"})
+                          "message": f"pays inconnu « {pays} » ({n} ligne{'s' if n > 1 else ''}) : gardé tel quel"})
     return sessions, anomalies
 
 
@@ -423,8 +423,8 @@ def _executer(lignes, ecrire, nom_fichier=""):
                         and formation.code not in libelles_signales:
                     libelles_signales.add(formation.code)
                     anomalies.append({"type": "libelle_different", "session": g["etiquette"],
-                                      "message": f"formation {formation.code} : libelle du fichier « {g['designation']} » "
-                                                 f"different de celui du referentiel « {formation.libelle} » (non modifie)"})
+                                      "message": f"formation {formation.code} : libellé du fichier « {g['designation']} » "
+                                                 f"différent de celui du référentiel « {formation.libelle} » (non modifié)"})
                 if ecrire and ((not formation.libelle and g["designation"]) or (not formation.marque and g["marque"])):
                     formation.libelle = formation.libelle or g["designation"]
                     formation.marque = formation.marque or g["marque"]
@@ -448,7 +448,7 @@ def _executer(lignes, ecrire, nom_fichier=""):
                 diff = False
                 anomalies.append({"type": "session_du_planning", "session": g["etiquette"],
                                   "message": f"session {g['numero']} tenue par le planning : formation, dates, "
-                                             "lieu et animateurs non modifies"})
+                                             "lieu et animateurs non modifiés"})
             etat = "a_mettre_a_jour" if diff else "inchangee"
             if diff and ecrire:
                 for k, v in voulu.items():
@@ -482,7 +482,7 @@ def _executer(lignes, ecrire, nom_fichier=""):
             if cle not in g["stagiaires"]:
                 anomalies.append({"type": "stagiaire_absent_du_fichier", "session": g["etiquette"],
                                   "message": f"{insc.stagiaire.nom} {insc.stagiaire.prenom} ({insc.stagiaire.pays or 'pays vide'}) "
-                                             "inscrit en base mais absent du fichier : conserve"})
+                                             "inscrit en base mais absent du fichier : conservé"})
 
         # Animations
         animations = {normaliser(a.nom_fichier): a for a in Animation.objects.filter(session=session)} \

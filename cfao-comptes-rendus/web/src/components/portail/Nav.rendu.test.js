@@ -30,6 +30,15 @@ describe('barre du haut : rendu', () => {
     expect(await rendre(compte(['admin_referentiel']))).not.toContain('Journal des erreurs')
   })
 
+  it("ouvre l'administration à admin_referentiel et au superadmin seulement", async () => {
+    for (const roles of [['admin_referentiel'], ['superadmin']]) {
+      expect(await rendre(compte(roles))).toContain('href="/portail/administration"')
+    }
+    for (const roles of [['trainer'], ['lecteur_cr'], ['ki']]) {
+      expect(await rendre(compte(roles))).not.toContain('/portail/administration')
+    }
+  })
+
   it('ne montre « Retour au portail » que si son adresse est fournie', async () => {
     expect(await rendre(compte(['trainer']))).not.toContain('Retour au portail')
     const html = await rendre(compte(['trainer']), { portail: 'https://portail.example' })

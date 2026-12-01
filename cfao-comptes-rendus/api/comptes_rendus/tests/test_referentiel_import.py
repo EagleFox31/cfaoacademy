@@ -218,16 +218,17 @@ def test_le_fichier_est_obligatoire(client, pdp_fidele):
     assert client("adm").post(URL, {"appliquer": "1"}, format="multipart").status_code == 400
 
 
-@pytest.mark.parametrize("identifiant", ["f-a", "tech", "lect", "f-c"])
-def test_seul_l_administrateur_du_referentiel_importe(client, pdp_fidele, excel, identifiant):
+@pytest.mark.parametrize("identifiant", ["f-a", "lect", "f-c"])
+def test_seul_l_administration_importe(client, pdp_fidele, excel, identifiant):
     r = envoyer(client(identifiant), excel(), appliquer=True)
     assert r.status_code == 403
     assert not Session.objects.exists() and not ImportReferentiel.objects.exists()
     assert pdp_fidele.demandes[-1]["kind"] == "referentiel" and pdp_fidele.demandes[-1]["action"] == "importer"
 
 
-def test_l_administrateur_du_referentiel_importe(client, pdp_fidele, excel):
-    assert envoyer(client("adm"), excel()).status_code == 200
+@pytest.mark.parametrize("identifiant", ["adm", "tech"])
+def test_l_administration_importe(client, pdp_fidele, excel, identifiant):
+    assert envoyer(client(identifiant), excel()).status_code == 200
 
 
 def test_la_commande_importer_est_un_essai_par_defaut(db, profils_referentiel, excel, tmp_path):
@@ -376,7 +377,7 @@ def test_une_valeur_trop_longue_est_signalee_et_la_ligne_ignoree(db, excel, prof
     applique = imp.appliquer(lignes, auteur="test", nom_fichier="f.xlsx")
     for rapport in (essai, applique):
         trop = [a for a in rapport["anomalies"] if a["type"] == "valeur_trop_longue"]
-        assert len(trop) == 1 and f"ligne {numero_de_ligne} ignoree" in trop[0]["message"]
+        assert len(trop) == 1 and f"ligne {numero_de_ligne} ignorée" in trop[0]["message"]
         assert str(imp.LIMITES[champ] + 1) in trop[0]["message"]
         assert rapport["sessions_a_creer"] == 1
     assert comptes(essai) == comptes(applique)
