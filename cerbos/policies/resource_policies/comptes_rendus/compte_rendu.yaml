@@ -39,7 +39,10 @@ resourcePolicy:
 
     # Administrateur du referentiel : libere a la main le verrou d'un compte
     # rendu partage (trace dans l'historique). Il n'y ecrit pas.
-    - actions: ["deverrouiller"]
+    # Il voit la liste des comptes rendus partages et leur historique resume
+    # (session, formateurs, verrou, rubriques), jamais leur contenu.
+    # `superviser` est sans condition : c'est la vue qui ne retient que les partages.
+    - actions: ["deverrouiller", "superviser"]
       effect: EFFECT_ALLOW
       roles: ["admin_referentiel"]
 

@@ -41,6 +41,10 @@ principals:
     id: s-1
     roles: ["superadmin"]
     attr: { scopeNode: "" }
+  sans_role:
+    id: u-0
+    roles: ["user"]
+    attr: { scopeNode: "" }
 
 resources:
   a_lui:
@@ -209,3 +213,55 @@ tests:
       - principal: apprenant
         resource: partage
         actions: { deverrouiller: EFFECT_DENY }
+
+  - name: l'administrateur du referentiel supervise les comptes rendus partages, sans les lire
+    input:
+      principals: ["admin_referentiel", "superadmin"]
+      resources: ["partage"]
+      actions: ["superviser", "read", "list"]
+    expected:
+      - principal: admin_referentiel
+        resource: partage
+        actions: { superviser: EFFECT_ALLOW, read: EFFECT_DENY, list: EFFECT_DENY }
+      - principal: superadmin
+        resource: partage
+        actions: { superviser: EFFECT_ALLOW, read: EFFECT_ALLOW, list: EFFECT_ALLOW }
+
+  - name: NEGATIF ni formateur, meme de la session, ni apprenant ne supervisent
+    input:
+      principals: ["formateur", "autre_formateur", "apprenant", "chef_atelier"]
+      resources: ["partage"]
+      actions: ["superviser"]
+    expected:
+      - principal: formateur
+        resource: partage
+        actions: { superviser: EFFECT_DENY }
+      - principal: autre_formateur
+        resource: partage
+        actions: { superviser: EFFECT_DENY }
+      - principal: apprenant
+        resource: partage
+        actions: { superviser: EFFECT_DENY }
+      - principal: chef_atelier
+        resource: partage
+        actions: { superviser: EFFECT_DENY }
+
+  - name: NEGATIF un compte sans role ne supervise pas
+    input:
+      principals: ["sans_role"]
+      resources: ["partage"]
+      actions: ["superviser"]
+    expected:
+      - principal: sans_role
+        resource: partage
+        actions: { superviser: EFFECT_DENY }
+
+  - name: superviser ne depend pas du partage (le service ne liste que les partages)
+    input:
+      principals: ["admin_referentiel"]
+      resources: ["a_lui"]
+      actions: ["superviser", "read"]
+    expected:
+      - principal: admin_referentiel
+        resource: a_lui
+        actions: { superviser: EFFECT_ALLOW, read: EFFECT_DENY }

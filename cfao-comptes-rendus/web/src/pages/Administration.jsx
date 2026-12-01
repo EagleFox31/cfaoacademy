@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSiteEffects from '../hooks/useSiteEffects'
@@ -7,6 +7,10 @@ import { administre } from '../utils/roles'
 import {
   ETATS_SESSION, TAILLE_MAX, chiffresRapport, importerReferentiel, libelleAnomalie, rienAChanger,
 } from '../utils/importReferentiel'
+import {
+  deverrouiller, filtrer, lireComptesRendus, lireHistoriqueAdmin, texteSession, texteVerrou,
+} from '../utils/comptesRendusAdmin'
+import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import '../styles/compte-rendu.css'
 
 const jour = iso => new Date(iso).toLocaleDateString('fr-FR')
@@ -51,6 +55,7 @@ export default function Administration() {
                   Ouvrir le journal
                 </Link>
               </div>
+              <ComptesRendusPartages />
             </>
           ) : (
             <div className="cr-panel"><p className="cr-panel-hint">Accès réservé à l’administration.</p></div>
@@ -200,6 +205,129 @@ export function ImportReferentiel() {
             )}
           </div>
         </div>
+      )}
+    </div>
+  )
+}
+
+const quand = iso => {
+  const d = iso ? new Date(iso) : null
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : ''
+}
+
+/**
+ * Les comptes rendus partagés (D3, choix A) : session, formateurs, verrou,
+ * historique résumé. Jamais le contenu. « Déverrouiller » rend la main
+ * quand un formateur a laissé son compte rendu ouvert.
+ */
+export function ComptesRendusPartages() {
+  // `undefined` : chargement ; `null` : refusé ; `false` : erreur.
+  const [liste, setListe] = useState(undefined)
+  const [recherche, setRecherche] = useState('')
+  const [historique, setHistorique] = useState(null)
+  const [enCours, setEnCours] = useState('')
+  const [message, setMessage] = useState('')
+
+  const charger = useCallback(() => {
+    lireComptesRendus().then(setListe).catch(() => setListe(false))
+  }, [])
+  useEffect(() => { charger() }, [charger])
+
+  const liberer = async c => {
+    const qui = c.verrou?.detenteurNom || 'le formateur'
+    if (!window.confirm(`Déverrouiller le compte rendu ${c.session?.numero || ''} ? ${qui} perdra la main ; ses modifications déjà enregistrées sont conservées.`)) return
+    setEnCours(c.ident)
+    setMessage('')
+    try {
+      await deverrouiller(c.ident)
+      setMessage(`Compte rendu ${c.session?.numero || ''} déverrouillé.`)
+      charger()
+    } catch {
+      setMessage('Le déverrouillage a échoué. Réessayez.')
+    } finally {
+      setEnCours('')
+    }
+  }
+
+  if (liste === null) return null
+  const visibles = Array.isArray(liste) ? filtrer(liste, recherche) : []
+  const verrouilles = Array.isArray(liste) ? liste.filter(c => c.verrou && !c.verrou.libre).length : 0
+
+  return (
+    <div className="cr-panel">
+      <div className="cr-panel-head">
+        <h2 className="cr-panel-title">Comptes rendus partagés</h2>
+        <p className="cr-panel-hint">
+          Qui travaille sur quel compte rendu, et ce qui a été modifié. Le contenu reste réservé aux formateurs.
+        </p>
+      </div>
+
+      {liste === undefined && <p className="cr-panel-hint" role="status">Chargement…</p>}
+      {liste === false && (
+        <div role="alert">
+          <p className="cr-admin-alerte">La liste ne se charge pas.</p>
+          <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit" onClick={charger}>Réessayer</button>
+        </div>
+      )}
+      {Array.isArray(liste) && liste.length === 0 && (
+        <p className="cr-panel-hint">Aucun compte rendu partagé pour l’instant.</p>
+      )}
+      {Array.isArray(liste) && liste.length > 0 && (
+        <>
+          <div className="cr-admin-cr-outils">
+            <label className="cr-admin-fichier">
+              Rechercher (session, formation, formateur)
+              <input type="search" value={recherche} onChange={e => setRecherche(e.target.value)} />
+            </label>
+            <p className="cr-panel-hint">
+              {liste.length} compte{liste.length > 1 ? 's' : ''} rendu{liste.length > 1 ? 's' : ''}
+              {verrouilles ? ` · ${verrouilles} en cours de modification` : ''}
+            </p>
+          </div>
+          <p className="cr-panel-hint" role="status" aria-live="polite">{message}</p>
+          <div className="cr-table-wrap">
+            <table className="cr-journal">
+              <thead>
+                <tr>
+                  <th scope="col">Session</th>
+                  <th scope="col">Formateurs</th>
+                  <th scope="col">Dernière modification</th>
+                  <th scope="col">En cours de modification par</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.map(c => (
+                  <tr key={c.ident}>
+                    <td>{texteSession(c.session)}</td>
+                    <td>{(c.formateurs || []).join(', ') || c.auteur}</td>
+                    <td>{quand(c.modifieLe)}</td>
+                    <td>{texteVerrou(c.verrou)}</td>
+                    <td className="cr-admin-cr-actions">
+                      <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit"
+                        onClick={() => setHistorique(c.ident)}>
+                        Historique
+                      </button>
+                      {c.verrou && !c.verrou.libre && (
+                        <button type="button" className="cr-btn cr-btn--primary cr-btn--petit"
+                          disabled={enCours === c.ident} onClick={() => liberer(c)}>
+                          {enCours === c.ident ? 'Déverrouillage…' : 'Déverrouiller'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {visibles.length === 0 && (
+                  <tr><td colSpan={5}>Aucun compte rendu ne correspond à la recherche.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {historique && (
+        <PanneauHistorique id={historique} charger={lireHistoriqueAdmin} onFermer={() => setHistorique(null)} />
       )}
     </div>
   )

@@ -26,7 +26,7 @@ Tranches du point 3 (ordre décidé : 1, 2, 3, 5, puis 4) :
 
 - [x] T1 menu « Administration » et import du référentiel (essai à blanc, rapport, Appliquer)
 - [x] T2 journal des erreurs lisible par l'administrateur du référentiel
-- [ ] T3 comptes rendus verrouillés : liste, déverrouillage, historique
+- [x] T3 comptes rendus verrouillés : liste, déverrouillage, historique
 - [ ] T5 comptes (superadmin) : créer, rôles, désactiver, nouveau mot de passe
 - [ ] T4 sessions : recherche et correction
 

@@ -34,11 +34,11 @@ tests:
     input:
       principals: ["lecteur"]
       resources: ["d_un_formateur"]
-      actions: ["create", "update", "delete", "deverrouiller", "share"]
+      actions: ["create", "update", "delete", "deverrouiller", "superviser", "share"]
     expected:
       - principal: lecteur
         resource: d_un_formateur
-        actions: { create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY, deverrouiller: EFFECT_DENY, share: EFFECT_DENY }
+        actions: { create: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY, deverrouiller: EFFECT_DENY, superviser: EFFECT_DENY, share: EFFECT_DENY }
 
   - name: le formateur garde ses droits sur ses comptes rendus
     input:

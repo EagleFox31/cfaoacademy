@@ -110,7 +110,7 @@ def regles_cerbos(principal, resource, action):
             return True
         if action in ("read", "list") and "lecteur_cr" in roles:
             return True
-        if action == "deverrouiller":
+        if action in ("deverrouiller", "superviser"):
             return "admin_referentiel" in roles
         if action not in ("read", "update", "delete") or not roles & set(FORMATEURS):
             return False

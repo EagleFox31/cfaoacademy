@@ -117,7 +117,11 @@ function quand(iso) {
     : ''
 }
 
-export default function PanneauHistorique({ id, onFermer }) {
+/**
+ * `charger` : la source de l'historique ; l'administration passe la sienne
+ * (resume sans contenu), le formateur garde celle de son compte rendu.
+ */
+export default function PanneauHistorique({ id, onFermer, charger = chargerHistorique }) {
   // `null` : le serveur ne repond pas.
   const [liste, setListe] = useState(undefined)
   const [essai, setEssai] = useState(0)
@@ -127,11 +131,11 @@ export default function PanneauHistorique({ id, onFermer }) {
   useEffect(() => {
     let actif = true
     setListe(undefined)
-    chargerHistorique(id)
+    charger(id)
       .then(l => { if (actif) setListe(l) })
       .catch(() => { if (actif) setListe(null) })
     return () => { actif = false }
-  }, [id, essai])
+  }, [id, essai, charger])
 
   // Le focus va au titre : le lecteur d'ecran annonce le panneau. A la
   // fermeture, il retourne a ce qui l'avait ouvert (le bouton « Historique »).

@@ -93,6 +93,10 @@ def _voit_tout(request):
     return "superadmin" in (request.user.roles or [])
 
 
+def _administre(request):
+    return bool({"admin_referentiel", "superadmin"} & set(request.user.roles or []))
+
+
 def _lit_tout(request):
     """Equipe technique et lecteurs des comptes rendus : lisent ceux de tous
     les formateurs (liste, contenu, photos). Le lecteur n'ecrit jamais :
@@ -243,14 +247,15 @@ def _nom_de_profil(p):
     return f"{(p or {}).get('firstName') or ''} {(p or {}).get('lastName') or ''}".strip()
 
 
-def _noms_formateurs(b, profils, originaux=None):
+def _noms_formateurs(b, profils, originaux=None, sans_contenu=False):
     """Les formateurs d'un compte rendu, pour le filtre des listes : ceux
     de sa session, a defaut son auteur, a defaut le formateur saisi.
     Une seule forme par personne : le nom de son profil des qu'il est
     connu, celui du planning sinon (sans quoi le filtre la montrerait deux
     fois). `profils` : les profils locaux par id, lus une fois par requete ;
     `originaux` : pour la copie de l'equipe technique, qui ne se rattache
-    pas, la session de l'original du meme id."""
+    pas, la session de l'original du meme id. `sans_contenu` : jamais le
+    formateur saisi (vue d'administration, qui ne lit pas le contenu)."""
     session = b.session if b.session_id else (originaux or {}).get(b.ident)
     if session is not None:
         noms = [_nom_de_profil(profils.get(a.formateur_id)) or a.nom_fichier
@@ -259,7 +264,7 @@ def _noms_formateurs(b, profils, originaux=None):
         if noms:
             return noms
     nom = _nom_de_profil(profils.get(b.owner))
-    if not nom and isinstance(b.contenu, dict):
+    if not nom and not sans_contenu and isinstance(b.contenu, dict):
         nom = str(b.contenu.get("formateur") or "").strip()
     return [nom] if nom else []
 
@@ -468,7 +473,11 @@ class VerrouDetail(APIView):
             _autoriser_brouillon(request, b, "update")
             verrou.liberer(b, request.user.id)
         elif verrou.libre_ou_a(b, request.user.id):
-            _autoriser_brouillon(request, b, "read")  # deja libre : rien a faire
+            # deja libre (rendu entre-temps) : rien a faire, pour qui peut le lire ou le liberer
+            if not _administre(request):
+                _autoriser_brouillon(request, b, "read")
+            else:
+                _autoriser_brouillon(request, b, "deverrouiller")
         else:
             _autoriser_brouillon(request, b, "deverrouiller")
             verrou.liberer_a_la_main(b, request.user)
@@ -484,6 +493,66 @@ class HistoriqueDetail(APIView):
             return _erreur("introuvable", 404)
         _autoriser_brouillon(request, b, "read")
         return Response({"historique": historique.lire(b)})
+
+
+# ── Administration : comptes rendus partages (D3, choix A) ─────────────
+# L'administrateur du referentiel voit qui ecrit quoi et quand, et libere un
+# verrou ; il ne lit jamais le contenu (action Cerbos `superviser`, pas `read`).
+
+def _libelle_session(session):
+    return (session.formation.libelle if session.formation_id else "") or session.libelle_fichier
+
+
+class ComptesRendusAdmin(APIView):
+    def get(self, request):
+        """Les comptes rendus partages : session, formateurs, derniere modification, verrou ; sans contenu."""
+        _autoriser(request, COMPTE_RENDU, "*", "superviser")
+        profils = {p.get("id"): p for p in profils_locaux() if isinstance(p, dict)}
+        lignes = []
+        for b in (Brouillon.objects.filter(session__isnull=False)
+                  .select_related("session__formation").prefetch_related("session__animations")):
+            s = b.session
+            lignes.append({
+                "ident": b.ident,
+                "session": {"numero": s.numero, "libelle": _libelle_session(s),
+                            "debut": s.debut.isoformat(), "fin": s.fin.isoformat()},
+                "auteur": _nom_de_profil(profils.get(b.owner)) or "Auteur inconnu",
+                "formateurs": _noms_formateurs(b, profils, sans_contenu=True),
+                "modifieLe": b.modifie_le,
+                "verrou": verrou.etat(b, request.user.id),
+            })
+        # Les verrouilles d'abord, puis les plus recemment modifies.
+        lignes.sort(key=lambda x: x["modifieLe"] or "", reverse=True)
+        lignes.sort(key=lambda x: x["verrou"]["libre"])
+        return Response({"comptesRendus": lignes})
+
+
+def _categorie_rubrique(chemin):
+    """La rubrique, sans ce qui identifie une personne ou une photo :
+    `textes.fiche-<stagiaire>.appreciation` -> `textes.fiche-stagiaire`,
+    `legendes.<photo>` -> `legendes` ; `jours.<n>` garde son numero."""
+    seg = str(chemin or "").split(".")
+    if seg[0] == "textes" and len(seg) > 1:
+        return "textes.fiche-stagiaire" if seg[1].startswith("fiche-") else f"textes.{seg[1]}"
+    if seg[0] == "jours" and len(seg) > 1 and seg[1].isdigit():
+        return f"jours.{seg[1]}"
+    return seg[0]
+
+
+class HistoriqueAdmin(APIView):
+    """L'historique d'un compte rendu partage, resume : qui, quand, quelles rubriques ; ni avant ni apres."""
+
+    def get(self, request, ident):
+        # Le droit d'abord : sans lui, pas de difference entre « existe » et « n'existe pas ».
+        _autoriser(request, COMPTE_RENDU, "*", "superviser")
+        b = Brouillon.objects.filter(ident=ident, session__isnull=False).first() if stockage.valide(ident) else None
+        if not b:
+            return _erreur("introuvable", 404)
+        _autoriser_brouillon(request, b, "superviser")
+        return Response({"historique": [
+            {"revision": h["revision"], "auteurNom": h["auteurNom"], "le": h["le"],
+             "rubriques": list(dict.fromkeys(_categorie_rubrique(r) for r in h["rubriques"]))}
+            for h in historique.lire(b)]})
 
 
 # ── Photos ─────────────────────────────────────────────────────────────
