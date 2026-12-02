@@ -500,6 +500,7 @@ def reimposer(contenu, session):
         "lieu": session.lieu,
         "pays": session.pays,
         "nbJours": jours_retenus(session),
+        "numeroSession": session.numero,
     })
     participants = contenu.get("participants", [])
     if not isinstance(participants, list):

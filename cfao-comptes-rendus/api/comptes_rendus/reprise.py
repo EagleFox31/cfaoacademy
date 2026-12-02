@@ -113,6 +113,7 @@ def appliquer(lignes):
             if ligne["decision"] == RATTACHE:
                 session = referentiel._sessions().get(pk=ligne["session"])
                 contenu["sessionId"] = str(session.pk)
+                contenu["numeroSession"] = session.numero
             else:
                 session = None
                 contenu["horsReferentiel"] = True
@@ -136,6 +137,7 @@ def annuler(lignes):
                     contenu.pop("sessionId", None)
                 else:
                     contenu["sessionId"] = ligne["ancienSessionId"]
+                contenu.pop("numeroSession", None)
             elif ligne["decision"] == HORS and contenu.get("horsReferentiel"):
                 contenu.pop("horsReferentiel", None)
                 contenu.pop("horsReferentielMotif", None)

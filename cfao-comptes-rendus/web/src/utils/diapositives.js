@@ -421,6 +421,15 @@ function motsCertification(b) {
 }
 
 /**
+ * Titre des fiches individuelles : le nom du stagiaire, suivi du numero de
+ * la session quand le compte rendu en a un (D11).
+ */
+function nomEtSession(p, b) {
+  const nom = `${p.prenom || ''} ${p.nom || ''}`.trim()
+  return b?.numeroSession ? `${nom} · session ${b.numeroSession}` : nom
+}
+
+/**
  * Les drapeaux d'une fiche de certification (diapositive 26).
  *
  * Le tableau suit les rapports de reference : la filiale en tete, une
@@ -441,12 +450,12 @@ function drapeauxDeFicheCertification(b, page) {
   const texte = v => (v == null ? '' : String(v).replace('.', ','))
   const niveau = niveauDe(b)
   return {
-    '{nom_complet}': `${p.prenom || ''} ${p.nom || ''}`.trim(),
+    '{nom_complet}': nomEtSession(p, b),
     '{niveau}': niveau || VIDE,
     '{filiale}': ['CFAO MOBILITY', p.pays || b.pays].filter(Boolean).join(' ').toUpperCase(),
     '{total_points}': c.complet ? texte(c.total) : '',
     '{total_max}': texte(c.max),
-    '{pourcentage}': c.pourcentage == null ? '' : String(Math.round(c.pourcentage)),
+    '{pourcentage}': c.pourcentage == null ? '' : texte(c.pourcentage),
     '{modules_requis}': texte(e.requis),
     '{modules_valides}': texte(e.valides),
     '{taux_participation}': texte(e.taux),
@@ -568,7 +577,7 @@ function drapeauxDeFiche(brouillon, page) {
   const p = (brouillon?.participants || []).find(x => String(x.id) === id)
   const t = brouillon?.textes || {}
   return {
-    '{nom_complet}': p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '',
+    '{nom_complet}': p ? nomEtSession(p, brouillon) : '',
     '{appréciation_formation_accueil}': t[`${cle}.appreciation`] || '',
     // Les tableaux et graphiques de la fiche : les chiffres du stagiaire,
     // pas ceux du groupe.

@@ -50,6 +50,7 @@ export function depuisSession(s) {
     sessionId: String(s.id),
     intitule: s.moduleFormation,
     codeFormation: s.codeFormation,
+    numeroSession: s.codeSession || '',
     marque: s.marque,
     lieu: s.lieu,
     pays: s.paysHote,

@@ -44,7 +44,7 @@ describe('depuisSession (referentiel)', () => {
 
   it('recopie l\'identite de la session', () => {
     expect(b).toMatchObject({
-      sessionId: '42', intitule: 'Diagnostic moteur', codeFormation: 'SAV-01', marque: 'Toyota',
+      sessionId: '42', intitule: 'Diagnostic moteur', codeFormation: 'SAV-01', numeroSession: 'SES-042', marque: 'Toyota',
       lieu: 'Douala', pays: 'Cameroun', debut: '2026-03-02', fin: '2026-03-04', seuil: 70,
     })
     expect(typeof b.sessionId).toBe('string')

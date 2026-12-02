@@ -23,12 +23,18 @@ const fiche = { cle: 'fiche-c1' }
 describe('fiche individuelle de certification', () => {
   const v = valeursDrapeaux(brouillon, null, {}, fiche, {})
 
-  it('porte la filiale, le total et le pourcentage arrondi', () => {
+  it('porte la filiale, le total et le pourcentage au dixieme', () => {
     expect(v['{filiale}']).toBe('CFAO MOBILITY CAMEROUN')
     expect(v['{total_points}']).toBe('193')
     expect(v['{total_max}']).toBe('300')
-    expect(v['{pourcentage}']).toBe('64')
+    expect(v['{pourcentage}']).toBe('64,3')
     expect(v['{resultat_pratique}']).toBe(ECHOUE)
+  })
+
+  it('ajoute le numero de session au nom quand le compte rendu en a un', () => {
+    expect(v['{nom_complet}']).not.toContain('session')
+    const w = valeursDrapeaux({ ...brouillon, numeroSession: 'M116-2026' }, null, {}, fiche, {})
+    expect(w['{nom_complet}']).toMatch(/ · session M116-2026$/)
   })
 
   it('ecrit les notes decimales a la francaise', () => {

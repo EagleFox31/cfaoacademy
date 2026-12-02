@@ -333,7 +333,11 @@ class BrouillonDetail(APIView):
         if not b:
             return _erreur("introuvable", 404)
         _autoriser_brouillon(request, b, "read")
-        return Response(b.contenu)
+        contenu = b.contenu
+        # Lie avant D11 : le numero de session est fourni a la lecture, sans reecrire.
+        if b.session_id and isinstance(contenu, dict) and not contenu.get("numeroSession"):
+            contenu = {**contenu, "numeroSession": b.session.numero}
+        return Response(contenu)
 
     def put(self, request, ident):
         if not stockage.valide(ident) or not isinstance(request.data, dict):

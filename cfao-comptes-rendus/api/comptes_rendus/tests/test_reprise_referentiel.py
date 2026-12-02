@@ -33,6 +33,7 @@ def test_appliquer_rattache_en_gardant_auteur_statut_et_contenu(referentiel):
     b.refresh_from_db()
     s = referentiel["S-2601"]
     assert b.session_id == s.pk and b.contenu["sessionId"] == str(s.pk)
+    assert b.contenu["numeroSession"] == "S-2601"
     assert b.owner == "f-a"
     assert b.contenu["termineLe"] == "2026-02-05T10:00:00.000Z"
     assert b.contenu["textes"] == {"bilan": "Texte du formateur"}
@@ -108,6 +109,7 @@ def test_la_commande_enregistre_le_rapport_et_l_annulation_remet_l_etat(referent
     b.refresh_from_db()
     h.refresh_from_db()
     assert b.session_id is None and b.contenu["sessionId"] == "s-demo-1"
+    assert "numeroSession" not in b.contenu
     assert "horsReferentiel" not in h.contenu
 
 
@@ -120,3 +122,11 @@ def test_la_copie_perimee_d_un_poste_cede_la_place_a_la_version_rattachee(client
     assert r.status_code == 409
     assert r.json()["brouillon"]["sessionId"] == str(referentiel["S-2601"].pk)
 
+
+def test_un_compte_rendu_lie_avant_d11_recoit_son_numero_a_la_lecture(client, pdp_fidele, referentiel):
+    s = referentiel["S-2601"]
+    Brouillon.objects.create(owner="f-a", ident="lie", contenu={"sessionId": str(s.pk), "revision": 1},
+                             modifie_le="2026-03-01", session=s)
+    r = client("f-a").get("/cr-donnees/brouillons/lie")
+    assert r.status_code == 200 and r.json()["numeroSession"] == "S-2601"
+    assert "numeroSession" not in Brouillon.objects.get(ident="lie").contenu
