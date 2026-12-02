@@ -3771,6 +3771,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 /* La page de fin prend la hauteur de son contenu, pas celle de l'ecran. */
 .cr-assistant .cr-panel.cr-fin { flex: 0 1 auto; }
 .cr-fin-fichier { margin: 20px 0 0; font-size: 14px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+.cr-fin-echec { color: var(--warn-ink); }
 .cr-fin .cr-proposition { max-width: 520px; margin: 20px 0 0; }
 .cr-fin > :nth-last-child(2) { margin-bottom: 26px; }
 .cr-fin .cr-fin-actions { margin-top: auto; justify-content: flex-end; }

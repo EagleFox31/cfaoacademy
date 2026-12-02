@@ -867,13 +867,11 @@ def poser_vignette(pptx, image):
             out.writestr(nom, donnees)
 
 
-def rapport(pages, format_='pptx'):
-    """Le rapport complet, tel que le formateur l'a vu page par page.
+def _pages_remplies(pages, rempli, numeros=None):
+    """Remplit une copie du modele par page et l'ecrit dans `rempli`.
 
-    `pages` : `[{diapo, valeurs}]`, dans l'ordre du rapport — les memes
-    que pour l'apercu de chaque page. Une diapositive du modele sert
-    plusieurs pages (un jour, une fiche par stagiaire) : chaque page en
-    recoit une copie, remplie de ses propres valeurs.
+    Renvoie les numeros des copies, dans l'ordre des pages. `numeros`
+    donne le numero imprime de chaque page (par defaut 1, 2, 3...).
     """
     with zipfile.ZipFile(MODELE) as z:
         contenus = {n: z.read(n) for n in z.namelist()}
@@ -891,18 +889,70 @@ def rapport(pages, format_='pptx'):
         if poses:
             poser_photos(contenus, nom, poses)
         xml = mise_en_page.ajuster(contenus[nom].decode('utf-8'), imposes)
-        contenus[nom] = mise_en_page.numeroter(xml, rang + 1).encode('utf-8')
+        imprime = numeros[rang] if numeros else rang + 1
+        contenus[nom] = mise_en_page.numeroter(xml, imprime).encode('utf-8')
         a_rafraichir.append((nom, valeurs.get('@classeurs') or {}))
         copies.append(copie)
     # Les graphiques de toutes les pages, en un seul passage.
     classeurs.rafraichir_pages(contenus, a_rafraichir, SOFFICE, PROFIL, CACHE)
 
+    with zipfile.ZipFile(rempli, 'w', zipfile.ZIP_DEFLATED) as out:
+        for nom, donnees in contenus.items():
+            out.writestr(nom, donnees)
+    return copies
+
+
+def nom_de_fiche(brut):
+    """`CODE_NOM_Prenom` sans caractere interdit dans un nom de fichier."""
+    nom = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', '-', str(brut or ''))
+    return re.sub(r'\s+', ' ', nom).strip(' .')[:120].strip() or 'fiche'
+
+
+def fiches_en_lot(lots):
+    """Les fiches individuelles, un PowerPoint par stagiaire, dans un .zip (D9).
+
+    `lots` : `[{nom, pages: [{diapo, valeurs}]}]`, un lot par stagiaire.
+    Toutes les fiches sont remplies en un seul passage (un seul
+    LibreOffice pour les graphiques), puis chacune est composee seule.
+    """
+    lots = [l for l in lots if l.get('pages')]
+    pages = [p for l in lots for p in l['pages']]
+    numeros = [i + 1 for l in lots for i in range(len(l['pages']))]
+    travail = Path(tempfile.mkdtemp(prefix='cr-lot-'))
+    try:
+        rempli = travail / 'rempli.pptx'
+        copies = _pages_remplies(pages, rempli, numeros)
+        final = _fichier_rapport('zip')
+        pris, debut = set(), 0
+        with zipfile.ZipFile(final, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for rang, lot in enumerate(lots):
+                fin = debut + len(lot['pages'])
+                sortie = travail / f'fiche-{rang}.pptx'
+                composer(str(rempli), str(sortie), copies[debut:fin])
+                debut = fin
+                nom, n = nom_de_fiche(lot.get('nom')), 2
+                base = nom
+                while nom.lower() in pris:
+                    nom, n = f'{base} ({n})', n + 1
+                pris.add(nom.lower())
+                archive.write(sortie, f'{nom}.pptx')
+        return final
+    finally:
+        shutil.rmtree(travail, ignore_errors=True)
+
+
+def rapport(pages, format_='pptx'):
+    """Le rapport complet, tel que le formateur l'a vu page par page.
+
+    `pages` : `[{diapo, valeurs}]`, dans l'ordre du rapport — les memes
+    que pour l'apercu de chaque page. Une diapositive du modele sert
+    plusieurs pages (un jour, une fiche par stagiaire) : chaque page en
+    recoit une copie, remplie de ses propres valeurs.
+    """
     travail = Path(tempfile.mkdtemp(prefix='cr-rapport-'))
     try:
         rempli = travail / 'rempli.pptx'
-        with zipfile.ZipFile(rempli, 'w', zipfile.ZIP_DEFLATED) as out:
-            for nom, donnees in contenus.items():
-                out.writestr(nom, donnees)
+        copies = _pages_remplies(pages, rempli)
         sortie = travail / 'rapport.pptx'
         composer(str(rempli), str(sortie), copies)
         if format_ != 'pptx':

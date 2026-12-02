@@ -16,7 +16,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait.
 | 4 | Une étape = un écran | D5 | [x] | [x] | [x] | [x] | [x] |
 | 5 | Note manquante et progression | D7, D8 | [x] | [x] | [x] | [x] | [x] |
 | 6 | Thématiques (4 à 5 par jour) | D6 | [x] | [x] | [x] | [x] | [x] |
-| 7 | Rapports en lot (.zip) | D9 | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 7 | Rapports en lot (.zip) | D9 | [x] | [x] | [x] | [x] | [x] |
 | 8 | Reprise des anciens comptes rendus | D10 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 9 | Petites corrections | D11 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 10 | Revue UI / UX / CX page par page | D12 | [ ] | [ ] | [ ] | [ ] | [ ] |

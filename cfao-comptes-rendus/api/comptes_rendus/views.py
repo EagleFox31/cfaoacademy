@@ -41,7 +41,7 @@ from moteur import rediger
 from moteur_certification import rediger_appreciation_certification, rediger_bilan_certification
 from moteur_fiche import rediger_appreciation
 from moteur_session import rediger_acquisition, rediger_bilan, rediger_progression
-from service import CACHE, MODELE, SOFFICE, document, image_de, rapport
+from service import CACHE, MODELE, SOFFICE, document, fiches_en_lot, image_de, rapport
 
 from . import erreurs, historique, referentiel, stockage, taches, verrou
 from .models import Brouillon, Erreur, Photo, TacheRapport
@@ -676,12 +676,30 @@ class RapportLancer(APIView):
         """Lance la production du rapport ; renvoie l'identifiant a suivre."""
         _autoriser(request, RENDU, "service", "render")
         corps = _corps(request)
+        if "lots" in corps:
+            return self._fiches(request, corps)
         pages = _pages(request, corps)
         if not pages:
             return _erreur("aucune page", 400)
         tache = taches.creer(request.user.id, _format(corps))
         taches.lancer_en_fond(taches.produire, tache.id, rapport, pages, tache.format)
         return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+
+    def _fiches(self, request, corps):
+        """Les fiches individuelles, une par stagiaire, dans un .zip (D9)."""
+        brut = corps.get("lots")
+        lots = [{"nom": str(l.get("nom") or ""), "pages": _pages(request, l)}
+                for l in (brut if isinstance(brut, list) else []) if isinstance(l, dict)]
+        lots = [l for l in lots if l["pages"]]
+        if not lots:
+            return _erreur("aucune fiche", 400)
+        tache = taches.creer(request.user.id, "zip")
+        taches.lancer_en_fond(taches.produire, tache.id, _en_lot, lots, tache.format)
+        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+
+
+def _en_lot(lots, _format_):
+    return fiches_en_lot(lots)
 
 
 def nom_de_fichier(brut):

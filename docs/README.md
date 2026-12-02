@@ -55,6 +55,7 @@ Point d'entrée pour la documentation du dépôt. Les fichiers listés ci-dessou
 | [etude-fiche-anneau-jours.md](./etude-fiche-anneau-jours.md) | Étude : anneau seul et position de l’objet sur la fiche individuelle, jours ouvrés |
 | [etude-note-manquante-progression.md](./etude-note-manquante-progression.md) | Étude : note de sortie manquante (évaluation incomplète) et progression en écart sur le barème (D7, D8) |
 | [etude-thematiques.md](./etude-thematiques.md) | Étude : 4 à 5 thématiques par jour, rappel sans blocage (D6) |
+| [etude-fiches-en-lot.md](./etude-fiches-en-lot.md) | Étude : fiches individuelles PowerPoint par stagiaire, en .zip (D9) |
 | [etude-parcours-5-etapes.md](./etude-parcours-5-etapes.md) | Étude : parcours du compte rendu en cinq étapes, un écran par étape (D5) |
 | [etude-referentiel-formations.md](./etude-referentiel-formations.md) | Étude : référentiel des formations, profils, édition partagée, import Excel et reprise des comptes rendus |
 | [etude-evaluations-l0.md](./etude-evaluations-l0.md) | Étude : corrections des évaluations (lot L0) — saisie décimale, notes hors barème, seuil réglable |

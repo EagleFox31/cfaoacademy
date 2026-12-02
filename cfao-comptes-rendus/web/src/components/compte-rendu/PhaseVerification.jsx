@@ -385,7 +385,7 @@ export default function PhaseVerification({
    * telecharge le fichier. Quelques coupures pendant le suivi sont
    * tolerees ; au-dela de dix minutes, on abandonne.
    */
-  async function rapportProduit(corps) {
+  async function rapportProduit(corps, nom = nomCompteRendu(brouillon, session)) {
     const json = { 'Content-Type': 'application/json' }
     const lancement = await fetch(adresse('/apercu/rapports'), { method: 'POST', headers: json, body: JSON.stringify(corps) })
     if (!lancement.ok) throw new Error(String(lancement.status))
@@ -408,7 +408,7 @@ export default function PhaseVerification({
       if (etat === 'pret') break
       if (etat === 'echec') throw new Error('echec')
     }
-    return adresse(`/apercu/rapports/${id}/fichier?nom=${encodeURIComponent(nomCompteRendu(brouillon, session))}`)
+    return adresse(`/apercu/rapports/${id}/fichier?nom=${encodeURIComponent(nom)}`)
   }
 
   // Le document final reprend page par page ce que montrent les
@@ -445,6 +445,27 @@ export default function PhaseVerification({
     }
   }
 
+  // Les fiches individuelles, un PowerPoint par stagiaire dans un .zip
+  // (D9) : offertes une fois le compte rendu termine, lecteur compris.
+  const [fiches, setFiches] = useState('repos')
+  async function produireFiches() {
+    const code = brouillon.codeFormation || session?.codeFormation || ''
+    const lots = lotsDesFiches(pages, code, p => ({
+      diapo: diapoDe(p, brouillon),
+      valeurs: valeursDrapeaux(brouillon, session, synthese, p, refsPhotos),
+    }))
+    if (!lots.length) return
+    setFiches('production')
+    try {
+      telecharger(await rapportProduit({ lots }, `Fiches individuelles ${nomCompteRendu(brouillon, session)}`))
+      setFiches('repos')
+    } catch (e) {
+      console.error('Fiches non produites :', e)
+      signalerErreur('fiches individuelles', e, { fiches: lots.length })
+      setFiches('echec')
+    }
+  }
+
   const resteAFaire = pages.filter(p => etatPage(p, brouillon, session) === 'afaire').length
 
   // Apres le telechargement : ce qui s'est passe, ou est le fichier, et
@@ -467,6 +488,18 @@ export default function PhaseVerification({
             Télécharger à nouveau
           </button>
         </p>
+        {termine && pages.some(p => p.participant) && (
+          <p className="cr-fin-fichier">
+            Une fiche PowerPoint par stagiaire, réunies dans un seul fichier .zip :{' '}
+            <button type="button" className="cr-lien-discret" disabled={fiches === 'production'}
+              onClick={produireFiches}>
+              {fiches === 'production' ? 'Préparation des fiches…' : 'Télécharger les fiches individuelles (.zip)'}
+            </button>
+            {fiches === 'echec' && (
+              <span className="cr-fin-echec" role="alert"> Les fiches n’ont pas pu être préparées : réessayez.</span>
+            )}
+          </p>
+        )}
         {termine && !lecture && (
           <PropositionFormateur session={session}
             formateur={(brouillon.formateurs || formateursInitiaux(session))[0]} />
@@ -748,6 +781,19 @@ function chiffresSuffisants(calcul) {
  * sont pas des photos de rubrique : les portraits des formateurs et la
  * photo de groupe comptent avec elles.
  */
+/** `CODE_NOM_Prénom` : le nom de la fiche d'un stagiaire dans le .zip (D9). */
+export function nomDeFiche(code, p) {
+  return [code, (p?.nom || '').toUpperCase(), p?.prenom].map(x => (x || '').trim()).filter(Boolean).join('_')
+}
+
+/** Un lot par fiche de stagiaire : son nom et sa page, telle que l'apercu la montre. */
+export function lotsDesFiches(pages, code, pageVers) {
+  return pages
+    .filter(p => p.cle?.startsWith('fiche-') && p.participant)
+    .map(p => ({ nom: nomDeFiche(code, p.participant), pages: [pageVers(p)].filter(x => x.diapo) }))
+    .filter(l => l.pages.length)
+}
+
 export function nombreDePhotos(page, b) {
   const rubrique = page?.rubrique ? (b.photos?.[page.rubrique] || []).length : 0
   if (page?.cle !== 'participants') return rubrique
