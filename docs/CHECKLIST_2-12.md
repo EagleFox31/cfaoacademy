@@ -15,7 +15,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait.
 | 3 | Écrans d'administration (référentiel, sessions, comptes, déverrouillage, journal) | D3, D4 | [x] | [x] | [x] | [x] | [x] |
 | 4 | Une étape = un écran | D5 | [x] | [x] | [x] | [x] | [x] |
 | 5 | Note manquante et progression | D7, D8 | [x] | [x] | [x] | [x] | [x] |
-| 6 | Thématiques (4 à 5 par jour) | D6 | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 6 | Thématiques (4 à 5 par jour) | D6 | [x] | [x] | [x] | [x] | [x] |
 | 7 | Rapports en lot (.zip) | D9 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 8 | Reprise des anciens comptes rendus | D10 | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 9 | Petites corrections | D11 | [ ] | [ ] | [ ] | [ ] | [ ] |

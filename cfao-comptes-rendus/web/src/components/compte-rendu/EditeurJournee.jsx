@@ -27,6 +27,21 @@ import { casesDe, dispositionsClassees, dispositionsPour, grilleDe }
 import { srcPhoto } from '../../utils/photosService'
 
 /**
+ * Le nombre de thematiques attendues par jour (D6) : de 4 a 5. En dehors,
+ * le compteur passe en orange avec un message ; rien n'est bloque.
+ */
+export const THEMATIQUES_ATTENDUES = { min: 4, max: 5 }
+
+/** Le message d'un compte hors de l'attendu, ou null (case vide comprise). */
+export function horsAttendu(n, attendu) {
+  if (!attendu || !n || (n >= attendu.min && n <= attendu.max)) return null
+  const plage = `${attendu.min} à ${attendu.max} thématiques sont attendues par jour`
+  return n < attendu.min
+    ? `${plage} : ajoutez-en ${attendu.min - n > 1 ? 'quelques-unes' : 'une'} si la journée le permet.`
+    : `${plage} : regroupez celles qui vont ensemble si c’est possible.`
+}
+
+/**
  * Les trois rubriques du modele, dans l'ordre de la diapositive.
  *
  * `exemple` sert de texte d'invite : court, concret, tire des comptes
@@ -36,6 +51,7 @@ export const RUBRIQUES = [
   {
     cle: 'thematiques',
     titre: 'Thématiques abordées',
+    attendu: THEMATIQUES_ATTENDUES,
     exemple: 'Exemple :\nRappel théorique sur le système étudié\n'
       + 'Consultation du manuel de réparation\n'
       + 'Désassemblage et contrôle des composants',
@@ -133,16 +149,22 @@ export default function EditeurJournee({
         <div className="cr-jour-rubriques">
           {RUBRIQUES.map(r => {
             const n = retenues(contenu[r.cle])
+            const alerte = horsAttendu(n, r.attendu)
+            const aide = `cr-jour-alerte-${r.cle}`
             return (
               <label key={r.cle} className="cr-jour-rubrique">
                 <span className="cr-field-label">
                   {r.titre}
-                  <span className="cr-jour-compte">{n || ''}</span>
+                  <span className={`cr-jour-compte${alerte ? ' cr-jour-compte--hors' : ''}`}>
+                    {r.attendu && n ? `${n} / ${r.attendu.min}–${r.attendu.max}` : (n || '')}
+                  </span>
                 </span>
                 <textarea className="cr-textarea cr-jour-texte"
                   value={texteDeRubrique(contenu[r.cle])}
                   placeholder={r.exemple}
+                  aria-describedby={alerte ? aide : undefined}
                   onChange={e => majRubrique(r.cle, e.target.value)} />
+                {alerte && <span id={aide} className="cr-jour-alerte" role="status">{alerte}</span>}
               </label>
             )
           })}

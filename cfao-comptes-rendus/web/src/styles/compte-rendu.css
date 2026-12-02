@@ -2460,6 +2460,17 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   color: var(--ink-3, #6b7280);
   font-variant-numeric: tabular-nums;
 }
+.cr-jour-compte--hors {
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--warn-ink, #7a4b00);
+  background: var(--warn-bg, rgba(255, 176, 32, 0.14));
+}
+.cr-jour-alerte {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--warn-ink, #7a4b00);
+}
 .cr-jour-texte {
   flex: 1;
   min-height: 66px;
