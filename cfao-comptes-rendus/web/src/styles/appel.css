@@ -100,3 +100,7 @@
   .cr-appel-choix { grid-template-columns: repeat(4, auto); }
   .cr-appel-bouton { padding: 8px 14px; }
 }
+
+/* Dans l'etape « Journees » du compte rendu : la barre suit la liste au lieu de couvrir l'editeur. */
+.cr-assistant .cr-panel.cr-appel-panneau--integre { box-shadow: none; border: 0; padding: 0; }
+.cr-appel-barre--integree { position: static; z-index: auto; background: none; border-top: 1px solid var(--rule); padding: 12px 0 0; margin-top: 4px; }

@@ -28,6 +28,8 @@ import { estCertification, calculerCertification, libelleModule } from '../../ut
 import { candidatPourMoteur, donneesCertification, statutElearning }
   from '../../utils/remarquesCertification'
 import { adresse } from '../../lib/adresse'
+import { estSessionReferentiel } from '../../utils/brouillonSession'
+import { jourDAppel, lireJours } from '../../utils/appelQuotidien'
 
 /**
  * Phase 4 — l'edition du rapport.
@@ -114,8 +116,35 @@ const SOUS_ENSEMBLES = {
 }
 
 export default function PhaseVerification({
-  brouillon, maj, session, synthese, onTerminer, seulement,
+  brouillon, maj, session, synthese, onTerminer, seulement, onAppel,
 }) {
+  // L'appel de chaque journee, pour un compte rendu lie au referentiel :
+  // la page `jour-N` porte l'appel du N-ieme jour d'appel de la session.
+  const seuleLecture = useLectureSeule()
+  const sessionAppel = !seuleLecture && !brouillon.manuel && estSessionReferentiel(brouillon.sessionId)
+    ? String(brouillon.sessionId) : null
+  const [joursAppel, setJoursAppel] = useState({})
+  const [relanceAppel, setRelanceAppel] = useState(0)
+  useEffect(() => {
+    if (!sessionAppel) return undefined
+    let actif = true
+    lireJours(sessionAppel)
+      .then(jours => { if (actif) setJoursAppel({ session: sessionAppel, jours }) })
+      .catch(e => {
+        if (!actif) return
+        // Une relecture qui echoue garde les jours deja connus : le volet reste ouvert.
+        setJoursAppel(p => (p.session === sessionAppel && p.jours ? p : { session: sessionAppel, erreur: e.message }))
+      })
+    return () => { actif = false }
+  }, [sessionAppel, relanceAppel])
+  const surAppel = useRef(onAppel)
+  surAppel.current = onAppel
+  const appelJours = useMemo(() => (sessionAppel ? {
+    session: sessionAppel,
+    ...(joursAppel.session === sessionAppel ? joursAppel : {}),
+    onEnregistre: () => { setRelanceAppel(n => n + 1); surAppel.current?.() },
+  } : null), [sessionAppel, joursAppel])
+
   const sous = SOUS_ENSEMBLES[seulement]
   const pages = useMemo(() => {
     if (!sous) return composerPages(brouillon, session, synthese)
@@ -641,6 +670,7 @@ export default function PhaseVerification({
               noterRediges(textes, { [k]: texte })
             }}
             jours={brouillon.jours || {}}
+            appelJours={appelJours}
             onJournee={(n, v) => maj({
               jours: { ...(brouillon.jours || {}), [n]: v },
             })}
@@ -958,7 +988,7 @@ function FormulairePage({
   onAjouter, onRetirer, onLegender, onCadrer, onDisposition,
   objectifs, marquage, onObjectifs, onMarquage, onReordonner,
   formateurs, stagiaires, photoGroupe, onFormateurs, onPhotoGroupe, onPhotoStagiaire,
-  jours, onJournee, legendes, onLegende, onProposer, redaction,
+  jours, onJournee, legendes, onLegende, onProposer, redaction, appelJours,
 }) {
   // Une page jour porte son numero : « jour-3 » edite la 3e journee.
   const numeroJour = /^jour-(\d+)$/.exec(page?.cle || '')?.[1]
@@ -1201,7 +1231,14 @@ function FormulairePage({
               jourPrecedent={Number(numeroJour) > 1
                 ? jours?.[Number(numeroJour) - 1] : null}
               onCopierVeille={() => onJournee(numeroJour,
-                { ...jours[Number(numeroJour) - 1] })} />
+                { ...jours[Number(numeroJour) - 1] })}
+              appel={appelJours && {
+                session: appelJours.session,
+                jour: jourDAppel(appelJours.jours, numeroJour),
+                jours: appelJours.jours,
+                erreur: appelJours.erreur,
+                onEnregistre: appelJours.onEnregistre,
+              }} />
           </div>
         )}
 

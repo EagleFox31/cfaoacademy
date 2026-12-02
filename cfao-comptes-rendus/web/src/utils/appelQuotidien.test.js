@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel,
   deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie, jourCourt, jourParDefaut,
-  libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
-  retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
+  ETATS_APPEL, jourDAppel, jourLong, libelleEtatJour, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
+  resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
 } from './appelQuotidien'
 
 const APPEL = {
@@ -258,5 +258,57 @@ describe('libelleHistorique', () => {
     expect(f('remplace')).toBe('Justificatif remplacé : ZOLA Max')
     expect(f('retire')).toBe('Justificatif retiré : ZOLA Max')
     expect(libelleHistorique({ type: 'justificatif', changements: [] })).toBe('Justificatif modifié')
+  })
+})
+
+describe('jourDAppel : la page jour-N du compte rendu et son appel', () => {
+  const jours = [
+    { jour: '2026-03-09', etat: 'valide' },
+    { jour: '2026-03-10', etat: 'en_cours' },
+    { jour: '2026-03-11', etat: 'a_faire' },
+  ]
+  it('le N-ième jour d’appel', () => {
+    expect(jourDAppel(jours, '1')).toEqual(jours[0])
+    expect(jourDAppel(jours, 3)).toEqual(jours[2])
+  })
+  it('jours pas encore lus : undefined (chargement)', () => {
+    expect(jourDAppel(undefined, 1)).toBeUndefined()
+  })
+  it('au-delà des jours d’appel, ou numéro invalide : null (pas d’appel)', () => {
+    expect(jourDAppel(jours, 4)).toBeNull()
+    expect(jourDAppel([], 1)).toBeNull()
+    expect(jourDAppel(jours, 0)).toBeNull()
+    expect(jourDAppel(jours, 'x')).toBeNull()
+  })
+  it('chaque état du serveur a un libellé', () => {
+    for (const j of jours) expect(ETATS_APPEL[j.etat].libelle).toBeTruthy()
+  })
+})
+
+describe('libelleEtatJour : état d’un jour d’appel', () => {
+  it('à faire et futur : À venir ; sinon le libellé de l’état', () => {
+    expect(libelleEtatJour({ jour: '2026-03-12', etat: 'a_faire' }, '2026-03-10')).toBe('À venir')
+    expect(libelleEtatJour({ jour: '2026-03-10', etat: 'a_faire' }, '2026-03-10')).toBe(ETATS_APPEL.a_faire.libelle)
+    expect(libelleEtatJour({ jour: '2026-03-09', etat: 'valide' }, '2026-03-10')).toBe(ETATS_APPEL.valide.libelle)
+    expect(libelleEtatJour(null, '2026-03-10')).toBe('—')
+  })
+})
+
+describe('resumeAppel : en-tête du volet d’appel dans Journées', () => {
+  const auj = '2026-03-10'
+  it('jour connu : date, état, ton ok seulement si validé', () => {
+    const v = resumeAppel({ jour: { jour: '2026-03-09', etat: 'valide' } }, auj)
+    expect(v).toEqual({ resume: jourLong('2026-03-09'), valeur: ETATS_APPEL.valide.libelle, ton: 'ok' })
+    expect(resumeAppel({ jour: { jour: '2026-03-11', etat: 'a_faire' } }, auj)).toMatchObject({ valeur: 'À venir', ton: null })
+  })
+  it('pas d’appel : explication selon que la session a des jours ou non', () => {
+    expect(resumeAppel({ jour: null, jours: [] }, auj).explication).toMatch(/aucun jour d’appel/)
+    expect(resumeAppel({ jour: null, jours: [{ jour: auj }] }, auj).explication).toMatch(/dépasse/)
+    expect(resumeAppel({ jour: null }, auj).resume).toBe('Pas d’appel pour ce jour')
+  })
+  it('jour pas encore lu : chargement, ou indisponible en cas d’erreur', () => {
+    expect(resumeAppel({}, auj)).toEqual({ resume: 'Chargement…', valeur: '—', ton: null })
+    expect(resumeAppel({ erreur: 'x' }, auj).resume).toBe('Indisponible')
+    expect(resumeAppel(undefined, auj).resume).toBe('Chargement…')
   })
 })

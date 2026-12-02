@@ -231,3 +231,49 @@ export function jourLong(iso) {
 export function aujourdhuiIso(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+/** Les états d'un appel, pour la pastille et le résumé du volet. */
+export const ETATS_APPEL = {
+  a_faire: { libelle: 'À faire', chip: 'todo' },
+  en_cours: { libelle: 'En cours', chip: 'progress' },
+  valide: { libelle: 'Validé', chip: 'done' },
+}
+
+/**
+ * Le jour d'appel de la page `jour-N` du compte rendu : le N-ième jour
+ * d'appel (même découpage que le serveur, jours ouvrés retenus).
+ * `undefined` tant que les jours ne sont pas lus, `null` s'il n'y en a pas.
+ */
+export function jourDAppel(jours, numero) {
+  if (!Array.isArray(jours)) return undefined
+  const n = Number(numero)
+  if (!Number.isInteger(n) || n < 1) return null
+  return jours[n - 1] || null
+}
+
+/** Libelle de l'etat d'un jour d'appel : un jour futur encore a faire est « À venir ». */
+export function libelleEtatJour(j, aujourdhui) {
+  if (!j) return '—'
+  if (j.etat === 'a_faire' && j.jour > aujourdhui) return 'À venir'
+  return ETATS_APPEL[j.etat]?.libelle || '—'
+}
+
+/**
+ * En-tete du volet « L'appel du jour » de l'etape Journees, d'apres
+ * `{ jour, jours, erreur }` : `jour` undefined = jours pas encore lus,
+ * null = pas d'appel pour cette page.
+ */
+export function resumeAppel({ jour, jours, erreur } = {}, aujourdhui) {
+  if (jour) {
+    return { resume: jourLong(jour.jour), valeur: libelleEtatJour(jour, aujourdhui), ton: jour.etat === 'valide' ? 'ok' : null }
+  }
+  if (jour === null) {
+    return {
+      resume: 'Pas d’appel pour ce jour', valeur: '—', ton: null,
+      explication: Array.isArray(jours) && jours.length === 0
+        ? 'Cette session n’a aucun jour d’appel.'
+        : 'Ce jour du compte rendu dépasse les jours d’appel de la session : il n’a pas d’appel.',
+    }
+  }
+  return { resume: erreur ? 'Indisponible' : 'Chargement…', valeur: '—', ton: null }
+}

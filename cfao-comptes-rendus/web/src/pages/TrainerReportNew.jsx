@@ -348,6 +348,13 @@ export default function TrainerReportNew() {
   const [sessionApi, setSessionApi] = useState(null)
   const lieeAuReferentiel = !brouillon.manuel && estSessionReferentiel(brouillon.sessionId)
   const dansLaListe = lieeAuReferentiel && sessions.some(s => s.id === brouillon.sessionId)
+  // Un appel fait depuis l'etape « Journees » relit la session : l'assiduite suit.
+  const [relanceSession, setRelanceSession] = useState(0)
+  const { recharger: rechargerListe } = liste
+  const apresAppel = useCallback(() => {
+    rechargerListe()
+    setRelanceSession(n => n + 1)
+  }, [rechargerListe])
   useEffect(() => {
     if (!lieeAuReferentiel || dansLaListe) return undefined
     let actif = true
@@ -355,7 +362,7 @@ export default function TrainerReportNew() {
       .then(s => { if (actif && s) setSessionApi(s) })
       .catch(() => {})
     return () => { actif = false }
-  }, [lieeAuReferentiel, dansLaListe, brouillon.sessionId])
+  }, [lieeAuReferentiel, dansLaListe, brouillon.sessionId, relanceSession])
 
   const session = useMemo(() => {
     if (brouillon.manuel) return sessionDepuisBrouillon(brouillon)
@@ -668,6 +675,7 @@ export default function TrainerReportNew() {
                   seulement={PHASES[phase].cle}
                   brouillon={brouillon} maj={maj}
                   session={session} synthese={synthese}
+                  onAppel={apresAppel}
                 />
               )}
               {phase === 3 && (
@@ -693,6 +701,7 @@ export default function TrainerReportNew() {
                   <PhaseVerification
                     brouillon={brouillon} maj={maj}
                     session={session} synthese={synthese}
+                    onAppel={apresAppel}
                     onTerminer={() => naviguer('/')}
                   />
                 </>
