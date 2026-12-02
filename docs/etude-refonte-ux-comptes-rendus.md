@@ -14,11 +14,11 @@ Aucun code avant validation des maquettes.
 
 ### Critères d'acceptation
 
-1. Depuis n'importe quel écran, on voit en permanence **où l'on est** (titre, fil d'Ariane, entrée de menu active)
+1. Depuis n'importe quel écran, on voit en permanence **où l'on est** (titre, fil d'Ariane ; bouton ✕ de retour au portail, décision du 02/12)
    et on revient au niveau supérieur **en un clic, avec le même libellé partout**.
 2. La liste des comptes rendus classe chaque élément dans **un seul** statut : À rédiger / En cours / Terminé (règles §4.2).
 3. Dans un compte rendu, on voit **l'avancement de chaque étape** et on peut y aller directement (sauf étape non atteinte).
-4. Accueil du module : une section vide est masquée et son entrée de menu est désactivée avec un message
+4. Accueil du module : une section vide est masquée et sa tuile est désactivée avec un message
    « Aucun … à afficher » lisible au survol, au toucher, au clavier et par lecteur d'écran.
 5. Accessibilité WCAG 2.2 AA (contraste, focus visible, cibles ≥ 24 px, navigation clavier complète).
 6. Aucun changement des données ni des droits (Cerbos, API inchangés) : la refonte est purement front.
@@ -80,18 +80,19 @@ gestion du verrou et des conflits de version ; menu Excel accessible (Échap, cl
 ### 4.1 Architecture de l'information
 
 ```
-Accueil  (tableau de bord : « à faire maintenant », compteurs, sessions)
-├── Comptes rendus  (une seule liste, 3 onglets : À rédiger · En cours · Terminés)
-│   └── Compte rendu <CODE>  (vue d'ensemble = liste des 5 étapes à statuts)
+Comptes rendus  (accueil du module, tableau de bord : « à faire maintenant », compteurs, sessions)
+├── Tous les comptes rendus  (une seule liste, 3 onglets : À rédiger · En cours · Terminés)
+│   └── Compte rendu <CODE>  (page du compte rendu = liste des 5 étapes à statuts)
 │       ├── 1 La formation   2 Les objectifs   3 Les journées (jour 1…N, appel du jour)
 │       ├── 4 Les évaluations   5 Le rapport (aperçu, téléchargements)
 ├── Appel  (sessions en cours ; jour par jour)
 └── Administration  (selon rôle : Référentiel, Sessions, Comptes, Journal des erreurs)
 ```
 
-- Menu principal = ces 4 entrées (Administration seulement si le rôle y a droit), entrée active soulignée.
-- Fil d'Ariane sous la navbar sur toutes les pages sauf l'accueil : `Accueil › Comptes rendus › TSH01 › Les journées › Jour 2`.
-- Retour : toujours par le fil d'Ariane ; un seul bouton « ← <niveau parent> » en tête de page, même libellé que le fil.
+- *Amendé le 02/12 (DECISIONS.md)* : pas de menu propre au module ; un seul niveau de navigation et un bouton ✕ en haut à droite qui ramène au portail. Appel et Administration (selon le rôle) sont des tuiles de l'accueil du module.
+- *Précisé le 02/12 (DECISIONS.md)* : la barre du portail ne change jamais ; le ✕ est posé juste dessous, en haut à droite, fixe (modèle `PageHeaderClose` du portail), ≥ 24 px, nom « Fermer les comptes rendus et revenir au portail », premier dans l'ordre de tabulation, sans masquer le focus ; il ramène toujours au portail.
+- Fil d'Ariane sur toutes les pages sauf l'accueil du module ; il démarre à la racine du module et ne contient que des niveaux réels : `Comptes rendus › Tous les comptes rendus › FOR-A12 › Jour 2` (pas de niveau « Les journées »).
+- Retour : remonter par le fil d'Ariane ; sortir du module par le ✕ ; jamais de lien « ← retour » à côté du fil.
 - Les anciennes adresses (`/portail/compte-rendu/en-cours`, `/a-documenter`, `/mes-rapports`, `/nouveau?session=`)
   redirigent vers le bon onglet ou le bon compte rendu (liens du portail de Jennifer).
 
@@ -105,7 +106,7 @@ Accueil  (tableau de bord : « à faire maintenant », compteurs, sessions)
 | (absent) | session pas encore commencée : n'apparaît pas, ne se démarre pas | — |
 
 Une « étape enregistrée » = une étape dont le formateur a validé le passage (Suivant) ou dont le contenu a changé
-au-delà de la simple ouverture. Fonction pure unique `statutCompteRendu()`, testée, utilisée partout (liste, accueil, menu).
+au-delà de la simple ouverture. Fonction pure unique `statutCompteRendu()`, testée, utilisée partout (liste, accueil).
 
 ### 4.3 Liste des comptes rendus : options
 
@@ -128,13 +129,13 @@ brouillon, télécharger). Filtres : recherche, mois, formateur, pays, marque ; 
 | C. Une seule longue page à sections | pas de navigation | 5 étapes lourdes (photos, notes) : page interminable, enregistrement et verrou plus délicats |
 
 **Recommandé : B.** En-tête collant du compte rendu : code + intitulé, statut, « ✓ Enregistré à … », indicateur
-1–5 cliquable (étapes atteintes). Étape 3 : sous-navigation Jour 1…N avec pastille « appel fait / à faire ».
+1–5 cliquable (étapes atteintes). *Amendé le 02/12 (v4, voir DECISIONS)* : une seule ligne collante (code, intitulé, « Enregistré à »), plus d'indicateur d'étapes ; repère non cliquable « Étape 3 sur 5 · Les journées » sur les pages d'étape ; plus de titre « Vue d'ensemble », colonne de 760 px ; fil « Comptes rendus › Tous les comptes rendus › <CODE> ». *Précisé le 02/12* : la page du compte rendu est une page de tâches (motif GOV.UK « task list ») sans bouton « Continuer » ; une étape à sous-groupes (journées ; vérification des évaluations) se déplie **au clic** (`aria-expanded`, jamais au survol, WCAG 1.4.13), l'étape en cours dépliée par défaut, chaque jour est un lien direct avec son statut. Page d'un jour : bouton principal « Enregistrer et revenir à <CODE> » (la carte de la formation confirme « Jour 2 enregistré »), « Jour suivant › » en secondaire. Pas de flèches ‹ › ni de pastilles de jours : le titre « Jour 2 sur 5 · date » indique seulement le jour en cours ; on change de jour depuis la page du compte rendu. Étape 3 : journée en une colonne, blocs repliables (appel résumé en une ligne, thématiques, points forts, points d'amélioration, photos) — amendé le 02/12. *Amendé de nouveau le 02/12 (v5, voir DECISIONS, décision « page du compte rendu en deux conteneurs »)* : colonne de 1040 px, carte collante de la formation à gauche (confirmation « ✓ Jour N enregistré » en `role="status"`, focus sur son titre au retour) et carte des étapes à droite ; plus de bandeau ni de ligne collante sur cette page ; sous 900 px de large, la carte passe au-dessus ; chaque jour est une carte (date, ce qui reste à faire, pastille de statut).
 Étape 5 : « Télécharger le PowerPoint » et « Marquer comme terminé » deviennent deux actions distinctes (E9).
 
 ### 4.5 Accueil : sections vides (D17)
 
 Chaque section (Priorités, Comptes rendus, Sessions, Appel…) déclare une fonction « vide ? » et un libellé
-d'absence. Vide → section non rendue ; entrée de menu `aria-disabled="true"`, focalisable, non activable, infobulle
+d'absence. Vide → section non rendue ; tuile `aria-disabled="true"` (amendé le 02/12 : plus de menu), focalisable, non activable, infobulle
 au survol et au focus, et au toucher (premier appui) ; texte relié par `aria-describedby` :
 « Aucun compte rendu à rédiger », « Aucune session à venir », etc. Pendant le chargement, l'entrée n'est pas
 désactivée (squelette), pour ne pas annoncer « aucun » à tort ; en cas d'erreur, message d'erreur, pas « aucun ».
@@ -143,18 +144,18 @@ désactivée (squelette), pour ne pas annoncer « aucun » à tort ; en cas d'er
 
 Raffinement, pas nouvelle identité : jetons et composants du design system, navbar alignée sur edge-v0.4.2 (verre),
 mode **Operate** (densité d'outil de travail : plus de lignes utiles à l'écran, moins de grandes images),
-composants communs : `FilAriane`, `EnTetePage`, `BadgeStatut`, `EtatVide`, `Onglets`, `IndicateurEtapes`, `Dialogue`
+composants communs : `FilAriane`, `EnTetePage`, `BadgeStatut`, `EtatVide`, `Onglets`, `ListeEtapes` (liste de tâches à statuts), `Dialogue`
 (remplace `window.confirm`).
 
 ## 5. Impacts
 
 - **Données / API / Cerbos** : aucun (calcul de statut côté front sur les champs existants ; à vérifier qu'un
   indicateur « étape enregistrée » existe dans le brouillon, sinon dérivé de `etape`/`modifieLe`).
-- **Sécurité** : inchangée ; les entrées de menu selon rôle restent une commodité, le serveur reste l'autorité.
+- **Sécurité** : inchangée ; les tuiles selon rôle restent une commodité, le serveur reste l'autorité.
 - **Performance** : liste en lignes plus légère que les cartes à image.
 - **Déploiement** : front seul (`dist` vers la passerelle) ; anciennes URL redirigées.
 - **Formation des utilisateurs** : changement visible ; annonce courte au déploiement.
-- **Tests** : vitest existants (385) à adapter ; nouveaux tests sur `statutCompteRendu`, menu désactivé, redirections ;
+- **Tests** : vitest existants (385) à adapter ; nouveaux tests sur `statutCompteRendu`, tuile désactivée, redirections ;
   Playwright sur l'essai (données fictives seulement).
 
 ## 6. Risques
@@ -168,12 +169,12 @@ composants communs : `FilAriane`, `EnTetePage`, `BadgeStatut`, `EtatVide`, `Ongl
 ## 7. Plan
 
 1. [x] Cadrage, D17, étude (ce document)
-2. [ ] Maquettes basse fidélité (structure, sans style) : accueil, liste, vue d'ensemble, étape journées, menu désactivé → **validation**
+2. [ ] Maquettes basse fidélité (structure, sans style) : accueil, liste, page du compte rendu, page d'un jour → **validation**
 3. [ ] Maquettes haute fidélité cliquables aux couleurs CFAO Academy → **validation**
-4. [ ] Tranche 1 : navigation (menu, fil d'Ariane, en-tête de page, redirections)
+4. [ ] Tranche 1 : navigation (✕, fil d'Ariane, en-tête de page, redirections)
 5. [ ] Tranche 2 : liste unique à onglets + `statutCompteRendu`
-6. [ ] Tranche 3 : vue d'ensemble et indicateur d'étapes, journées/appel, étape 5 (avec découpage de `PhaseVerification`)
-7. [ ] Tranche 4 : accueil (sections vides, menu désactivé)
+6. [ ] Tranche 3 : page du compte rendu (liste de tâches), journées/appel, étape 5 (avec découpage de `PhaseVerification`)
+7. [ ] Tranche 4 : accueil (sections vides, tuile désactivée)
 8. [ ] Audit accessibilité + auditeur + convergence, recette sur l'essai, test utilisateur final
 
 ## 8. À trancher par l'utilisateur
