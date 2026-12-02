@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PortalGreetingBlock from './PortalGreetingBlock.jsx'
 import { adresse } from '../../lib/adresse'
+import { libelleRole } from './Nav.jsx'
 
 /* ─── Salutation ───────────────────────────────────────────────── */
 
@@ -95,7 +96,7 @@ export default function PortalHeader({ user }) {
           <p className="page-header-eyebrow portal-header-eyebrow">
             <span className="portal-header-role-badge">
               <RoleIcon />
-              {(user.roles ?? []).includes('superadmin') ? 'Super Admin' : 'Formateur'}
+              {libelleRole(user) ?? 'Formateur'}
             </span>
           </p>
           <PortalGreetingBlock

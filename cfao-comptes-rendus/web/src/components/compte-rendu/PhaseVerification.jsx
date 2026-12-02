@@ -869,6 +869,18 @@ export function pagesARemplir(b, session) {
   return composerPages(b, session, {}).filter(p => manquesDe(p, b, session).length).length
 }
 
+/**
+ * Les pages d'une etape (objectifs ou journees) sont toutes remplies :
+ * le fil d'etapes ne coche que ce qui l'est, pas ce qui a ete atteint.
+ */
+export function etapeRemplie(cle, b, session, synthese) {
+  const sous = SOUS_ENSEMBLES[cle]
+  if (!sous) return true
+  const force = { ...b, parties: { ...(b.parties || {}), [sous.partie]: true } }
+  const pages = composerPages(force, session, synthese || {}).filter(sous.garde)
+  return pages.length > 0 && pages.every(p => !manquesDe(p, force, session).length)
+}
+
 function etatPage(page, b, session) {
   return manquesDe(page, b, session).length ? 'afaire' : 'fait'
 }

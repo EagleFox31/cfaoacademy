@@ -132,7 +132,7 @@
 
 .cr-session-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 16px;
 }
 .cr-session {
@@ -2423,7 +2423,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
    mediane sur les comptes rendus releves. */
 .cr-jour-rubriques {
   display: grid;
-  grid-template-rows: minmax(96px, 5fr) minmax(88px, 2fr) minmax(92px, 3fr);
+  grid-template-rows: minmax(148px, 5fr) minmax(136px, 2fr) minmax(136px, 3fr);
   gap: 10px;
   flex: 1;
   min-height: 0;
@@ -3304,7 +3304,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 /* Formation ou certification : deux boutons radio, cote a cote. */
 .cr-type-radios {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 8px 28px;
 }
 .cr-radio { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
@@ -3593,7 +3593,7 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   max-height: min(52vh, 420px);
   overflow: auto;
 }
-.cr-reprise-sources { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.cr-reprise-sources { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .cr-reprise-source {
   display: flex;
   flex-direction: column;
@@ -3845,3 +3845,17 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 .cr-admin-mdp code { padding: 4px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); font-size: 15px; user-select: all; }
 .cr-admin-inactif td { color: var(--muted-2); }
 .cr-admin-traces { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+
+/* Administration : plusieurs panneaux empilés. Le gabarit de l'assistant
+   (un panneau qui prend la hauteur de l'écran et défile seul) les écrasait
+   à parts égales, chacun avec sa barre de défilement : la page défile ici
+   normalement et chaque panneau garde sa hauteur. */
+.cr-assistant.cr-assistant--defile { height: auto; min-height: calc(100dvh - var(--portal-nav-h, 77px)); overflow: visible; }
+.cr-assistant--defile .cr-panel { flex: none; overflow-y: visible; }
+.cr-assistant--defile .cr-etape { padding-bottom: 32px; }
+
+/* Chaque case montre son exemple en entier (4 lignes) sans ascenseur. */
+.cr-jour-rubriques:not(.cr-jour-rubriques--bilan) .cr-jour-texte { flex: 1; min-height: 110px; }
+/* Ecran bas (portable 768 px) : les trois cases ne tiennent pas dans la
+   hauteur du volet ; il defile au lieu de couper la derniere. */
+.cr-blocs--journee .cr-bloc--ouvert .cr-bloc-corps:has(.cr-jour-rubriques) { overflow-y: auto; }

@@ -1,10 +1,21 @@
 import { Fragment } from 'react'
 import PortalFilialeFlag from './PortalFilialeFlag.jsx'
 import { resolveProfileFilialeLabel } from '../../utils/profilOrg.js'
+import { administre, peutRediger } from '../../utils/roles'
 
-/** Phrase d'orientation du portail formateur. */
-const ORIENTATION =
-  'Cliquez sur une session de formation ci-dessous pour écrire son compte rendu. Tout est enregistré au fur et à mesure.'
+/**
+ * Phrase d'orientation, selon ce que le compte peut faire : seul celui qui
+ * écrit un compte rendu est invité à cliquer sur une session pour l'écrire.
+ */
+export function orientation(user) {
+  if (peutRediger(user)) {
+    return 'Cliquez sur une session de formation ci-dessous pour écrire son compte rendu. Tout est enregistré au fur et à mesure.'
+  }
+  if (administre(user)) {
+    return 'Suivez les comptes rendus ci-dessous ; le référentiel, les sessions et les déverrouillages se gèrent depuis le menu Administration.'
+  }
+  return 'Retrouvez ci-dessous les comptes rendus des formations : ouvrez-les en aperçu et téléchargez les rapports.'
+}
 
 function splitWords(text) {
   return String(text ?? '').trim().split(/\s+/).filter(Boolean)
@@ -48,7 +59,7 @@ export default function PortalGreetingBlock({ greetingKey, firstName, user }) {
         )}
       </h1>
       <p className="portal-header-orient portal-greeting-cascade">
-        {splitWords(ORIENTATION).map((w, idx) => (
+        {splitWords(orientation(user)).map((w, idx) => (
           <Fragment key={`o-${idx}`}>
             <span className="portal-word" style={{ '--wi': wi + idx }}>{w}</span>{' '}
           </Fragment>

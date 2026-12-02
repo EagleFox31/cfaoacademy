@@ -22,7 +22,7 @@ import {
 import PhaseSession from '../components/compte-rendu/PhaseSession'
 import PhaseResultats from '../components/compte-rendu/PhaseResultats'
 import PhaseStructure from '../components/compte-rendu/PhaseStructure'
-import PhaseVerification from '../components/compte-rendu/PhaseVerification'
+import PhaseVerification, { etapeRemplie } from '../components/compte-rendu/PhaseVerification'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import { LectureSeule, enLectureSeule } from '../components/compte-rendu/lectureSeule'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
@@ -436,6 +436,14 @@ export default function TrainerReportNew() {
   // L'etape la plus avancee deja atteinte : le fil d'etapes y mene
   // librement, dans les deux sens, sans repasser par « Suivant ».
   const atteinte = Math.max(phase, atteinteDe(brouillon))
+  // Une etape passee n'est cochee que remplie : un ancien brouillon
+  // aux objectifs vides ne doit pas les montrer faits.
+  const coche = i => {
+    if (i >= atteinte) return false
+    const cle = PHASES[i].cle
+    if (cle === 'resultats') return !!synthese.complet
+    return etapeRemplie(cle, brouillon, session, synthese)
+  }
 
   function aller(i) {
     const cible = Math.max(0, Math.min(i, PHASES.length - 1))
@@ -485,10 +493,10 @@ export default function TrainerReportNew() {
                   <button key={p.cle} type="button" role="tab"
                     aria-selected={i === phase}
                     className={`cr-phase${i === phase ? ' cr-phase--on' : ''}`
-                      + `${i !== phase && i < atteinte ? ' cr-phase--done' : ''}`}
+                      + `${i !== phase && coche(i) ? ' cr-phase--done' : ''}`}
                     onClick={() => i <= atteinte && aller(i)}
                     disabled={i > atteinte}>
-                    <span className="cr-phase-num">{i !== phase && i < atteinte ? '✓' : i + 1}</span>
+                    <span className="cr-phase-num">{i !== phase && coche(i) ? '✓' : i + 1}</span>
                     <span className="cr-phase-texte">
                       <span className="cr-phase-titre">{p.titre}</span>
                       <span className="cr-phase-resume">

@@ -33,7 +33,7 @@ export default function Administration() {
   const { user } = useAuth()
 
   return (
-    <main className="portal-page cr-assistant">
+    <main className="portal-page cr-assistant cr-assistant--defile">
       <header className="cr-home-header cr-home-header--slim">
         <div className="container cr-entete-assistant">
           <button type="button" className="cr-retour" onClick={() => naviguer('/')}>
