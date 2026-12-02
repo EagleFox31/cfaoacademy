@@ -56,6 +56,10 @@ function vierge(b) {
   }
 }
 
+/** Au moins une note saisie pour ce stagiaire. */
+const entame = p => [p.entreeBrut, p.sortieTheoBrut, p.sortiePratBrut]
+  .some(v => String(v ?? '').trim())
+
 /**
  * Phase 2 — les notes brutes et la satisfaction des stagiaires.
  *
@@ -64,12 +68,12 @@ function vierge(b) {
  * avec les formules des classeurs CFAO :
  *
  *     entree     = brut / 30        sortie theo = brut / 30
- *     pratique   = brut / 20        progression = (sortie - entree) / entree
+ *     pratique   = brut / 20        progression = sortie - entree (points)
  *     score      = moyenne(sortie theorique ; pratique)
  *
- * La progression est **relative** : passer de 50 % a 75 % fait +50 %,
- * pas +25. C'est ce qui produit les « 113 % » des comptes rendus, et
- * la colonne le rappelle pour qu'on ne le lise pas comme une erreur.
+ * La progression est l'ecart rapporte au bareme (D8) : 10/30 → 20/30
+ * fait +33,3 %. Sans les deux epreuves de sortie, la note finale reste
+ * vide et la case dit « Incomplète » (D7).
  *
  * La seconde moitie de l'ecran recueille la satisfaction, reprise du
  * classeur d'evaluation : sept criteres de qualite de formation, six
@@ -494,7 +498,7 @@ export default function PhaseResultats({
                       {col.libelle} <strong>({enPourcentage ? '%' : `/${baremes[col.bareme]}`})</strong>
                     </th>
                   ))}
-                  <th>Progrès<small>calculé</small></th>
+                  <th>Progrès<small>écart sur le barème</small></th>
                   <th>Note finale<small>calculée</small></th>
                   <th><span className="sr-only">Effacer</span></th>
                 </tr>
@@ -541,12 +545,14 @@ export default function PhaseResultats({
                       <td>
                         <span className={`cr-calc${c.scoreFinal == null ? ' cr-calc--vide'
                           : c.scoreFinal >= seuil ? ' cr-calc--ok' : ' cr-calc--ko'}`}
-                          title={avertis || undefined}>
-                          {afficher(c.scoreFinal)}
+                          title={avertis || (c.incomplet && entame(p)
+                            ? 'Il manque une épreuve de sortie : la note finale n’est pas calculée'
+                            : undefined)}>
+                          {c.incomplet && entame(p) ? 'Incomplète' : afficher(c.scoreFinal)}
                         </span>
                       </td>
                       <td>
-                        {[p.entreeBrut, p.sortieTheoBrut, p.sortiePratBrut].some(v => String(v ?? '').trim()) && (
+                        {entame(p) && (
                           <button type="button" className="cr-effacer-un"
                             onClick={() => effacerNotes(p)}
                             title={`Effacer les notes de ${nom(p)}`}

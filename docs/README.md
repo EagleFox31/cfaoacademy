@@ -53,6 +53,7 @@ Point d'entrée pour la documentation du dépôt. Les fichiers listés ci-dessou
 | [etude-polices-rendu.md](./etude-polices-rendu.md) | Étude : polices du PowerPoint, écarts de rendu Docker / Windows et options |
 | [etude-photo-individuelle.md](./etude-photo-individuelle.md) | Étude : photo facultative du stagiaire sur sa fiche individuelle |
 | [etude-fiche-anneau-jours.md](./etude-fiche-anneau-jours.md) | Étude : anneau seul et position de l’objet sur la fiche individuelle, jours ouvrés |
+| [etude-note-manquante-progression.md](./etude-note-manquante-progression.md) | Étude : note de sortie manquante (évaluation incomplète) et progression en écart sur le barème (D7, D8) |
 | [etude-parcours-5-etapes.md](./etude-parcours-5-etapes.md) | Étude : parcours du compte rendu en cinq étapes, un écran par étape (D5) |
 | [etude-referentiel-formations.md](./etude-referentiel-formations.md) | Étude : référentiel des formations, profils, édition partagée, import Excel et reprise des comptes rendus |
 | [etude-evaluations-l0.md](./etude-evaluations-l0.md) | Étude : corrections des évaluations (lot L0) — saisie décimale, notes hors barème, seuil réglable |

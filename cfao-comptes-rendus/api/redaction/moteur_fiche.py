@@ -229,9 +229,9 @@ def rediger_appreciation(participant, graine=None):
             cas = 'plafond'
         elif round(prog) == 0:
             cas = 'nulle'
-        elif prog < 20:
+        elif prog < 10:
             cas = 'faible'
-        elif prog < 50:
+        elif prog < 25:
             cas = 'nette'
         else:
             cas = 'forte'

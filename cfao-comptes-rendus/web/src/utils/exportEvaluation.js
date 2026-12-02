@@ -20,6 +20,9 @@ import { adresse } from '../lib/adresse'
  * « Accueil a l'aeroport » lit sa propre ligne (l'original lisait celle
  * du repas au CFR), et la progression GLOBAL est la moyenne des
  * progressions de chacun, comme dans le compte rendu.
+ *
+ * Et deux regles du 02/12 (D7, D8) : la progression est l'ecart
+ * sortie - entree, et l'acquisition reste vide sans les deux epreuves.
  */
 
 export const MODELE_EVALUATION = adresse('/modeles/evaluation.xlsx')
@@ -265,10 +268,10 @@ function remplirSynthese(ws, n, D) {
     ws.getCell(`${c}${S.filiale}`).value = lien(D.filiale)
     ws.getCell(`${c}${S.entree}`).value = lien(D.entree)
     ws.getCell(`${c}${S.sortie}`).value = lien(D.sortie)
-    ws.getCell(`${c}${S.progression}`).value = f(`IFERROR((${c}${S.sortie}-${c}${S.entree})/${c}${S.entree},"")`)
+    ws.getCell(`${c}${S.progression}`).value = f(`IF(COUNT(${c}${S.entree},${c}${S.sortie})<2,"",${c}${S.sortie}-${c}${S.entree})`)
     ws.getCell(`${c}${S.durant}`).value = lien(D.sortie)
     ws.getCell(`${c}${S.pratique}`).value = lien(D.pratique)
-    ws.getCell(`${c}${S.acquisition}`).value = f(`IFERROR(AVERAGE(${c}${S.durant},${c}${S.pratique}),"")`)
+    ws.getCell(`${c}${S.acquisition}`).value = f(`IF(COUNT(${c}${S.durant},${c}${S.pratique})<2,"",AVERAGE(${c}${S.durant},${c}${S.pratique}))`)
     CRITERES_FORMATION.forEach((_, j) => {
       ws.getCell(`${c}${S.formation + j}`).value = f(score(`${REF}${c}${D.formation + j}`))
     })

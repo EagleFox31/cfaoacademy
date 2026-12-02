@@ -9,15 +9,18 @@
  *     F = SI(E="-"; 0; E/30)        entree theorique, sur 30
  *     H = SI(G="-"; 0; G/30)        sortie theorique, sur 30
  *     J = SI(I="-"; 0; I/20)        sortie pratique, sur 20
- *     K = (H - F) / F               progression, RELATIVE a l'entree
  *     L = moyenne(H; J)             score final
  *
- * Deux points qui se trompent facilement :
+ * Deux ecarts voulus avec le classeur (D7, D8 du 02/12) :
  *
- *   * **la progression est relative**, pas un ecart de points. Passer
- *     de 50 % a 75 % donne +50 % de progression, pas +25. C'est ce qui
- *     explique les « 113 % » des comptes rendus : partir de tres bas
- *     produit mecaniquement un grand pourcentage.
+ *   * **la progression est un ecart rapporte au bareme** (H - F), et non
+ *     la formule relative du classeur (H - F) / F. 10/30 → 20/30 donne
+ *     +33,3 %, pas +100 % ; une entree a 0 a aussi sa progression.
+ *   * **sans les deux epreuves de sortie, pas de note finale** : le
+ *     stagiaire est « evaluation incomplete », ni valide ni non valide.
+ *
+ * Et un point qui se trompe facilement :
+ *
  *   * **le score final ignore le test d'entree.** Il ne mesure pas le
  *     chemin parcouru mais le niveau atteint.
  */
@@ -188,27 +191,18 @@ export function calculer(p, baremes = BAREMES, seuil = SEUIL_DEFAUT) {
   const sortieTh = enPourcentage(p?.sortieTheoBrut, baremes.sortieTheorique)
   const sortiePr = enPourcentage(p?.sortiePratBrut, baremes.sortiePratique)
 
-  // `(sortie - entree) / entree` : une entree a zero rendrait le calcul
-  // infini, le classeur lui-meme ne le prevoit pas.
+  // L'ecart en points de pourcentage (D8) : defini aussi pour une entree a 0.
   let progression = null
-  if (entree != null && sortieTh != null && entree > 0) {
-    progression = ((sortieTh - entree) / entree) * 100
+  if (entree != null && sortieTh != null) {
+    progression = sortieTh - entree
   }
 
-  // Le score final est la moyenne des deux epreuves de sortie ; si une
-  // seule est connue, on ne moyenne pas sur du vide. Une note de sortie
-  // hors bareme bloque le score : la note restante seule passerait pour
-  // un resultat plausible.
-  const sortieFausse = horsBareme(p?.sortieTheoBrut, baremes.sortieTheorique)
-    || horsBareme(p?.sortiePratBrut, baremes.sortiePratique)
-  let scoreFinal = null
-  if (sortieFausse) {
-    scoreFinal = null
-  } else if (sortieTh != null && sortiePr != null) {
-    scoreFinal = (sortieTh + sortiePr) / 2
-  } else if (sortieTh != null || sortiePr != null) {
-    scoreFinal = sortieTh ?? sortiePr
-  }
+  // Le score final est la moyenne des deux epreuves de sortie, et rien
+  // d'autre (D7) : une seule epreuve ne dit pas si le stagiaire a valide.
+  // Une note hors bareme n'est pas lue (enPourcentage rend null) et laisse
+  // donc, elle aussi, le score vide.
+  const complet = sortieTh != null && sortiePr != null
+  const scoreFinal = complet ? (sortieTh + sortiePr) / 2 : null
 
   return {
     entree: arrondi(entree),
@@ -218,7 +212,9 @@ export function calculer(p, baremes = BAREMES, seuil = SEUIL_DEFAUT) {
     scoreFinal: arrondi(scoreFinal),
     valide: scoreFinal == null ? null : scoreFinal >= seuil,
     // Ce qui manque encore, pour l'afficher sans le deviner.
-    complet: sortieTh != null && sortiePr != null,
+    complet,
+    // « Evaluation incomplete » : il manque une epreuve de sortie.
+    incomplet: !complet,
   }
 }
 
@@ -246,6 +242,8 @@ export function syntheseGroupe(participants, baremes = BAREMES, seuil = SEUIL_DE
     sortiePratique: moy(calculs.map(c => c.sortiePratique)),
     progression: moy(calculs.map(c => c.progression)),
     scoreFinal: moy(scores),
+    // Hors moyenne et hors taux de reussite : ni valides ni en retrait.
+    incomplets: calculs.filter(c => c.incomplet).length,
     enRetrait,
     tauxReussite: scores.length
       ? Math.round((100 * (scores.length - enRetrait)) / scores.length)

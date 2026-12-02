@@ -193,3 +193,46 @@ describe('alertesNotes', () => {
     expect(alertesNotes([p(1, 'A', '', '', '')])).toEqual([])
   })
 })
+
+describe('note manquante et progression (D7, D8)', () => {
+  it('progression = écart rapporté au barème : 10 → 20 sur 30 donne +33,3', () => {
+    expect(calculer({ entreeBrut: '10', sortieTheoBrut: '20', sortiePratBrut: '15' }).progression).toBe(33.3)
+  })
+  it('progression affichée avec une entrée à 0', () => {
+    expect(calculer({ entreeBrut: '0', sortieTheoBrut: '15', sortiePratBrut: '10' }).progression).toBe(50)
+  })
+  it('progression négative quand la sortie recule', () => {
+    expect(calculer({ entreeBrut: '20', sortieTheoBrut: '15', sortiePratBrut: '10' }).progression).toBe(-16.7)
+  })
+  it('une seule épreuve de sortie : pas de note finale, évaluation incomplète, ni validé ni non validé', () => {
+    for (const p of [{ sortieTheoBrut: '25' }, { entreeBrut: '10', sortiePratBrut: '5' }]) {
+      const c = calculer(p)
+      expect(c.scoreFinal).toBeNull()
+      expect(c.valide).toBeNull()
+      expect(c.incomplet).toBe(true)
+    }
+  })
+  it('les deux épreuves de sortie : complet, pas incomplet', () => {
+    const c = calculer({ sortieTheoBrut: '24', sortiePratBrut: '16' })
+    expect(c.scoreFinal).toBe(80)
+    expect(c.incomplet).toBe(false)
+  })
+  it('aucune note de sortie : incomplet aussi', () => {
+    expect(calculer({ entreeBrut: '12' }).incomplet).toBe(true)
+  })
+  it('la synthèse écarte les incomplets de la moyenne et du taux de réussite, et les compte', () => {
+    const groupe = [
+      { sortieTheoBrut: '24', sortiePratBrut: '16' },   // 80 : validé
+      { sortieTheoBrut: '12', sortiePratBrut: '8' },    // 40 : en retrait
+      { sortieTheoBrut: '6' },                          // incomplet (aurait été 20 % en retrait)
+      { sortieTheoBrut: '30', present: false },         // absent : ignoré
+    ]
+    const s = syntheseGroupe(groupe)
+    expect(s.effectif).toBe(3)
+    expect(s.saisis).toBe(2)
+    expect(s.incomplets).toBe(1)
+    expect(s.scoreFinal).toBe(60)
+    expect(s.enRetrait).toBe(1)
+    expect(s.tauxReussite).toBe(50)
+  })
+})

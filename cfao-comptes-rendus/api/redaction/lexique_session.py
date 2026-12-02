@@ -32,9 +32,9 @@ CONSTATER = ("[Nous pouvons constater que|Nous constatons que|On observe que|"
 # ── Progression ─────────────────────────────────────────────────────────
 # Niveau moyen au test d'entree.
 NIVEAU_ENTREE = [(75, "eleve"), (55, "moyen"), (35, "modeste"), (0, "faible")]
-# Progression relative : (sortie - entree) / entree, en %.
-PALIERS_PROGRESSION = [(70, "exceptionnelle"), (35, "forte"), (15, "nette"),
-                       (5, "mesuree"), (0, "stable"), (-1000, "recul")]
+# Progression (D8) : ecart sortie % - entree %, en points sur le bareme.
+PALIERS_PROGRESSION = [(40, "exceptionnelle"), (25, "forte"), (10, "nette"),
+                       (3, "mesuree"), (0, "stable"), (-1000, "recul")]
 
 ENTREE = {
     "eleve": [

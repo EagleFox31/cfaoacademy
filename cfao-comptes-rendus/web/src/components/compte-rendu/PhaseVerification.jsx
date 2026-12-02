@@ -724,6 +724,11 @@ const COMMENTAIRES_RESULTATS = [
  * formule d'accueil, et la proposition serait plus pauvre qu'une
  * saisie. On exige donc le score final et la progression.
  */
+/** Une seule epreuve de sortie saisie : « evaluation incomplete » (D7). */
+function incompleteSaisie(c) {
+  return !!c?.incomplet && (c.sortieTheorique != null || c.sortiePratique != null)
+}
+
 function chiffresSuffisants(calcul) {
   // En certification, pas de progression : le resultat pratique en tient lieu.
   return calcul?.scoreFinal != null && (calcul?.progression != null || calcul?.pratique != null)
@@ -797,7 +802,11 @@ function manquesDe(page, b, session) {
     exiger(!vides.length, vides.map(r => r.titre.toLowerCase()).join(', '))
   } else if (cle.startsWith('fiche-')) {
     const c = page.calcul || {}
-    exiger(estCertification(b) ? c.final != null : c.scoreFinal != null,
+    // Une seule epreuve de sortie suffit a remplir la fiche : le stagiaire
+    // qui n'a pas passe l'autre est « evaluation incomplete » (D7), et le
+    // compte rendu doit pouvoir se terminer quand meme.
+    exiger(estCertification(b) ? c.final != null
+      : c.scoreFinal != null || incompleteSaisie(c),
       estCertification(b) ? 'les notes et l’e-learning (étape 4)' : 'les notes (étape 4)')
     exiger(rempli(t[`${cle}.appreciation`]), 'l’appréciation')
   }
@@ -832,6 +841,10 @@ function consigneDe(page) {
   if (cle === 'bilan') return 'Relisez le bilan de la session et modifiez-le si besoin.'
   if (cle.startsWith('fiche-')) {
     const prenom = page.participant?.prenom || 'ce stagiaire'
+    if (incompleteSaisie(page.calcul)) {
+      return `Il manque une épreuve de sortie à ${prenom} : son évaluation est incomplète, `
+        + 'sans note finale. Écrivez son appréciation.'
+    }
     return page.calcul?.scoreFinal == null
       ? `Saisissez d’abord les notes de ${prenom} (étape 4, « Les évaluations »).`
       : `Relisez l’appréciation de ${prenom}. Modifiez-la si besoin.`
@@ -1661,7 +1674,8 @@ function composerPages(b, session, s) {
         // La fiche de formation accepte une photo du stagiaire.
         participant: p, calcul: c, photo: true,
         titrePage: `RÉSULTAT INDIVIDUEL — ${p.prenom} ${p.nom}`.toUpperCase(),
-        sousTitre: `Score final ${afficher(c.scoreFinal)} · progression `
+        sousTitre: `${incompleteSaisie(c) ? 'Évaluation incomplète'
+          : `Score final ${afficher(c.scoreFinal)}`} · progression `
           + afficherProgression(c.progression),
         blocs: [{
           cle: 'appreciation',
@@ -1682,7 +1696,8 @@ function composerPages(b, session, s) {
               { libelle: 'Test pratique durant la formation', valeur: pourcent(c.sortiePratique) },
               {
                 libelle: 'Niveau d’acquisition des compétences',
-                valeur: pourcent(c.scoreFinal), total: true,
+                valeur: incompleteSaisie(c) ? 'Évaluation incomplète' : pourcent(c.scoreFinal),
+                total: true,
               },
             ],
           },
