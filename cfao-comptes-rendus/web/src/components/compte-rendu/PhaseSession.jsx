@@ -103,6 +103,8 @@ export default function PhaseSession({
   // documentee au planning n'y revient que si une saisie la reprend.
   const proposables = sessions.filter(s => {
     if (s.statut === 'a_venir') return false
+    // Lire une session (lecteur, administrateur) ne donne pas le droit d'en écrire le compte rendu.
+    if (s.peutRediger === false) return false
     const b = commences.find(x => x.id === s.id)
     if (estTermine(b)) return false
     return s.statut !== 'termine' || !!b

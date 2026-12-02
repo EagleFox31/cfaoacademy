@@ -90,6 +90,15 @@ def test_on_n_ecrit_pas_sur_la_session_d_un_autre_formateur(client, pdp_fidele, 
     assert client("lect").put(url("b9"), corps(referentiel["S-2601"]), format="json").status_code == 403
 
 
+def test_lire_une_session_ne_suffit_pas_pour_y_rediger(client, pdp_fidele, referentiel):
+    # Formateur et lecteur : il lit S-2601 (animee par f-a) mais n'y cree pas de compte rendu.
+    for identifiant in ("fl", "adm"):
+        r = client(identifiant).put(url("b9b"), corps(referentiel["S-2601"]), format="json")
+        assert r.status_code == 403, identifiant
+    assert not Brouillon.objects.filter(ident="b9b").exists()
+    assert client("f-a").put(url("b9b"), corps(referentiel["S-2601"]), format="json").status_code == 200
+
+
 def test_une_session_inconnue_du_referentiel_est_refusee_pour_un_brouillon_nouveau(client, pdp_fidele, referentiel):
     r = client("f-a").put(url("b10"), corps(referentiel["S-2601"], sessionId="99999"), format="json")
     assert r.status_code == 400 and "session du referentiel" in r.json()["erreur"]
@@ -215,8 +224,8 @@ def test_un_brouillon_lie_demande_la_lecture_de_la_session(client, pdp_fidele, r
     pdp_fidele.demandes.clear()
     client("f-a").put(url("b12"), corps(s), format="json")
     lectures = [d for d in pdp_fidele.demandes if d["kind"] == "session_formation"]
-    assert len(lectures) == 1
-    assert (lectures[0]["action"], lectures[0]["id"], lectures[0]["attr"]["formateurs"]) == ("read", str(s.pk), ["f-a"])
+    # Lire la session, puis (a la creation) pouvoir y rediger.
+    assert [(d["action"], d["id"], d["attr"]["formateurs"]) for d in lectures] ==         [("read", str(s.pk), ["f-a"]), ("rediger", str(s.pk), ["f-a"])]
 
 
 def test_une_nouvelle_ecriture_garde_les_notes_et_la_revision(client, pdp_fidele, referentiel):

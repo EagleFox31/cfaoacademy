@@ -256,3 +256,37 @@ tests:
       - { principal: apprenant, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
       - { principal: role_inconnu, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
       - { principal: anonyme, resource: de_f_a, actions: { lire_appel: EFFECT_DENY, faire_appel: EFFECT_DENY } }
+
+  - name: Seuls les animateurs de la session redigent son compte rendu
+    input:
+      principals: ["formateur", "suppleant_ki", "suppleant_pic"]
+      resources: ["de_f_a", "de_k_1_et_p_1"]
+      actions: ["rediger"]
+    expected:
+      - { principal: formateur, resource: de_f_a, actions: { rediger: EFFECT_ALLOW } }
+      - { principal: formateur, resource: de_k_1_et_p_1, actions: { rediger: EFFECT_DENY } }
+      - { principal: suppleant_ki, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: suppleant_ki, resource: de_k_1_et_p_1, actions: { rediger: EFFECT_ALLOW } }
+      - { principal: suppleant_pic, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: suppleant_pic, resource: de_k_1_et_p_1, actions: { rediger: EFFECT_ALLOW } }
+
+  - name: NEGATIF ni un autre formateur, ni un lecteur, ni un administrateur ne redigent sur une session
+    input:
+      principals: ["autre_formateur", "lecteur", "admin_referentiel", "superadmin", "apprenant", "role_inconnu", "anonyme"]
+      resources: ["de_f_a", "sans_animateur"]
+      actions: ["rediger"]
+    expected:
+      - { principal: autre_formateur, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: autre_formateur, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }
+      - { principal: lecteur, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: lecteur, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }
+      - { principal: admin_referentiel, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: admin_referentiel, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }
+      - { principal: superadmin, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: superadmin, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }
+      - { principal: apprenant, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: apprenant, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }
+      - { principal: role_inconnu, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: role_inconnu, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }
+      - { principal: anonyme, resource: de_f_a, actions: { rediger: EFFECT_DENY } }
+      - { principal: anonyme, resource: sans_animateur, actions: { rediger: EFFECT_DENY } }

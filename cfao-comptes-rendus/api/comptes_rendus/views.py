@@ -387,6 +387,11 @@ class BrouillonDetail(APIView):
         # Compte rendu partage : un seul par session. La copie de l'equipe
         # technique, sous son id, ne s'y rattache pas.
         session = lie if lie and not _voit_tout(request) else None
+        if session and not (b and b.session_id):
+            # Rattacher un compte rendu a une session : ses animateurs seuls.
+            # Lire la session (lecteur, administrateur) ne suffit pas.
+            if not referentiel.peut_rediger(request, session):
+                raise PermissionDenied("Seuls les formateurs de la session redigent son compte rendu.")
         if session:
             autre = Brouillon.objects.filter(session=session).exclude(pk=b.pk if b else None).first()
             if autre:

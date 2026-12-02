@@ -30,9 +30,9 @@ Noter pour chaque cas : **OK**, **KO** (avec la fiche d'anomalie ci-dessous) ou 
 
 | N° | Qui | Action | Attendu | Résultat |
 |---|---|---|---|---|
-| R1.1 | Testeur 1 | Nouveau compte rendu, chercher « RECETTE » | Les deux sessions apparaissent ; une session d'un autre formateur n'apparaît pas | |
-| R1.2 | Testeur 1 | Choisir RECETTE-01 | Code, intitulé, dates, lieu et les 5 stagiaires sont remplis ; le code ne se modifie pas | |
-| R1.3 | Testeur 1 | Modifier un nom de stagiaire, enregistrer, rouvrir | Le nom du référentiel revient ; notes et textes saisis sont gardés | |
+| R1.1 | Testeur 1 | Nouveau compte rendu, chercher « RECETTE » | Les deux sessions apparaissent ; une session d'un autre formateur n'apparaît pas | Conforme le 02/12 après correction (voir fiche d'anomalie R1.1) : ESSAI-2613 (autre formateur) absente, ESSAI-2612 et RECETTE-01 proposées |
+| R1.2 | Testeur 1 | Choisir RECETTE-01 | Code, intitulé, dates, lieu et les 5 stagiaires sont remplis ; le code ne se modifie pas | Conforme le 02/12 |
+| R1.3 | Testeur 1 | Modifier un nom de stagiaire, enregistrer, rouvrir | Le nom du référentiel revient ; notes et textes saisis sont gardés | Conforme le 02/12 : noms en lecture seule à l'écran ; une requête falsifiée (« Pirate ») est ramenée au nom du référentiel par le serveur, base inchangée |
 
 ### R2 — Compte rendu partagé à deux (L2)
 
@@ -98,6 +98,7 @@ Noter pour chaque cas : **OK**, **KO** (avec la fiche d'anomalie ci-dessous) ou 
 
 | Cas | Écran / étape | Ce qui a été fait | Attendu | Obtenu | Gravité (bloquant / gênant / mineur) |
 |---|---|---|---|---|---|
+| R1.1 | Nouveau compte rendu, choix de la session | Testeur 1 (formateur et lecteur des comptes rendus) cherche une session d'un autre formateur | La session n'est pas proposée | Proposée, car le rôle lecteur donne la lecture de toutes les sessions | gênant (corrigé le 02/12 : nouvelle action « rédiger » réservée aux formateurs de la session, vérifiée par le serveur et appliquée à la liste) |
 | R7.6 | Ouverture d'un compte rendu déjà affiché | Rouvrir en lecteur un compte rendu entièrement rempli | Le compte rendu s'affiche sans alerte | Alerte rouge « Aucun compte rendu n'a encore été rédigé » au-dessus du compte rendu ; libellé « Terminer le compte rendu » trompeur pour un lecteur | gênant (corrigé le 30/11 : plus d'alerte, bouton « Télécharger le PowerPoint ») |
 
 Un **bloquant** empêche la livraison du 2/12 ; les autres sont triés à la clôture de la recette.

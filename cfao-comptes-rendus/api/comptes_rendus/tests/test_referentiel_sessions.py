@@ -36,11 +36,22 @@ def test_la_liste_demande_list_puis_read_par_session(client, pdp_fidele, referen
     client("f-a").get(LISTE)
     sessions = [d for d in pdp_fidele.demandes if d["kind"] == "session_formation"]
     assert (sessions[0]["action"], sessions[0]["id"]) == ("list", "*")
-    lectures = sessions[1:]
-    assert len(lectures) == 3 and all(d["action"] == "read" for d in lectures)
+    lectures = [d for d in sessions[1:] if d["action"] == "read"]
+    assert len(lectures) == 3 and all(d["action"] in ("read", "rediger") for d in sessions[1:])
     par_numero = {str(s.pk): n for n, s in referentiel.items()}
     animateurs = {par_numero[d["id"]]: d["attr"]["formateurs"] for d in lectures}
     assert animateurs == {"S-2601": ["f-a"], "S-2602": ["f-a"], "S-2603": ["f-b"]}
+
+
+def test_la_liste_dit_quelles_sessions_on_peut_rediger(client, pdp_fidele, referentiel):
+    def redigeables(identifiant):
+        return sorted(s["codeSession"] for s in client(identifiant).get(LISTE).json()["sessions"] if s["peutRediger"])
+    assert redigeables("f-a") == ["S-2601", "S-2602"]
+    # Formateur et lecteur : il voit tout, mais ne redige que ses sessions.
+    assert numeros(client("fl").get(LISTE)) == ["S-2601", "S-2602", "S-2603"]
+    assert redigeables("fl") == [n for n, s in sorted(referentiel.items()) if "fl" in ref.formateurs_ids(s)]
+    for identifiant in ("lect", "adm", "tech"):
+        assert redigeables(identifiant) == []
 
 
 def test_la_liste_est_refusee_a_un_role_sans_droit(client, pdp_fidele, referentiel):
@@ -387,8 +398,9 @@ def test_un_brouillon_manuel_ou_d_une_autre_session_ne_compte_pas(client, pdp_fi
 def test_la_liste_interroge_le_pdp_une_fois_par_lot_et_non_par_session(client, pdp_fidele, referentiel):
     pdp_fidele.lots.clear()
     assert numeros(client("f-a").get(LISTE)) == ["S-2601", "S-2602"]
-    # Une demande « list », puis une seule pour les trois sessions.
-    assert pdp_fidele.lots == [1, 3]
+    # Une demande « list », une seule « read » pour les trois sessions,
+    # puis une seule « rediger » pour les deux visibles.
+    assert pdp_fidele.lots == [1, 3, 2]
 
 
 def test_le_lot_porte_les_formateurs_de_chaque_session(client, pdp_fidele, referentiel):
@@ -411,7 +423,7 @@ def test_un_pdp_en_panne_refuse_la_liste_filtree(client, pdp_fidele, referentiel
 def test_les_filtres_mois_et_marque_restreignent_les_sessions_soumises_au_pdp(client, pdp_fidele, referentiel):
     pdp_fidele.lots.clear()
     client("adm").get(LISTE, {"marque": "TOYOTA", "mois": "2026-04"})
-    assert pdp_fidele.lots == [1, 1]
+    assert pdp_fidele.lots == [1, 1, 1]
     assert numeros(client("adm").get(LISTE, {"marque": "TOYOTA"})) == ["S-2601", "S-2603"]
 
 

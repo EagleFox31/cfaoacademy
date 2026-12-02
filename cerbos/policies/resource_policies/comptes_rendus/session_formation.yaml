@@ -35,3 +35,13 @@ resourcePolicy:
     - actions: ["marquer_absent", "faire_appel"]
       effect: EFFECT_ALLOW
       roles: ["admin_referentiel"]
+
+    # Ecrire le compte rendu d'une session : seulement ses animateurs.
+    # Un lecteur ou un administrateur qui est aussi formateur ne redige pas
+    # sur la session d'un autre.
+    - actions: ["rediger"]
+      effect: EFFECT_ALLOW
+      roles: ["trainer", "ki", "pic"]
+      condition:
+        match:
+          expr: request.principal.id in request.resource.attr.formateurs

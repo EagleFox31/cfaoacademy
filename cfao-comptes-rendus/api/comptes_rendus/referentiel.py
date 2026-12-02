@@ -58,6 +58,10 @@ def peut_lire(request, session):
     return _permis(request, SESSION, str(session.pk), "read", formateurs=formateurs_ids(session))
 
 
+def peut_rediger(request, session):
+    return _permis(request, SESSION, str(session.pk), "rediger", formateurs=formateurs_ids(session))
+
+
 def _erreur(message, code, motif=None):
     """Refus simple ; `motif` est le code lu par l'ecran (son message a lui)."""
     return Response({"erreur": message, **({"code": motif} if motif else {})}, status=code)
@@ -366,9 +370,14 @@ class SessionsListe(APIView):
         lisibles = _permis_lot(request, SESSION,
                                [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in candidates], "read")
         visibles = [s for s in candidates if lisibles.get(str(s.pk))]
+        # Lire n'est pas rediger : l'ecran ne propose que les sessions animees.
+        redigeables = _permis_lot(request, SESSION,
+                                  [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in visibles],
+                                  "rediger") if visibles else {}
         avancement = _avancement_des_sessions(visibles)
         assiduite = assiduites(visibles)
-        return Response({"sessions": [session_json(s, avancement.get(str(s.pk)), assiduite=assiduite[s.pk])
+        return Response({"sessions": [{**session_json(s, avancement.get(str(s.pk)), assiduite=assiduite[s.pk]),
+                                       "peutRediger": bool(redigeables.get(str(s.pk)))}
                                       for s in visibles]})
 
 

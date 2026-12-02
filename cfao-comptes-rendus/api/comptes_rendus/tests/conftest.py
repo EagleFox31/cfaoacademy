@@ -92,6 +92,8 @@ def regles_cerbos(principal, resource, action):
         if action == "lire_appel":
             return bool(roles & {"lecteur_cr", "admin_referentiel", "superadmin"}) or \
                 (bool(roles & set(FORMATEURS)) and id_ in attr["formateurs"])
+        if action == "rediger":
+            return bool(roles & set(FORMATEURS)) and id_ in attr["formateurs"]
         if action in ("marquer_absent", "faire_appel"):
             return "admin_referentiel" in roles or \
                 (bool(roles & set(FORMATEURS)) and id_ in attr["formateurs"])
