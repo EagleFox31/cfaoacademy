@@ -1,4 +1,4 @@
-"""Brouillon lie a une session du referentiel : le serveur reimpose ce qui vient du referentiel."""
+"""Brouillon lie a une session du référentiel : le serveur reimpose ce qui vient du referentiel."""
 import pytest
 
 from comptes_rendus import stockage
@@ -101,7 +101,7 @@ def test_lire_une_session_ne_suffit_pas_pour_y_rediger(client, pdp_fidele, refer
 
 def test_une_session_inconnue_du_referentiel_est_refusee_pour_un_brouillon_nouveau(client, pdp_fidele, referentiel):
     r = client("f-a").put(url("b10"), corps(referentiel["S-2601"], sessionId="99999"), format="json")
-    assert r.status_code == 400 and "session du referentiel" in r.json()["erreur"]
+    assert r.status_code == 400 and "session du référentiel" in r.json()["erreur"]
     assert not Brouillon.objects.filter(ident="b10").exists()
 
 
@@ -110,7 +110,7 @@ def test_un_brouillon_manuel_ou_non_numerique_est_refuse_si_le_referentiel_est_c
         client, pdp_fidele, referentiel, session_id):
     pdp_fidele.demandes.clear()
     r = client("f-a").put(url("b11"), corps(referentiel["S-2601"], sessionId=session_id), format="json")
-    assert r.status_code == 400 and "session du referentiel" in r.json()["erreur"]
+    assert r.status_code == 400 and "session du référentiel" in r.json()["erreur"]
     assert not Brouillon.objects.filter(ident="b11").exists()
     assert not [d for d in pdp_fidele.demandes if d["kind"] == "session_formation"]
 

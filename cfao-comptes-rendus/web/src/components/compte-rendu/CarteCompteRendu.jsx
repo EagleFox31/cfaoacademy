@@ -65,7 +65,7 @@ const STATUTS_SESSION = {
   termine: ['ok', 'Terminé'],
 }
 
-/** Le statut d'une session du referentiel et l'avancement de son compte rendu, en %. */
+/** Le statut d'une session du référentiel et l'avancement de son compte rendu, en %. */
 export function BadgeStatutSession({ statut, completion, etape }) {
   const [ton, libelle] = STATUTS_SESSION[statut] || STATUTS_SESSION.a_venir
   const pct = Number.isFinite(Number(completion)) ? Math.round(Number(completion)) : 0

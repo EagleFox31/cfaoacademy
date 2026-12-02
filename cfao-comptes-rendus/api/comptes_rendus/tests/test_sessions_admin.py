@@ -1,7 +1,7 @@
 """Correction a la main d'une session (D3, T4) : admin_referentiel seul, garde-fous, trace."""
 import pytest
 
-from comptes_rendus.models import Appel, Brouillon, CorrectionSession, Formation, HistoriqueEnAjoutSeul, Presence, \
+from comptes_rendus.models import Animation, Appel, Brouillon, CorrectionSession, Formation, HistoriqueEnAjoutSeul, Presence, \
     Stagiaire
 from comptes_rendus.models import Session as SessionFormation
 
@@ -177,6 +177,27 @@ def test_la_trace_nomme_le_compte_rattache(adm, referentiel):
     noms = {f["id"]: f["nom"] for f in r.json()["formateurs"]}
     change = next(c for c in r.json()["corrections"][0]["changements"] if c["champ"].startswith("compte de"))
     assert change["apres"] == noms["f-b"] != "f-b"
+
+
+def test_l_auteur_du_compte_rendu_ne_perd_pas_son_compte_rendu(adm, referentiel):
+    s = referentiel["S-2602"]
+    a = s.animations.get(formateur_id="f-a")
+    Brouillon.objects.create(owner="f-a", ident="cr", contenu={"sessionId": str(s.pk)}, modifie_le="x", session=s)
+    r = adm.delete(url(s, f"/animateurs/{a.pk}"))
+    assert r.status_code == 409 and r.json()["code"] == "auteur"
+    assert adm.patch(url(s, f"/animateurs/{a.pk}"), {"formateurId": "f-b"}, format="json").status_code == 409
+    a.refresh_from_db()
+    assert a.formateur_id == "f-a"
+    # Changer seulement « externe » reste permis.
+    assert adm.patch(url(s, f"/animateurs/{a.pk}"), {"externe": True}, format="json").status_code == 200
+
+
+def test_l_auteur_qui_anime_sous_une_autre_ligne_peut_perdre_un_doublon(adm, referentiel):
+    s = referentiel["S-2602"]
+    a = s.animations.get(formateur_id="f-a")
+    Animation.objects.create(session=s, nom_fichier="Doublon", formateur_id="f-a")
+    Brouillon.objects.create(owner="f-a", ident="cr", contenu={"sessionId": str(s.pk)}, modifie_le="x", session=s)
+    assert adm.delete(url(s, f"/animateurs/{a.pk}")).status_code in (200, 204)
 
 
 def test_un_compte_formateur_inconnu_est_refuse(adm, referentiel):

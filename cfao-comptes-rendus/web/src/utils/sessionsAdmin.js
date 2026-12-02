@@ -118,3 +118,19 @@ export function messageEchec(e) {
   if (e?.status === 404) return 'Introuvable : la fiche a changé entre-temps. Fermez-la et rouvrez-la.'
   return `Échec : ${e?.message || 'erreur inconnue'}`
 }
+
+// Comparaison de noms de pays sans accents, casse ni variante d'apostrophe.
+function pourComparer(texte) {
+  return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase().trim()
+}
+
+// Le lieu du référentiel finit parfois déjà par le pays (« Abidjan, Côte d'Ivoire ») :
+// on ne le répète pas. Seule la dernière partie compte : « Niger » n'est pas « Nigeria ».
+export function lieuAvecPays(lieu, pays) {
+  const l = (lieu || '').trim()
+  const p = (pays || '').trim()
+  if (!p) return l
+  if (!l) return p
+  const fin = l.split(',').pop()
+  return pourComparer(fin) === pourComparer(p) ? l : `${l}, ${p}`
+}

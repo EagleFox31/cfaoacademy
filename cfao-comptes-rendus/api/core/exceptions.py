@@ -12,6 +12,6 @@ def erreur_en_francais(exc, context):
     elif isinstance(exc, exceptions.APIException) and isinstance(exc.detail, str):
         message = str(exc.detail)
     else:
-        message = "requete invalide"
+        message = "requête invalide"
     reponse.data = {"erreur": message}
     return reponse

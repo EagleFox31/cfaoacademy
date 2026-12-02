@@ -767,23 +767,9 @@ function chiffresSuffisants(calcul) {
   return calcul?.scoreFinal != null && (calcul?.progression != null || calcul?.pratique != null)
 }
 
-/** Les tableaux de chiffres d'une page, tels que le modele les pose. */
-/**
- * Ce qui reste a faire sur une page : `afaire`, `fait`, ou rien quand la
- * page se remplit toute seule (page de garde, chiffres, derniere page).
- *
- * Seules les pages que le formateur doit ecrire lui-meme comptent : les
- * objectifs, les journees, et les fiches, qui ne s'ecrivent qu'avec des
- * notes. Le reste est pre-rempli et se relit.
- */
-/**
- * Les photos posees sur une page. Celles de la page des stagiaires ne
- * sont pas des photos de rubrique : les portraits des formateurs et la
- * photo de groupe comptent avec elles.
- */
 /** `CODE_NOM_Prénom` : le nom de la fiche d'un stagiaire dans le .zip (D9). */
 export function nomDeFiche(code, p) {
-  return [code, (p?.nom || '').toUpperCase(), p?.prenom].map(x => (x || '').trim()).filter(Boolean).join('_')
+  return [code, (p?.nom || '').toUpperCase(), p?.prenom].map(x => (x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join('_')
 }
 
 /** Un lot par fiche de stagiaire : son nom et sa page, telle que l'apercu la montre. */
@@ -794,6 +780,11 @@ export function lotsDesFiches(pages, code, pageVers) {
     .filter(l => l.pages.length)
 }
 
+/**
+ * Les photos posees sur une page. Celles de la page des stagiaires ne
+ * sont pas des photos de rubrique : les portraits des formateurs et la
+ * photo de groupe comptent avec elles.
+ */
 export function nombreDePhotos(page, b) {
   const rubrique = page?.rubrique ? (b.photos?.[page.rubrique] || []).length : 0
   if (page?.cle !== 'participants') return rubrique
@@ -881,6 +872,7 @@ export function etapeRemplie(cle, b, session, synthese) {
   return pages.length > 0 && pages.every(p => !manquesDe(p, force, session).length)
 }
 
+/** Ce qui reste a faire sur une page : `afaire`, ou `fait` quand rien ne manque (`manquesDe`). */
 function etatPage(page, b, session) {
   return manquesDe(page, b, session).length ? 'afaire' : 'fait'
 }

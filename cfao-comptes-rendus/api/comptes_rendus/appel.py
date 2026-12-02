@@ -221,7 +221,7 @@ class AppelDetail(APIView):
         inscriptions = {str(i.pk): i for i in session.inscriptions.all()}
         for cle, valeur in statuts.items():
             if cle not in inscriptions:
-                return _erreur("stagiaire non inscrit a cette session", 400)
+                return _erreur("stagiaire non inscrit à cette session", 400)
             if valeur not in (None, "", *Presence.STATUTS):
                 return _erreur(f"statut inconnu : {valeur}", 400)
         if not _creer_appel(session, j):

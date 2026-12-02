@@ -18,7 +18,7 @@ class Brouillon(models.Model):
     scope_node = models.CharField(max_length=64, blank=True, default="",
                                   help_text="Code agence ou filiale, ex: CMR ou CIV-ABJ")
     brand = models.CharField(max_length=64, blank=True, default="", help_text="Marque, ex: TOYOTA")
-    # Le compte rendu partage d'une session du referentiel : un seul par
+    # Le compte rendu partage d'une session du référentiel : un seul par
     # session. Vide pour les anciens brouillons et les formations hors
     # catalogue (un seul auteur, pas de verrou).
     session = models.OneToOneField("Session", null=True, blank=True, on_delete=models.SET_NULL,

@@ -47,7 +47,8 @@ def _ligne(b, session=None, motif=""):
             "intitule": c.get("intitule") or "",
             "decision": RATTACHE if session else HORS,
             "session": session.pk if session else None, "numero": session.numero if session else "",
-            "motif": motif, "ancienSessionId": c.get("sessionId")}
+            "motif": motif, "ancienSessionId": c.get("sessionId"),
+            "ancienNumeroSession": c.get("numeroSession"), "ancienEcrivain": c.get("ecrivain")}
 
 
 def examiner():
@@ -74,6 +75,11 @@ def examiner():
             lignes.append(_ligne(b, motif=f"plusieurs sessions possibles : {numeros}"))
         elif trouvees[0].pk in pourvues:
             lignes.append(_ligne(b, motif=f"la session {trouvees[0].numero} a déjà son compte rendu"))
+        elif b.owner not in referentiel.formateurs_ids(trouvees[0]):
+            # Rattache, le brouillon ne serait plus lisible que par les animateurs :
+            # un auteur qui n'anime pas la session (ou une copie de l'equipe
+            # technique) perdrait son propre compte rendu.
+            lignes.append(_ligne(b, motif=f"l'auteur n'anime pas la session {trouvees[0].numero}"))
         else:
             s = trouvees[0]
             try:
@@ -111,7 +117,11 @@ def appliquer(lignes):
                 continue
             contenu = dict(b.contenu)
             if ligne["decision"] == RATTACHE:
-                session = referentiel._sessions().get(pk=ligne["session"])
+                session = referentiel._sessions().select_for_update().get(pk=ligne["session"])
+                # Pourvue, ou l'auteur n'y anime plus, entre l'examen et l'application : on n'ecrit rien.
+                if (Brouillon.objects.filter(session=session).exists()
+                        or b.owner not in referentiel.formateurs_ids(session)):
+                    continue
                 contenu["sessionId"] = str(session.pk)
                 contenu["numeroSession"] = session.numero
             else:
@@ -137,12 +147,24 @@ def annuler(lignes):
                     contenu.pop("sessionId", None)
                 else:
                     contenu["sessionId"] = ligne["ancienSessionId"]
-                contenu.pop("numeroSession", None)
+                if ligne.get("ancienNumeroSession") is None:
+                    contenu.pop("numeroSession", None)
+                else:
+                    contenu["numeroSession"] = ligne["ancienNumeroSession"]
             elif ligne["decision"] == HORS and contenu.get("horsReferentiel"):
                 contenu.pop("horsReferentiel", None)
                 contenu.pop("horsReferentielMotif", None)
             else:
                 continue
+            # L'ecrivain d'avant ne revient que si personne n'a ecrit depuis la
+            # reprise : sinon l'ancien onglet ecraserait sans controle de conflit.
+            intact = b.contenu.get("ecrivain") == ECRIVAIN
             _ecrire(b, contenu, None)
+            if intact:
+                if ligne.get("ancienEcrivain") is None:
+                    b.contenu.pop("ecrivain", None)
+                else:
+                    b.contenu["ecrivain"] = ligne["ancienEcrivain"]
+                b.save(update_fields=["contenu"])
             n += 1
     return n

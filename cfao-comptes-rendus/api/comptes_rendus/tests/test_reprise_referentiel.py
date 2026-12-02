@@ -63,10 +63,69 @@ def test_les_stagiaires_reconnus_par_leur_nom_permettent_le_rattachement(referen
 
 
 def test_deux_anciens_pour_une_meme_session_ne_sont_pas_departages(referentiel):
+    referentiel["S-2601"].animations.exclude(formateur_id="f-a").update(formateur_id="f-b")
     ancien("old1", owner="f-a")
     ancien("old2", owner="f-b")
     d = decisions()
     assert d["old1"] == d["old2"] == (reprise.HORS, "", "2 comptes rendus pour la session S-2601")
+
+
+def test_un_auteur_qui_n_anime_pas_la_session_garde_son_compte_rendu(referentiel):
+    # f-b n'anime pas S-2601 : rattache, il ne pourrait plus le lire.
+    b = ancien("old1", owner="f-b")
+    assert decisions()["old1"] == (reprise.HORS, "", "l'auteur n'anime pas la session S-2601")
+    reprise.appliquer(reprise.examiner())
+    b.refresh_from_db()
+    assert b.session_id is None and b.owner == "f-b"
+
+
+def test_la_copie_de_l_equipe_technique_ne_bloque_pas_l_original(referentiel):
+    b = ancien("old1", owner="f-a")
+    ancien("old1", owner="sa-1")
+    d = {(l["owner"], l["decision"]) for l in reprise.examiner()}
+    assert d == {("f-a", reprise.RATTACHE), ("sa-1", reprise.HORS)}
+    reprise.appliquer(reprise.examiner())
+    b.refresh_from_db()
+    assert b.session_id == referentiel["S-2601"].pk
+
+
+def test_une_session_pourvue_entre_l_examen_et_l_application_n_est_pas_ecrasee(referentiel):
+    b = ancien("old1")
+    rapport = reprise.examiner()
+    s = referentiel["S-2601"]
+    Brouillon.objects.create(owner="f-a", ident="neuf", contenu={"sessionId": str(s.pk)},
+                             modifie_le="2026-03-01", session=s)
+    assert reprise.appliquer(rapport) == []
+    b.refresh_from_db()
+    assert b.session_id is None
+
+
+def test_l_annulation_rend_le_numero_et_l_ecrivain_d_avant(referentiel):
+    b = ancien("old1", numeroSession="ANCIEN-1", ecrivain="poste-1")
+    fait = reprise.appliquer(reprise.examiner())
+    assert reprise.annuler(fait) == 1
+    b.refresh_from_db()
+    assert b.contenu["numeroSession"] == "ANCIEN-1" and b.contenu["ecrivain"] == "poste-1"
+
+
+def test_apres_une_ecriture_tierce_l_annulation_garde_l_ecrivain_de_la_reprise(referentiel):
+    b = ancien("old1", ecrivain="poste-1")
+    fait = reprise.appliquer(reprise.examiner())
+    b.refresh_from_db()
+    b.contenu["ecrivain"] = "poste-2"
+    b.save(update_fields=["contenu"])
+    assert reprise.annuler(fait) == 1
+    b.refresh_from_db()
+    assert b.contenu["ecrivain"] == reprise.ECRIVAIN
+
+
+def test_un_auteur_qui_n_anime_plus_la_session_a_l_application_n_est_pas_rattache(referentiel):
+    b = ancien("old1")
+    rapport = reprise.examiner()
+    referentiel["S-2601"].animations.filter(formateur_id="f-a").delete()
+    assert reprise.appliquer(rapport) == []
+    b.refresh_from_db()
+    assert b.session_id is None
 
 
 def test_une_session_deja_pourvue_ne_recoit_pas_d_ancien(referentiel):

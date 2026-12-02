@@ -72,7 +72,7 @@ def test_une_redaction_refusee_ne_montre_pas_l_erreur_du_moteur(monkeypatch, cli
     monkeypatch.setattr(views, "rediger", panne)
     r = client().post("/apercu/redaction", {"type": "fiche", "participant": {}}, format="json")
     assert r.status_code == 400
-    assert r.json() == {"erreur": "redaction impossible : donnees du participant incompletes"}
+    assert r.json() == {"erreur": "rédaction impossible : données du participant incomplètes"}
 
 
 def test_un_autre_formateur_ne_suit_pas_mon_rapport(tmp_path, monkeypatch, client):

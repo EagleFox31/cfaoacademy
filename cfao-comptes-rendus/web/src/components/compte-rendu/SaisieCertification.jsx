@@ -152,6 +152,8 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
                       onChange={e => noter(p.id, m.id, e.target.value)}
                       onKeyDown={e => suivant(e, i, j)}
                       onPaste={e => coller(e, i, j)}
+                      aria-invalid={(n != null && n > 100) || undefined}
+                      title={n != null && n > 100 ? 'Note au-dessus de 100 : elle ne compte pas' : undefined}
                       aria-label={`${libelle(m, i)} — ${p.prenom} ${p.nom}`} />
                   </td>
                 )

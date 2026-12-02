@@ -80,7 +80,7 @@ def ecrire(owner, ident, contenu, session=None):
     Entre deux de ses envois arrives dans le desordre, le plus ancien
     est ignore.
 
-    `session` rattache le brouillon a sa session du referentiel (compte
+    `session` rattache le brouillon a sa session du référentiel (compte
     rendu partage, un seul par session) ; `owner` reste alors celui du
     createur, quel que soit le formateur qui ecrit. Une autre ligne deja
     rattachee a la meme session fait echouer l'ecriture (IntegrityError).

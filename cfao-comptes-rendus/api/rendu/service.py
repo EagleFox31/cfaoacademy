@@ -574,6 +574,9 @@ def substituer(xml, valeurs):
         texte = m.group(1)
         for drapeau, valeur in valeurs.items():
             if drapeau.startswith('{') and drapeau in texte:
+                # Vide entre parentheses : les parentheses partent avec lui.
+                if valeur == VIDE:
+                    texte = texte.replace(f' ({drapeau})', '').replace(f'({drapeau})', '')
                 texte = texte.replace(
                     drapeau, '' if valeur == VIDE else echapper(valeur))
         remplacement = nus.get(texte.strip().casefold())

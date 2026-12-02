@@ -343,7 +343,7 @@ export default function TrainerReportNew() {
     }
   }, [sauver])
 
-  // Une session du referentiel absente de la liste (filtres, lien direct)
+  // Une session du référentiel absente de la liste (filtres, lien direct)
   // se demande au service : son code et son formateur n'ont pas d'autre source.
   const [sessionApi, setSessionApi] = useState(null)
   const lieeAuReferentiel = !brouillon.manuel && estSessionReferentiel(brouillon.sessionId)

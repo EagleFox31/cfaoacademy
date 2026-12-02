@@ -34,7 +34,7 @@ class ControleOrigine:
 
     def __call__(self, request):
         if request.method not in METHODES_SURES and not self._autorisee(request):
-            return JsonResponse({"erreur": "origine non autorisee"}, status=403)
+            return JsonResponse({"erreur": "origine non autorisée"}, status=403)
         return self.get_response(request)
 
     @staticmethod

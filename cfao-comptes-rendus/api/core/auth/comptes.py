@@ -161,7 +161,7 @@ def verifier(identifiant, mot_de_passe):
 def changer_mot_de_passe(identifiant, mot_de_passe, auteur=None):
     """Cree le mot de passe du compte, ou le remplace ; trace avec l'auteur s'il est donne."""
     if len(mot_de_passe) < LONGUEUR_MIN:
-        raise ValueError(f"mot de passe de {LONGUEUR_MIN} caracteres au moins")
+        raise ValueError(f"mot de passe de {LONGUEUR_MIN} caractères au moins")
     identifiant = identifiant.strip().lower()
     empreinte = empreinter(mot_de_passe)
     with _transaction() as cx:
@@ -170,6 +170,18 @@ def changer_mot_de_passe(identifiant, mot_de_passe, auteur=None):
                    (identifiant, empreinte))
         if auteur is not None:
             _tracer(cx, auteur, ["nouveau mot de passe"], identifiant)
+
+
+def marque(identifiant):
+    """Une courte trace du mot de passe du moment, portee par le cookie de session.
+
+    Elle change avec le mot de passe ; elle ne permet pas de le retrouver
+    (condensat de l'empreinte, elle-meme salee).
+    """
+    with closing(_base()) as cx:
+        ligne = cx.execute("SELECT empreinte FROM comptes WHERE identifiant = ?",
+                           ((identifiant or "").strip().lower(),)).fetchone()
+    return hashlib.sha256((ligne[0] if ligne else "").encode()).hexdigest()[:16]
 
 
 def existe(identifiant):

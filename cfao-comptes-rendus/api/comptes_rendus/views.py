@@ -189,12 +189,13 @@ class Connexion(APIView):
                 if not comptes.verifier(identifiant, str(corps.get("motDePasse") or "")):
                     return _erreur("identifiant ou mot de passe incorrect", 401)
             except comptes.TropDEssais:
-                return _erreur("trop de tentatives, reessayez dans une minute", 429)
+                return _erreur("trop de tentatives, réessayez dans une minute", 429)
         profil = profil_local(identifiant)
         if not profil:
             return _erreur("identifiant ou mot de passe incorrect", 401)
         persistante = bool(corps.get("seSouvenir"))
-        valeur, duree = locale.signer_session(profil["id"], persistante)
+        marque = comptes.marque(profil.get("identifiant")) if settings.DEPLOYMENT_MODE == "local" else ""
+        valeur, duree = locale.signer_session(profil["id"], persistante, marque)
         r = Response({k: v for k, v in profil.items() if k != "identifiant"} | {"compte": True})
         r.set_cookie(locale.COOKIE, valeur, max_age=duree if persistante else None,
                      httponly=True, samesite="Lax", path="/",
@@ -227,7 +228,7 @@ class Deconnexion(APIView):
 # ── Comptes rendus en cours ────────────────────────────────────────────
 # Ranges sous l'id du principal : chacun ne voit que les siens (l'equipe
 # technique lit aussi ceux des autres, voir `_voit_tout`). Le compte rendu
-# d'une session du referentiel est partage : un seul par session, range
+# d'une session du référentiel est partage : un seul par session, range
 # sous son createur, lu et ecrit a egalite par les formateurs de la session.
 
 def _partages(request):
@@ -326,7 +327,7 @@ class BrouillonDetail(APIView):
 
     def get(self, request, ident):
         if not stockage.valide(ident):
-            return _erreur("requete invalide", 400)
+            return _erreur("requête invalide", 400)
         b = self._existant(request, ident)
         if not b and _lit_tout(request):
             b = Brouillon.objects.filter(ident=ident).order_by(_ordre_de_lecture(request)).first()
@@ -341,7 +342,7 @@ class BrouillonDetail(APIView):
 
     def put(self, request, ident):
         if not stockage.valide(ident) or not isinstance(request.data, dict):
-            return _erreur("requete invalide", 400)
+            return _erreur("requête invalide", 400)
         b = self._existant(request, ident)
         if b:
             _autoriser_brouillon(request, b, "update")
@@ -355,10 +356,10 @@ class BrouillonDetail(APIView):
             # cede la place a la version rattachee, comme tout conflit.
             return Response({"ecrit": False, "conflit": True, "brouillon": b.contenu}, status=409)
         if lie:
-            # Brouillon d'une session du referentiel : il faut pouvoir la lire,
+            # Brouillon d'une session du référentiel : il faut pouvoir la lire,
             # et le serveur reimpose ce qui vient du referentiel.
             if not referentiel.peut_lire(request, lie):
-                raise PermissionDenied("Action 'read' non autorisee sur cette ressource.")
+                raise PermissionDenied("Action 'read' non autorisée sur cette ressource.")
             try:
                 contenu = referentiel.reimposer(contenu, lie)
             except referentiel.StagiaireHorsSession as e:
@@ -377,11 +378,11 @@ class BrouillonDetail(APIView):
         # Hors catalogue : saisie libre, a un seul auteur, meme referentiel rempli.
         hors_catalogue = contenu.get("horsCatalogue") is True
         if hors_catalogue and lie:
-            return _erreur("un compte rendu hors catalogue n'a pas de session du referentiel", 400)
+            return _erreur("un compte rendu hors catalogue n'a pas de session du référentiel", 400)
         if not lie and not hors_catalogue and referentiel.referentiel_impose(origine):
-            return _erreur("choisissez une session du referentiel", 400)
+            return _erreur("choisissez une session du référentiel", 400)
         if b and b.session_id and (not lie or lie.pk != b.session_id):
-            return _erreur("un compte rendu partage reste sur sa session", 400)
+            return _erreur("un compte rendu partagé reste sur sa session", 400)
         if b and b.session_id and not verrou.detenu_par(b, request.user.id):
             return _verrouille(request, b)
         # Compte rendu partage : un seul par session. La copie de l'equipe
@@ -420,7 +421,7 @@ class BrouillonDetail(APIView):
 
     def delete(self, request, ident):
         if not stockage.valide(ident):
-            return _erreur("requete invalide", 400)
+            return _erreur("requête invalide", 400)
         b = self._existant(request, ident)
         if b:
             _autoriser_brouillon(request, b, "delete")
@@ -659,6 +660,9 @@ class Document(APIView):
         return _fichier(chemin, f"rapport{Path(chemin).suffix}")
 
 
+LOTS_MAX = 60
+
+
 def _pages(request, corps):
     pages = [p for p in corps.get("pages") or [] if isinstance(p, dict) and p.get("diapo")]
     valeurs = _photos_a_soi(request, [p.get("valeurs") for p in pages])
@@ -702,6 +706,10 @@ class RapportLancer(APIView):
     def _fiches(self, request, corps):
         """Les fiches individuelles, une par stagiaire, dans un .zip (D9)."""
         brut = corps.get("lots")
+        # Une fiche par stagiaire : au-dela d'une session pleine, la demande est refusee
+        # avant tout rendu (chaque lot coute un passage de LibreOffice).
+        if isinstance(brut, list) and len(brut) > LOTS_MAX:
+            return _erreur(f"{LOTS_MAX} fiches au plus par envoi", 400)
         lots = [{"nom": str(l.get("nom") or ""), "pages": _pages(request, l)}
                 for l in (brut if isinstance(brut, list) else []) if isinstance(l, dict)]
         lots = [l for l in lots if l["pages"]]
@@ -796,7 +804,7 @@ class Redaction(APIView):
                       else rediger(participant, corps.get("longueur", "standard")))
         except Exception:  # noqa: BLE001 — le moteur refuse une entree incomplete
             journal.info("redaction refusee", exc_info=True)
-            return _erreur("redaction impossible : donnees du participant incompletes", 400)
+            return _erreur("rédaction impossible : données du participant incomplètes", 400)
         return Response(sortie)
 
 

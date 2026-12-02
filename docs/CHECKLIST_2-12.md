@@ -20,7 +20,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait.
 | 8 | Reprise des anciens comptes rendus | D10 | [x] | [x] | [x] | [x] | [x] |
 | 9 | Petites corrections | D11 | [x] | [x] | [x] | [x] | [x] |
 | 10 | Revue UI / UX / CX page par page | D12 | [x] | [x] | [x] | [x] | [x] |
-| 11 | Recette R1 à R9, audit, livraison | D13 | [ ] | [ ] | [ ] | [ ] | [ ] |
+| 11 | Recette R1 à R9, audit, livraison | D13 | [x] | [x] | [x] | [x] | [x] |
 
 Tranches du point 3 (ordre décidé : 1, 2, 3, 5, puis 4) :
 

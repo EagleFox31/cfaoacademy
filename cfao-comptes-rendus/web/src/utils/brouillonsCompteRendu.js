@@ -785,7 +785,7 @@ export function brouillonsEnregistres() {
 
 /**
  * La session d'un brouillon : celle qu'il decrit (saisie manuelle, ou
- * session du referentiel dont il garde l'identite), ou celle du planning.
+ * session du référentiel dont il garde l'identite), ou celle du planning.
  */
 export function sessionDuBrouillon(b) {
   if (b.manuel || estSessionReferentiel(b.sessionId)) return sessionDepuisBrouillon(b)

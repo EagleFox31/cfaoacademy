@@ -56,7 +56,7 @@ export default function PhaseSession({
   // lieu, un stagiaire mal orthographie) : « Modifier » l'ouvre dans le
   // formulaire de la saisie libre, stagiaires compris.
   const [edition, setEdition] = useState(false)
-  // Une session du referentiel n'a ni formulaire ni bouton de contournement.
+  // Une session du référentiel n'a ni formulaire ni bouton de contournement.
   const verrouille = identiteVerrouillee(brouillon)
   const saisie = mode === 'manuel' || (edition && !verrouille)
 

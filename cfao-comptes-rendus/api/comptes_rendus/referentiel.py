@@ -47,7 +47,7 @@ def _permis(request, kind, ident, action, **attr):
 
 def _exiger(request, kind, ident, action, **attr):
     if not _permis(request, kind, ident, action, **attr):
-        raise PermissionDenied(f"Action '{action}' non autorisee sur cette ressource.")
+        raise PermissionDenied(f"Action '{action}' non autorisée sur cette ressource.")
 
 
 def formateurs_ids(session):
@@ -389,7 +389,7 @@ def _session_visible(request, pk):
     if not session:
         return None, _erreur("introuvable", 404)
     if not peut_lire(request, session):
-        raise PermissionDenied("Action 'read' non autorisee sur cette ressource.")
+        raise PermissionDenied("Action 'read' non autorisée sur cette ressource.")
     return session, None
 
 
@@ -411,7 +411,7 @@ class InscriptionAbsence(APIView):
         _exiger(request, SESSION, str(session.pk), "marquer_absent", formateurs=formateurs_ids(session))
         absent = request.data.get("absent") if isinstance(request.data, dict) else None
         if not isinstance(absent, bool):
-            return _erreur("« absent » doit etre vrai ou faux", 400)
+            return _erreur("« absent » doit être vrai ou faux", 400)
         inscription = Inscription.objects.filter(session=session, pk=int(insc_id)) \
             .select_related("stagiaire").first()
         if not inscription:
@@ -454,10 +454,10 @@ class ReferentielImport(APIView):
         return Response(rapport)
 
 
-# ── Brouillon lie a une session du referentiel ─────────────────────────
+# ── Brouillon lie a une session du référentiel ─────────────────────────
 
 def session_liee(contenu):
-    """La session du referentiel dont le brouillon porte l'identifiant, sinon None.
+    """La session du référentiel dont le brouillon porte l'identifiant, sinon None.
 
     Les saisies manuelles (`manuel-...`) et les sessions d'essai ne sont pas liees."""
     ident = str(contenu.get("sessionId") or "") if isinstance(contenu, dict) else ""
@@ -467,7 +467,7 @@ def session_liee(contenu):
 
 
 def referentiel_impose(existant):
-    """Vrai si le brouillon doit se rattacher a une session du referentiel.
+    """Vrai si le brouillon doit se rattacher a une session du référentiel.
 
     Referentiel vide : saisie libre. Sinon, un brouillon nouveau ou deja lie
     doit rester lie ; un ancien brouillon non lie (cree avant le referentiel) reste libre."""

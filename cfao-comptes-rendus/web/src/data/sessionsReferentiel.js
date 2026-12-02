@@ -131,7 +131,7 @@ export async function chargerSessions(filtres = {}, user = null) {
   return { source, sessions: Array.isArray(corps?.sessions) ? corps.sessions : [] }
 }
 
-/** Une session du referentiel, par son identifiant ; `null` si elle n'existe pas. */
+/** Une session du référentiel, par son identifiant ; `null` si elle n'existe pas. */
 export async function chargerSession(id) {
   const url = `${SESSIONS}/${encodeURIComponent(id)}`
   try {

@@ -72,6 +72,18 @@ def _brouillons(session):
     return list(Brouillon.objects.filter(Q(contenu__sessionId=str(session.pk)) | Q(session=session)))
 
 
+def _auteur_protege(session, animation):
+    """Erreur 409 si l'animateur est l'auteur du compte rendu de la session :
+    le retirer ou changer son compte lui ferait perdre son propre compte rendu."""
+    fid = animation.formateur_id
+    if not fid or session.animations.filter(formateur_id=fid).exclude(pk=animation.pk).exists():
+        return None  # il anime encore la session sous une autre ligne
+    if any(b.owner == fid for b in _brouillons(session)):
+        return _erreur(f"{animation.nom_fichier} est l'auteur du compte rendu de cette session : "
+                       "son compte ne peut pas être retiré", 409, "auteur")
+    return None
+
+
 def _cites(session, brouillons):
     """Ids d'inscription cites par un compte rendu ou deja appeles."""
     ids = {str(i) for i in Presence.objects.filter(appel__session=session)
@@ -283,6 +295,9 @@ class Animateur(APIView):
                 if not _formateur_valide(fid):
                     return _erreur("compte formateur inconnu", 400)
                 if fid != animation.formateur_id:
+                    refus = _auteur_protege(session, animation)
+                    if refus:
+                        return refus
                     noms = {f["id"]: f["nom"] for f in _formateurs()}
                     changements.append({"champ": f"compte de {animation.nom_fichier}",
                                         "avant": noms.get(animation.formateur_id, animation.formateur_id),
@@ -305,6 +320,9 @@ class Animateur(APIView):
             session, animation, erreur = self._trouver(request, pk, ident)
             if erreur:
                 return erreur
+            refus = _auteur_protege(session, animation)
+            if refus:
+                return refus
             nom = animation.nom_fichier
             animation.delete()
             _tracer(request, session, [{"champ": "animateur", "avant": nom, "apres": ""}])

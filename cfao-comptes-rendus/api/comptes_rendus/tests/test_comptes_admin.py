@@ -412,3 +412,30 @@ def test_les_commandes_tracent_le_mot_de_passe(base):
     from django.core.management import call_command
     call_command("mot_de_passe", "f.a", "secret1")
     assert any(t["auteur"] == "commande" and t["cible"] == "f.a" for t in comptes.traces())
+
+
+def test_un_nouveau_mot_de_passe_ferme_les_sessions_ouvertes(anonyme, base, settings):
+    comptes.changer_mot_de_passe("f.b", "secret1")
+    settings.DEPLOYMENT_MODE = "local"
+    assert connecter(anonyme, "f.b", "secret1").status_code == 200
+    assert anonyme.get("/cr-donnees/session").status_code == 200
+    comptes.changer_mot_de_passe("f.b", "secret2")
+    assert anonyme.get("/cr-donnees/session").status_code in (401, 403)
+    assert connecter(anonyme, "f.b", "secret2").status_code == 200
+    assert anonyme.get("/cr-donnees/session").status_code == 200
+
+
+def test_un_cookie_de_l_ancien_format_est_refuse_en_mode_local(anonyme, base, settings):
+    from django.core import signing
+    comptes.changer_mot_de_passe("f.b", "secret1")
+    settings.DEPLOYMENT_MODE = "local"
+    ancien = "n:" + signing.TimestampSigner(salt=locale._SELS["n"][0]).sign("f-b")
+    anonyme.cookies[locale.COOKIE] = ancien
+    assert anonyme.get("/cr-donnees/session").status_code in (401, 403)
+
+
+def test_en_mode_autonome_la_marque_du_cookie_est_ignoree(anonyme, base, settings):
+    settings.DEPLOYMENT_MODE = "standalone"
+    valeur, _ = locale.signer_session("f-b", False, marque="perimee")
+    anonyme.cookies[locale.COOKIE] = valeur
+    assert anonyme.get("/cr-donnees/session").status_code == 200

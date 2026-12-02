@@ -61,3 +61,9 @@ def test_refuse_des_lots_vides(client):
     c = client()
     assert c.post("/apercu/rapports", {"lots": []}, format="json").status_code == 400
     assert c.post("/apercu/rapports", {"lots": "x"}, format="json").status_code == 400
+
+
+def test_refuse_plus_de_lots_que_le_plafond(client):
+    lots = [{"nom": f"F{i}", "pages": []} for i in range(views.LOTS_MAX + 1)]
+    r = client().post("/apercu/rapports", {"lots": lots}, format="json")
+    assert r.status_code == 400 and str(views.LOTS_MAX) in r.content.decode()

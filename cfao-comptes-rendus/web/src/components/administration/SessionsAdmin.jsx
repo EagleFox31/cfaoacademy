@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  ajouterAnimateur, ajouterStagiaire, champsChanges, chercherSessions, corrigerSession, formulaireDe, lireFiche,
+  ajouterAnimateur, ajouterStagiaire, champsChanges, chercherSessions, corrigerSession, formulaireDe, lieuAvecPays, lireFiche,
   marquerAbsent, messageEchec, modifierAnimateur, nbJours, retirerAnimateur, retirerStagiaire, texteCorrection,
 } from '../../utils/sessionsAdmin'
 
@@ -322,6 +322,7 @@ function Fiche({ fiche, setFiche, onFermer }) {
  * recherche, puis fiche (en-tête, dates, formateurs, stagiaires, trace).
  * Le numéro de session ne change jamais ; le service décide de chaque action.
  */
+
 export default function SessionsAdmin() {
   const [q, setQ] = useState('')
   const [mois, setMois] = useState('')
@@ -412,7 +413,7 @@ export default function SessionsAdmin() {
                     <td>{s.codeSession}</td>
                     <td>{s.moduleFormation}</td>
                     <td>{dateFr(s.debut)} – {dateFr(s.fin)}</td>
-                    <td>{[s.lieu, s.paysHote].filter(Boolean).join(', ')}</td>
+                    <td>{lieuAvecPays(s.lieu, s.paysHote)}</td>
                     <td>{s.source === 'planning' ? 'Planning' : 'Fichier'}</td>
                     <td className="cr-admin-cr-actions">
                       <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit" disabled={Boolean(ouverture)}

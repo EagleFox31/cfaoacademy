@@ -127,6 +127,14 @@ def profil_par_id(user_id: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def identifiant_par_id(user_id: str) -> str:
+    """L'identifiant de connexion du profil local actif de cet id, ou une chaine vide."""
+    for profil in profils_locaux(actifs_seulement=True):
+        if profil.get("id") == user_id:
+            return str(profil.get("identifiant", ""))
+    return ""
+
+
 class LocalMockIdentityProvider:
     """Modes autonome et local : profils locaux (`PROFILS_LOCAUX` et base des comptes)."""
 
@@ -163,7 +171,7 @@ class PlatformIdentityProvider:
             resp.raise_for_status()
             data = resp.json()
             if str(data.get("id")) != str(user_id):
-                raise ValueError("identite differente de celle du jeton")
+                raise ValueError("identité différente de celle du jeton")
             cache.set(cache_key, data, timeout=DUREE_CACHE)
             return data
         except Exception:

@@ -41,6 +41,11 @@ class TestSubstituer:
     def test_vide_efface_le_mot_du_modele(self):
         assert substituer(run('{sous_titre}'), {'{sous_titre}': VIDE}) == run('')
 
+    def test_vide_entre_parentheses_retire_aussi_les_parentheses(self):
+        xml = run('RÉSULTAT E-LEARNING ({niveau}) :')
+        assert substituer(xml, {'{niveau}': VIDE}) == run('RÉSULTAT E-LEARNING :')
+        assert substituer(xml, {'{niveau}': 'Expert'}) == run('RÉSULTAT E-LEARNING (Expert) :')
+
     def test_sous_titre_vide_retire_sa_ligne_et_centre_la_couverture(self):
         zone = ('<p:sp><p:txBody><a:bodyPr wrap="square" anchor="b"/>'
                 '<a:p>' + run('Titre') + '</a:p><a:p>' + run('Sous titre') + '</a:p>'
@@ -156,14 +161,14 @@ class TestRetirerColonnes:
     def test_substituer_la_retire_avant_de_repeter_les_lignes(self):
         cadre = ('<p:graphicFrame><p:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="600000"/></p:xfrm>'
                  + tableau_a_trois_colonnes() + '</p:graphicFrame>')
-        lignes = [{'{stagiaire_nom}': 'Awa K.', '{stagiaire_pays}': 'CI'},
-                  {'{stagiaire_nom}': 'Max Z.', '{stagiaire_pays}': 'CM'}]
+        lignes = [{'{stagiaire_nom}': 'Marie F.', '{stagiaire_pays}': 'CI'},
+                  {'{stagiaire_nom}': 'Jean I.', '{stagiaire_pays}': 'CM'}]
         sortie = substituer(cadre, {'@sans_colonnes': self.REPERE,
                                     '@lignes': {'{stagiaire_nom}': lignes}})
         assert sortie.count('<a:gridCol') == 2
         assert sortie.count('<a:tr ') == 3
         assert all(l.count('<a:tc>') == 2 for l in re.findall(r'<a:tr .*?</a:tr>', sortie, re.S))
-        assert 'Awa K.' in sortie and 'Max Z.' in sortie and 'CM' in sortie
+        assert 'Marie F.' in sortie and 'Jean I.' in sortie and 'CM' in sortie
         assert '{stagiaire_assiduite}' not in sortie
 
 

@@ -87,4 +87,4 @@ def check_resources(principal: dict, resources: list[dict], action: str) -> dict
 def enforce_permission(principal: dict, resource: dict, action: str):
     """Leve une exception 403 si l'action est refusee."""
     if not check_permission(principal, resource, action):
-        raise PermissionDenied(f"Action '{action}' non autorisee sur cette ressource.")
+        raise PermissionDenied(f"Action '{action}' non autorisée sur cette ressource.")

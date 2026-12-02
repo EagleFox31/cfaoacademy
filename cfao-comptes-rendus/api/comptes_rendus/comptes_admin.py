@@ -50,7 +50,7 @@ def _gere_ici():
 
 
 def _hors_mode():
-    return _erreur("les comptes sont geres par la plateforme", 409)
+    return _erreur("les comptes sont gérés par la plateforme", 409)
 
 
 def _empeche():
@@ -62,7 +62,7 @@ def _empeche():
     if not _gere_ici():
         return _hors_mode()
     if not fichier_lisible():
-        return _erreur("le fichier des profils est illisible : reessayez plus tard", 503)
+        return _erreur("le fichier des profils est illisible : réessayez plus tard", 503)
     return None
 
 
@@ -143,20 +143,20 @@ class Comptes(APIView):
         corps = _corps(request)
         identifiant = str(corps.get("identifiant") or "").strip().lower()
         if not IDENTIFIANT.match(identifiant):
-            return _erreur("identifiant : 2 a 64 caracteres, lettres minuscules, chiffres, . _ -", 400)
+            return _erreur("identifiant : 2 à 64 caractères, lettres minuscules, chiffres, . _ -", 400)
         prenom, nom = _nom(corps.get("firstName")), _nom(corps.get("lastName"))
         roles = _roles(corps.get("roles"))
         if not prenom or not nom:
-            return _erreur("prenom et nom obligatoires", 400)
+            return _erreur("prénom et nom obligatoires", 400)
         if roles is None:
-            return _erreur("au moins un role, parmi ceux proposes", 400)
+            return _erreur("au moins un rôle, parmi ceux proposés", 400)
         if _deja_pris(identifiant):
-            return _erreur("cet identifiant existe deja", 409)
+            return _erreur("cet identifiant existe déjà", 409)
 
         def controle(lignes):
             # Relu dans la transaction : une creation simultanee du meme id echoue.
             if identifiant in _noms_de(lignes):
-                raise comptes.Refus("cet identifiant existe deja")
+                raise comptes.Refus("cet identifiant existe déjà")
 
         mot_de_passe = comptes.tirer_mot_de_passe()
         profil = {"id": identifiant, "roles": roles, "firstName": prenom, "lastName": nom,
@@ -165,7 +165,7 @@ class Comptes(APIView):
             comptes.creer(identifiant, profil, mot_de_passe, request.user.id,
                           "creation (roles : " + ", ".join(roles) + ")", controle)
         except (comptes.Existe, comptes.Refus):
-            return _erreur("cet identifiant existe deja", 409)
+            return _erreur("cet identifiant existe déjà", 409)
         return Response({"compte": _ligne({**profil, "identifiant": identifiant}, True),
                          "motDePasse": mot_de_passe}, status=201, headers=SANS_CACHE)
 
@@ -185,9 +185,9 @@ class Compte(APIView):
         if "roles" in corps:
             roles = _roles(corps.get("roles"))
             if roles is None:
-                return _erreur("au moins un role, parmi ceux proposes", 400)
+                return _erreur("au moins un rôle, parmi ceux proposés", 400)
             if soi and "superadmin" in anciens and "superadmin" not in roles:
-                return _erreur("vous ne pouvez pas retirer votre propre role superadmin", 409)
+                return _erreur("vous ne pouvez pas retirer votre propre rôle superadmin", 409)
             # Les roles que l'ecran ne connait pas restent au compte.
             if roles != [r for r in ROLES if r in anciens]:
                 nouveau["roles"] = roles + [r for r in anciens if r not in ROLES]
@@ -196,7 +196,7 @@ class Compte(APIView):
             if cle in corps:
                 valeur = _nom(corps.get(cle))
                 if not valeur:
-                    return _erreur("prenom et nom obligatoires", 400)
+                    return _erreur("prénom et nom obligatoires", 400)
                 if valeur != profil.get(cle):
                     nouveau[cle] = valeur
                     actions.append("nom")
@@ -205,7 +205,7 @@ class Compte(APIView):
             if not isinstance(corps.get("actif"), bool):
                 return _erreur("actif : vrai ou faux", 400)
             if soi and not corps["actif"]:
-                return _erreur("vous ne pouvez pas desactiver votre propre compte", 409)
+                return _erreur("vous ne pouvez pas désactiver votre propre compte", 409)
             if corps["actif"] != actif:
                 etat = corps["actif"]
                 actions.append("reactivation" if etat else "desactivation")
@@ -230,10 +230,10 @@ class Compte(APIView):
             fusion = _fusion(lignes)
             courant, courant_actif = _trouver(identifiant, fusion)
             if courant != profil or courant_actif != actif:
-                raise comptes.Refus("le compte vient d'etre modifie : rechargez la page")
+                raise comptes.Refus("le compte vient d'être modifié : rechargez la page")
             est_super = courant_actif and "superadmin" in ((courant or {}).get("roles") or [])
             if perd and est_super and not _superadmins_actifs(fusion, identifiant):
-                raise comptes.Refus("le dernier superadmin actif ne peut pas etre retire")
+                raise comptes.Refus("le dernier superadmin actif ne peut pas être retiré")
 
         try:
             comptes.appliquer(identifiant, request.user.id, list(dict.fromkeys(actions)),

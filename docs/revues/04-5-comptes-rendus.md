@@ -85,3 +85,43 @@ Les 15 écarts du registre ci-dessus ont été vérifiés. La contre-revue a rel
 
 Vérification après correction : vitest 308, pytest 618, Cerbos 483, build OK.
 Plafond de deux passes atteint : aucun bloquant ne reste ouvert.
+
+## Audit de fin de livraison 2/12 — point D13 (02/12/2026)
+
+Audit exhaustif après la recette R1–R9 (cahier `docs/recette/cahier-recette-04-5.md`). Écarts numérotés A1–A13 pour ne pas les confondre avec les décisions D1–D15 de `docs/DECISIONS.md`.
+
+| N° | Fichier | Classe | Correction | Statut |
+|----|---------|--------|------------|--------|
+| A1 | `api/comptes_rendus/sessions_admin.py` (`_auteur_protege`) | Action autorisée qui casse une donnée liée | L'animateur auteur du compte rendu de la session ne peut pas être retiré : 409 « auteur ». Le message s'affiche dans `SessionsAdmin.jsx` (`messageEchec`). Test dans `test_sessions_admin.py`. | corrigé |
+| A2 | `api/comptes_rendus/reprise.py` (`examiner`) | Rattachement qui retire la lecture à l'auteur | Un auteur qui n'anime pas la session reste hors référentiel, avec son motif. Test `test_un_auteur_qui_n_anime_pas_la_session_garde_son_compte_rendu`. | corrigé |
+| A3 | `api/comptes_rendus/reprise.py` (`appliquer`, `annuler`) | Écriture sur un état lu plus tôt | `appliquer` reverrouille brouillon et session (`select_for_update`) et revérifie qu'elle n'est pas pourvue. `annuler` rend aussi `numeroSession` et l'écrivain d'avant. Deux tests. | corrigé |
+| A4 | `docs/DECISIONS.md` (amendement D15 de D3 et D4) | Règle sans document | D3 : correction des sessions réservée à `admin_referentiel`, l'auteur ne peut pas être retiré. D4 : rôles attribuables (dont `admin_referentiel`, `superadmin`) ; un nouveau mot de passe ferme les sessions ouvertes. | corrigé |
+| A5 | `core/auth/locale.py`, `comptes.py`, `identity.py`, `comptes_rendus/views.py` | Session qui survit à un changement de mot de passe | Le cookie signe `id|marque`, la marque dérivant de l'empreinte du mot de passe (mode local). Un ancien cookie est refusé : une déconnexion unique au déploiement. Test `test_un_nouveau_mot_de_passe_ferme_les_sessions_ouvertes`. | corrigé |
+| A6 | `api/comptes_rendus/views.py` (`_fiches`) | Entrée sans borne | `LOTS_MAX = 60` fiches par envoi, au-delà 400. Test `test_refuse_plus_de_lots_que_le_plafond`. | corrigé |
+| A7 | `appel.py`, `comptes_admin.py`, `referentiel.py`, `views.py`, `core/exceptions.py`, `core/middleware.py`, `core/auth/comptes.py`, `core/auth/identity.py` | Message affiché sans accents | Accents rétablis dans tous les messages destinés à l'utilisateur ; assertions de tests alignées (`test_rapports_fond.py`, `test_referentiel_brouillon.py`). | corrigé |
+| A8 | `rendu/service.py`, `PanneauHistorique.jsx`, `SaisieCertification.jsx`, `SessionsAdmin.jsx` | Corrections relevées en recette | Corrigés avec leurs tests (`test_service.py`, `lieuAvecPays.test.js`). | corrigé |
+| A9 | `web/src/components/compte-rendu/PhaseVerification.jsx` | Commentaire détaché de sa fonction ; nom de fichier mal formé | JSDoc replacés au-dessus de `nombreDePhotos` et `etatPage`, bloc orphelin retiré. `nomDeFiche` réduit les espaces internes. Test dans `fichesEnLot.test.js`. | corrigé |
+| A10 | `test_planning_copie.py`, `fichesEnLot.test.js`, `test_service.py`, `Nav.rendu.test.js` | Nom de personne réelle possible dans un test | Remplacés par des noms fictifs (Fictive, Inconnu, Marie F., Jean I.). | corrigé |
+| A11 | `api/conftest.py` (Kone, Zola) et tests `web/src/utils` (« Awa K. », « Awa Bello ») | Même classe que A10 | Différé : noms génériques antérieurs à 04-5, cités dans de nombreuses docstrings et attentes ; un renommage en masse risque de casser des tests sans gain fonctionnel. Consigné dans ce registre et dans la section « Différés » de `PASSATION.md`. | différé |
+| A12 | `api/comptes_rendus/referentiel.py` (`ReferentielImport`) | Écart entre essai à blanc et application | Le fichier est relu à l'application : un fichier changé entre les deux n'est pas détecté par empreinte. Différé : import réservé à l'administrateur, qui choisit le fichier dans la même fenêtre ; l'application refait toutes les validations. Consigné dans ce registre et dans la section « Différés » de `PASSATION.md`. | différé |
+| A13 | `PanneauHistorique.jsx` | Historique avant/après | Différé : anomalie mineure reportée à la recette (`docs/recette/cahier-recette-04-5.md`, R2.5 et bilan) ; consigné dans `PASSATION.md`. | différé |
+
+Vérification après correction : pytest 795, vitest 377, build web OK.
+
+### Contre-revue (passe 2, 02/12/2026)
+
+Verdict : clos avec réserves, aucun bloquant. Écarts relevés, tous corrigés :
+
+| N° | Fichier | Correction | Test |
+|----|---------|------------|------|
+| C1 | `reprise.py` (`annuler`) | L'écrivain d'avant ne revient que si personne n'a écrit depuis la reprise. | `test_apres_une_ecriture_tierce_l_annulation_garde_l_ecrivain_de_la_reprise` |
+| C2 | `planning.py` (`_animations`) | La copie du planning ne retire ni ne réaffecte l'animation de l'auteur du compte rendu (avertissement au journal). | `test_l_auteur_du_compte_rendu_reste_animateur_malgre_le_planning` |
+| C3 | ce registre | Différés A11–A13 réellement consignés (ici et dans `PASSATION.md`) ; A13 renvoie au cahier de recette. | — |
+| C4 | `referentiel.py`, `views.py`, `core/authz/cerbos.py` | « non autorisée » accentué. | suite existante |
+| C5 | `reprise.py` (`appliquer`) | Revérifie que l'auteur anime encore la session au moment d'appliquer. | `test_un_auteur_qui_n_anime_plus_la_session_a_l_application_n_est_pas_rattache` |
+| C6 | `SessionsAdmin.jsx`, `utils/sessionsAdmin.js` | `lieuAvecPays` déplacé dans les utilitaires (JSDoc de nouveau collé à son composant). | `lieuAvecPays.test.js` |
+| C7 | `utils/sessionsAdmin.js` | Pays comparé à la dernière partie du lieu, sans accents ni variante d'apostrophe (« Niger » ≠ « Nigeria »). | `lieuAvecPays.test.js` |
+| C8 | `docs/DECISIONS.md` | D3 et D4 rendus à leur texte d'origine ; amendement daté D15. | — |
+| C9 | `core/auth/locale.py` | Ancien cookie sans marque refusé en mode local ; marque ignorée en mode autonome. | `test_un_cookie_de_l_ancien_format_est_refuse_en_mode_local`, `test_en_mode_autonome_la_marque_du_cookie_est_ignoree` |
+| C10 | `sessions_admin.py` (`_auteur_protege`) | Un doublon d'animation de l'auteur peut être retiré ; brouillons liés par `sessionId` comptés. | `test_l_auteur_qui_anime_sous_une_autre_ligne_peut_perdre_un_doublon` |
+| C11 | ce registre | Écarts renumérotés A1–A13. | — |

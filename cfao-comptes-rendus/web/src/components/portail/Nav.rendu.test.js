@@ -8,7 +8,7 @@ vi.mock('../../lib/auth', () => ({
   useAuth: () => ({ user: auth.user, logout: () => {} }),
 }))
 
-const compte = roles => ({ firstName: 'Awa', lastName: 'Diallo', filiale: 'CFAO Sénégal', roles })
+const compte = roles => ({ firstName: 'Marie', lastName: 'Fictive', filiale: 'CFAO Sénégal', roles })
 
 // PORTAIL_URL est lue au chargement du module : on le recharge après stubEnv.
 async function rendre(user, { portail = '', chemin = '/' } = {}) {
@@ -51,7 +51,7 @@ describe('barre du haut : rendu', () => {
     const bouton = html.match(/<button[^>]*class="nav-user-btn"[^>]*>/)[0]
     expect(bouton).toContain('aria-expanded="false"')
     expect(bouton).not.toContain('aria-controls')
-    expect(html).toContain('aria-label="Compte de Awa Diallo"')
+    expect(html).toContain('aria-label="Compte de Marie Fictive"')
     expect(html).not.toContain('role="menu')
     expect(html).not.toContain('aria-haspopup')
     const toggle = html.match(/<button[^>]*class="nav-toggle"[^>]*>/)[0]

@@ -16,6 +16,7 @@ const LIBELLES = {
   debut: 'Date de début',
   fin: 'Date de fin',
   nbJours: 'Nombre de jours',
+  numeroSession: 'Numéro de session',
   seuil: 'Seuil de réussite',
   type: 'Type de compte rendu',
   horsCatalogue: 'Formation hors catalogue',

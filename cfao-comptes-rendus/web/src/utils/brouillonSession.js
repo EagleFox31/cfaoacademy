@@ -1,7 +1,7 @@
 /**
  * Le brouillon d'un compte rendu et son lien avec la session.
  *
- * Une session du referentiel a un identifiant numerique : son code et
+ * Une session du référentiel a un identifiant numerique : son code et
  * l'identite de ses stagiaires viennent alors de l'API et ne se
  * modifient pas ici. Les sessions d'essai (`ses-…`) et les saisies
  * manuelles (`manuel-…`) restent libres.
@@ -34,10 +34,10 @@ export function brouillonVide() {
   }
 }
 
-/** Vrai si l'identifiant est celui d'une session du referentiel (numerique). */
+/** Vrai si l'identifiant est celui d'une session du référentiel (numerique). */
 export const estSessionReferentiel = id => /^\d+$/.test(String(id ?? ''))
 
-/** Vrai si le brouillon est rattache a une session du referentiel : identite en lecture seule. */
+/** Vrai si le brouillon est rattache a une session du référentiel : identite en lecture seule. */
 export const identiteVerrouillee = b => !b?.manuel && estSessionReferentiel(b?.sessionId)
 
 const SAISIE_VIDE = { entreeBrut: '', sortieTheoBrut: '', sortiePratBrut: '', appreciation: '' }
@@ -67,7 +67,7 @@ export function depuisSession(s) {
 
 /**
  * La session telle que les etapes la lisent, d'apres le brouillon : une
- * saisie manuelle ou une session du referentiel (dont l'identite est
+ * saisie manuelle ou une session du référentiel (dont l'identite est
  * recopiee dans le brouillon). `connue` complete avec ce que le
  * brouillon ne garde pas (code de session, formateur).
  */

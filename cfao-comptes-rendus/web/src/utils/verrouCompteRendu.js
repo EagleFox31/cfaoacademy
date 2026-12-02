@@ -1,7 +1,7 @@
 /**
  * Le verrou d'un compte rendu partage.
  *
- * Un compte rendu lie a une session du referentiel peut etre ouvert par
+ * Un compte rendu lie a une session du référentiel peut etre ouvert par
  * plusieurs formateurs : un seul le modifie a la fois, les autres le lisent.
  * Le serveur tient le verrou ; ce module le prend, le garde vivant par un
  * signe de vie, et dit a l'ecran dans quel etat il est :

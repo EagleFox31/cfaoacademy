@@ -26,9 +26,10 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connections, transaction
+from django.db.models import Q
 
 from . import import_referentiel
-from .models import Animation, Formation, Session
+from .models import Animation, Brouillon, Formation, Session
 
 journal = logging.getLogger(__name__)
 
@@ -114,14 +115,23 @@ def _animations(session: Session, formateurs: list[dict], profils: dict) -> None
         nom = " ".join(str(t.get("name") or "").split())[:160]
         if nom:
             voulues[import_referentiel.normaliser(nom)] = (nom, _formateur_id(t, profils))
+    # L'auteur du compte rendu de la session reste animateur (D3) : sans lui,
+    # il perdrait la lecture de son propre compte rendu.
+    auteurs = set(Brouillon.objects.filter(Q(session=session) | Q(contenu__sessionId=str(session.pk)))
+                  .values_list("owner", flat=True))
     for a in Animation.objects.filter(session=session):
         cle = import_referentiel.normaliser(a.nom_fichier)
+        protege = bool(a.formateur_id) and a.formateur_id in auteurs
         if cle not in voulues:
-            a.delete()
+            if protege:
+                journal.warning("planning : %s garde la session %s, il en est l'auteur du compte rendu",
+                               a.nom_fichier, session.numero)
+            else:
+                a.delete()
             continue
         _nom, fid = voulues.pop(cle)
         # Un rattachement fait a la main par l'administrateur n'est pas ecrase par un vide.
-        if fid and a.formateur_id != fid:
+        if fid and a.formateur_id != fid and not protege:
             a.formateur_id = fid
             a.save()
     for nom, fid in voulues.values():

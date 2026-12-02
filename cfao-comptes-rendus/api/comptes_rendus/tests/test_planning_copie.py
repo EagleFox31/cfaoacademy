@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "contracts"))
 import kit  # noqa: E402
 
 from comptes_rendus import planning  # noqa: E402
-from comptes_rendus.models import Animation, Formation, Session  # noqa: E402
+from comptes_rendus.models import Animation, Brouillon, Formation, Session  # noqa: E402
 
 SPEC = kit.load_spec("cr-sessions")
 LANCER = planning._lancer  # le vrai lancement, avant que le fixture ne le remplace
@@ -140,6 +140,19 @@ def test_le_planning_fait_foi(faux, db):
     assert [(a.nom_fichier, a.formateur_id) for a in s.animations.all()] == [("Jean INCONNU", "rattache-main")]
 
 
+def test_l_auteur_du_compte_rendu_reste_animateur_malgre_le_planning(faux, db):
+    faux.body = corps(session_planning())
+    planning.synchroniser()
+    s = Session.objects.get()
+    Brouillon.objects.create(owner="f-a", ident="cr", contenu={"sessionId": str(s.pk)}, modifie_le="x", session=s)
+    faux.body = corps(session_planning(revision="r2",
+                                       trainers=[{"id": "5a1e9c2d-0b7f-4e3a-9d21-6c8f4b2a7e02", "name": "Jean INCONNU", "kind": "TRAINER",
+                                                  "is_external": True, "sub": None}]))
+    planning.synchroniser()
+    # Retiree du planning, l'autrice garde son animation, donc son compte rendu.
+    assert ("Marie FICTIVE", "f-a") in set(s.animations.values_list("nom_fichier", "formateur_id"))
+
+
 def test_catalogue_complete_jamais_reecrit(faux, db):
     Formation.objects.create(code="PLN-201", libelle="Libelle du referentiel", marque="")
     faux.body = corps(session_planning())
@@ -254,11 +267,11 @@ def test_le_fichier_n_ajoute_que_des_stagiaires(faux, db, excel):
     planning.synchroniser()
     ligne = {**LIGNE, "numero": "PLN-201", "reference": "AUTRE-1", "marque": "Suzuki", "designation": "Autre",
              "animateurs": "Paul AUTRE", "debut": datetime(2026, 11, 2), "fin": datetime(2026, 11, 3),
-             "lieu": "Abidjan, Côte d'Ivoire", "nom": "Kone", "prenom": "Awa", "pays": "Cameroun"}
+             "lieu": "Abidjan, Côte d'Ivoire", "nom": "Fictive", "prenom": "Marie", "pays": "Cameroun"}
     rapport = import_referentiel.appliquer(import_referentiel.lire(__import__("io").BytesIO(excel([ligne]))),
                                            auteur="test", nom_fichier="fictif.xlsx")
     s = Session.objects.get(source="planning")
     assert (s.lieu, s.fin.isoformat(), s.formation.code) == ("Douala", "2026-11-06", "PLN-201")
     assert sorted(a.nom_fichier for a in s.animations.all()) == ["Jean INCONNU", "Marie FICTIVE"]
-    assert [i.stagiaire.nom for i in s.inscriptions.all()] == ["KONE"]
+    assert [i.stagiaire.nom for i in s.inscriptions.all()] == ["FICTIVE"]
     assert any(a["type"] == "session_du_planning" for a in rapport["anomalies"])
