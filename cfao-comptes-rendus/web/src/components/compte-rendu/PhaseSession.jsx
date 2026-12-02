@@ -270,7 +270,7 @@ export default function PhaseSession({
     return (
       <div className="cr-panel cr-panel--choix">
         <Consigne faire="Cliquez sur la formation de ce compte rendu."
-          ensuite="Puis : vérifiez la formation et ses participants. Ensuite : les notes." />
+          ensuite="Puis : vérifiez la formation et ses participants. Ensuite : les objectifs." />
         {formation}
       </div>
     )
@@ -280,12 +280,12 @@ export default function PhaseSession({
   // le volet ouvert, puis nomme la suite, comme a l'etape des notes.
   const consigne = ['Renseignez les informations de la formation et des participants.',
     volet === 'formation'
-      ? 'D’abord la formation. Puis : les participants, juste en dessous. Ensuite : les notes.'
+      ? 'D’abord la formation. Puis : les participants, juste en dessous. Ensuite : les objectifs.'
       : saisie
-        ? 'Nom, pays et fonction de chaque stagiaire. Ensuite : les notes.'
+        ? 'Nom, pays et fonction de chaque stagiaire. Ensuite : les objectifs.'
         : verrouille
-          ? 'Décochez les absents. Ensuite : les notes.'
-          : 'Décochez les absents, ajoutez ceux qui manquent. Ensuite : les notes.']
+          ? 'Décochez les absents. Ensuite : les objectifs.'
+          : 'Décochez les absents, ajoutez ceux qui manquent. Ensuite : les objectifs.']
 
   return (
     <div className={`cr-panel ${mode === 'manuel' ? 'cr-panel--formulaire' : 'cr-panel--fiche'}`}>

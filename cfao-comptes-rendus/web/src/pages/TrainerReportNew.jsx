@@ -27,39 +27,33 @@ import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import { LectureSeule, enLectureSeule } from '../components/compte-rendu/lectureSeule'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
 import { alignerSurAppel } from '../utils/assiduite'
+import { ETAPES, atteinteDe, avecEtape, etapeDe, normaliser } from '../utils/etapesCompteRendu'
 import '../styles/compte-rendu.css'
 
 /**
- * Redaction d'un compte rendu, en quatre etapes.
+ * Redaction d'un compte rendu, en cinq etapes, une par ecran (D5).
  *
- *   1. **La session** — reprise du planning, ou saisie manuelle quand
- *      la formation n'y figure pas.
- *   2. **Les résultats** — notes brutes et appreciations. Tous les
+ *   1. **La formation** — reprise du planning (ou saisie manuelle),
+ *      participants et formateurs.
+ *   2. **Les objectifs** — un objectif par ligne.
+ *   3. **Les journées** — le deroule, jour par jour.
+ *   4. **Les évaluations** — notes brutes et satisfaction ; tous les
  *      pourcentages se calculent, comme dans les classeurs.
- *   3. **La structure** — quelles parties composeront le document. Les
- *      cinq presentes dans plus de 90 % des rapports sont acquises ;
- *      les quatre autres se decident session par session.
- *   4. **L'édition** — le rapport est alors composable : on le montre,
- *      le formateur ajoute ses photos, choisit les dispositions et
- *      corrige les textes a meme l'apercu.
+ *   5. **Le rapport** — choix des pages, photos, appreciation, apercu,
+ *      puis le PowerPoint.
  *
- * Quatre etapes, pas neuf. Choisir la structure avant de composer evite
- * de produire des pages qu'il faudrait ensuite retirer une a une.
+ * Les etapes 2 et 3 reprennent les editeurs du rapport (`PhaseVerification`
+ * limite a leurs pages) : la saisie ne vit qu'a un endroit.
  */
 // Les mots du formateur, pas ceux de l'outil : chaque etape se nomme par
 // ce qu'on y fait.
-const PHASES = [
-  { cle: 'session', titre: 'La formation', resume: 'Formation, participants' },
-  { cle: 'resultats', titre: 'Les notes', resume: 'Tests et satisfaction' },
-  { cle: 'structure', titre: 'Les pages', resume: 'Choisir les pages' },
-  { cle: 'edition', titre: 'Compléter', resume: 'Remplir, puis terminer' },
-]
+const PHASES = ETAPES
 
 /** Une heure a la francaise : « 10 h 12 ». */
 const heure = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
 
 /** Libelle du bouton qui mene a l'etape suivante : il dit ou l'on va. */
-const VERS_SUIVANTE = ['Passer aux notes →', 'Passer au choix des pages →', 'Passer aux pages →']
+const VERS_SUIVANTE = ['Passer aux objectifs →', 'Passer aux journées →', 'Passer aux évaluations →', 'Passer au rapport →']
 
 export default function TrainerReportNew() {
   useEnHautDePage('Nouveau compte rendu')
@@ -86,7 +80,7 @@ export default function TrainerReportNew() {
     }
     return brouillonVide()
   })
-  const [phase, setPhase] = useState(brouillon.phase || 0)
+  const [phase, setPhase] = useState(() => etapeDe(brouillon))
   const haut = useRef(null)
 
   // Sans formation a proposer, la saisie s'ouvre d'elle-meme : revenir
@@ -149,7 +143,7 @@ export default function TrainerReportNew() {
       if (!b && ecartee) b = brouillonVide()
       if (b) {
         setBrouillon(b)
-        setPhase(b.atteinte ?? b.phase ?? 0)
+        setPhase(atteinteDe(b))
       }
       synchro.current = true
     })
@@ -205,7 +199,7 @@ export default function TrainerReportNew() {
   // formateur a tape depuis l'envoi : sa frappe partira au prochain envoi.
   useEffect(() => surveillerReprise(idCourant, (reprise, envoye) => {
     const { brouillon: b, phase: p } = dernier.current
-    if (!inchangeDepuis({ ...b, phase: p }, envoye)) return
+    if (!inchangeDepuis(avecEtape(b, p), envoye)) return
     const { phase: _p, ...contenu } = reprise
     setBrouillon(contenu)
   }), [idCourant])
@@ -244,7 +238,7 @@ export default function TrainerReportNew() {
     return surveillerAdoption(idCourant, distant => {
       const { version: v, copie } = adopterAdoption(idCourant, distant)
       setBrouillon(v)
-      setPhase(v.atteinte ?? v.phase ?? 0)
+      setPhase(atteinteDe(v))
       setAdoption({ copie })
       // Le compte rendu adopte a son propre verrou : on le redemande.
       reprendreMaintenant(idCourant)
@@ -264,7 +258,7 @@ export default function TrainerReportNew() {
     if (verrou?.mode !== 'perime' || !verrou.distant) return
     const v = adopter(idCourant, verrou.distant)
     setBrouillon(v)
-    setPhase(v.atteinte ?? v.phase ?? 0)
+    setPhase(atteinteDe(v))
   }, [verrou, idCourant])
 
   // En lecture, les envois de celui qui modifie s'affichent au fil de l'eau.
@@ -289,7 +283,7 @@ export default function TrainerReportNew() {
         const distant = await recupererDuServeur(idCourant)
         if (distant) {
           setBrouillon(distant)
-          setPhase(distant.atteinte ?? distant.phase ?? 0)
+          setPhase(atteinteDe(distant))
         }
       }
       // Hors ligne sans verrou, la saisie reste fermee (voir `lectureSeule`).
@@ -305,7 +299,7 @@ export default function TrainerReportNew() {
     if (!synchro.current || enConflit.current || enLecture.current) return
     const { brouillon: b, phase: p } = dernier.current
     const id = b.sessionId || (b.manuel ? 'manuel' : null)
-    if (id && enregistrer(id, { ...b, phase: p })) setEnregistreA(new Date())
+    if (id && enregistrer(id, avecEtape(b, p))) setEnregistreA(new Date())
   }, [])
 
   function reprendreLaPlusRecente() {
@@ -313,12 +307,12 @@ export default function TrainerReportNew() {
     const v = adopter(idCourant, conflit)
     setConflit(null)
     setBrouillon(v)
-    setPhase(v.phase || 0)
+    setPhase(etapeDe(v))
   }
 
   function garderCetteVersion() {
     if (lectureSeule) return
-    garder(idCourant, { ...brouillon, phase }, conflit)
+    garder(idCourant, avecEtape(brouillon, phase), conflit)
     setConflit(null)
     setEnregistreA(new Date())
   }
@@ -411,7 +405,7 @@ export default function TrainerReportNew() {
   const notesManquantes = synthese.effectif - synthese.saisis
 
   function suivant() {
-    if (phase === 1 && notesManquantes > 0 && !alerteNotes) {
+    if (phase === 3 && notesManquantes > 0 && !alerteNotes) {
       setAlerteNotes(true)
       return
     }
@@ -425,11 +419,11 @@ export default function TrainerReportNew() {
     synchro.current = false
     const local = recuperer(s.id)
     setBrouillon(local || depuisSession(s))
-    setPhase(local?.atteinte ?? local?.phase ?? 0)
+    setPhase(atteinteDe(local))
     recupererDuServeur(s.id).then(distant => {
       if (distant) {
         setBrouillon(distant)
-        setPhase(distant.atteinte ?? distant.phase ?? 0)
+        setPhase(atteinteDe(distant))
       } else if (local && !recuperer(s.id)) {
         // Supprime sur un autre poste : la copie d'ici est ecartee.
         setBrouillon(depuisSession(s))
@@ -441,13 +435,18 @@ export default function TrainerReportNew() {
 
   // L'etape la plus avancee deja atteinte : le fil d'etapes y mene
   // librement, dans les deux sens, sans repasser par « Suivant ».
-  const atteinte = Math.max(phase, brouillon.atteinte ?? brouillon.phase ?? 0)
+  const atteinte = Math.max(phase, atteinteDe(brouillon))
 
   function aller(i) {
     const cible = Math.max(0, Math.min(i, PHASES.length - 1))
     setAlerteNotes(false)
     setPhase(cible)
-    if (!enLecture.current && cible > (brouillon.atteinte ?? 0)) setBrouillon(b => ({ ...b, atteinte: Math.max(b.atteinte ?? 0, cible) }))
+    if (!enLecture.current && cible > atteinteDe(brouillon)) {
+      setBrouillon(b => {
+        const n = normaliser(b)
+        return { ...n, atteinte: Math.max(n.atteinte, cible) }
+      })
+    }
     haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -644,7 +643,7 @@ export default function TrainerReportNew() {
             )}
             {/* Les volets de saisie des autres etapes se bloquent d'eux-memes
                 (voir `LectureSeule`) : la navigation reste libre. */}
-            <fieldset className="cr-lecture-seule" disabled={lectureSeule && phase === 2}>
+            <fieldset className="cr-lecture-seule">
               <LectureSeule.Provider value={lectureSeule}>
               {phase === 0 && (
                 <PhaseSession
@@ -656,25 +655,39 @@ export default function TrainerReportNew() {
                   onListeVide={listeVide}
                 />
               )}
-              {phase === 1 && (
+              {(phase === 1 || phase === 2) && (
+                <PhaseVerification key={PHASES[phase].cle}
+                  seulement={PHASES[phase].cle}
+                  brouillon={brouillon} maj={maj}
+                  session={session} synthese={synthese}
+                />
+              )}
+              {phase === 3 && (
                 <PhaseResultats
                   brouillon={brouillon} maj={maj}
                   session={session} synthese={synthese}
                   onEnregistrer={sauver}
                 />
               )}
-              {phase === 2 && (
-                <PhaseStructure
-                  brouillon={brouillon} maj={maj}
-                  session={session} synthese={synthese}
-                />
-              )}
-              {phase === 3 && (
-                <PhaseVerification
-                  brouillon={brouillon} maj={maj}
-                  session={session} synthese={synthese}
-                  onTerminer={() => naviguer('/')}
-                />
+              {phase === 4 && (
+                <>
+                  {/* Le choix des pages, replie : tout est coche d'office, on
+                      n'y vient que pour retirer une partie. */}
+                  <details className="cr-pages-rapport">
+                    <summary>Pages du rapport : choisir celles à inclure</summary>
+                    <fieldset className="cr-lecture-seule" disabled={lectureSeule}>
+                      <PhaseStructure
+                        brouillon={brouillon} maj={maj}
+                        session={session} synthese={synthese}
+                      />
+                    </fieldset>
+                  </details>
+                  <PhaseVerification
+                    brouillon={brouillon} maj={maj}
+                    session={session} synthese={synthese}
+                    onTerminer={() => naviguer('/')}
+                  />
+                </>
               )}
               </LectureSeule.Provider>
             </fieldset>
@@ -713,7 +726,7 @@ export default function TrainerReportNew() {
                         : 'Choisissez d’abord une formation'}
                     </span>
                   )}
-                  {phase === 1 && !synthese.complet && (
+                  {phase === 3 && !synthese.complet && (
                     <span className="cr-actions-info">
                       Notes saisies : {synthese.saisis} stagiaire{synthese.saisis > 1 ? 's' : ''} sur {synthese.effectif}
                     </span>

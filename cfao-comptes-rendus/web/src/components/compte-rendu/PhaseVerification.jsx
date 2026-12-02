@@ -105,13 +105,24 @@ function formateursInitiaux(session) {
   return [formateurInitial(session)]
 }
 
+// Les etapes 2 et 3 du parcours ne montrent que leurs pages. La partie
+// est forcee a la saisie : decochee dans le rapport, elle se remplit
+// quand meme, et l'ecran le dit.
+const SOUS_ENSEMBLES = {
+  objectifs: { partie: 'objectifs', garde: p => p.cle === 'objectifs' },
+  journees: { partie: 'deroule', garde: p => /^jour-\d+$/.test(p.cle) },
+}
+
 export default function PhaseVerification({
-  brouillon, maj, session, synthese, onTerminer,
+  brouillon, maj, session, synthese, onTerminer, seulement,
 }) {
-  const pages = useMemo(
-    () => composerPages(brouillon, session, synthese),
-    [brouillon, session, synthese],
-  )
+  const sous = SOUS_ENSEMBLES[seulement]
+  const pages = useMemo(() => {
+    if (!sous) return composerPages(brouillon, session, synthese)
+    const force = { ...brouillon, parties: { ...(brouillon.parties || {}), [sous.partie]: true } }
+    return composerPages(force, session, synthese).filter(sous.garde)
+  }, [brouillon, session, synthese, sous])
+  const horsRapport = sous && !partieRetenue(brouillon.parties, sous.partie)
   const [active, setActive] = useState(0)
   const [etat, setEtat] = useState('revue')
   // Deux modes plutot qu'une page a moitie editable : on remplit, ou
@@ -478,8 +489,9 @@ export default function PhaseVerification({
   const photos = page?.rubrique ? (brouillon.photos?.[page.rubrique] || []) : []
 
   return (
-    <div className="cr-revue">
+    <div className={`cr-revue${sous && pages.length < 2 ? ' cr-revue--seule' : ''}`}>
       {/* ── Sommaire des pages ────────────────────────────── */}
+      {(!sous || pages.length > 1) && (
       <nav className="cr-sommaire" aria-label="Pages du rapport">
         <div className="cr-sommaire-titre">
           {pages.length} pages
@@ -527,6 +539,7 @@ export default function PhaseVerification({
           ))}
         </div>
       </nav>
+      )}
 
       {/* ── La page, telle qu'elle sortira ────────────────── */}
       <div className="cr-scene">
@@ -534,7 +547,9 @@ export default function PhaseVerification({
           faire={consigneDe(page)}
           ensuite={active < pages.length - 1
             ? `${page?.titre} · page ${active + 1} sur ${pages.length}. Ensuite : ${pages[active + 1].titre}.`
-            : `${page?.titre} · dernière page. Il ne reste qu’à cliquer sur « ${libelleProduire} ».`}>
+            : sous
+              ? `${page?.titre}${pages.length > 1 ? ` · page ${active + 1} sur ${pages.length}` : ''}. Ensuite : l’étape suivante, en bas de l’écran.`
+              : `${page?.titre} · dernière page. Il ne reste qu’à cliquer sur « ${libelleProduire} ».`}>
           <div className="cr-modes" role="tablist" aria-label="Mode d’affichage">
             {[
               ['edition', 'Remplir', '✎'],
@@ -550,6 +565,13 @@ export default function PhaseVerification({
             ))}
           </div>
         </Consigne>
+
+        {horsRapport && (
+          <p className="cr-actions-info cr-scene-note">
+            Cette partie est décochée dans les pages du rapport (étape 5) : la saisie est gardée,
+            mais elle n’apparaîtra pas dans le PowerPoint.
+          </p>
+        )}
 
         {mode === 'edition' ? (
           <FormulairePage
@@ -617,6 +639,7 @@ export default function PhaseVerification({
               photos={photos} />} />
         )}
 
+        {(!sous || pages.length > 1) && (
         <div className="cr-actions">
           <button type="button" className="cr-btn cr-btn--ghost"
             onClick={() => setActive(Math.max(0, active - 1))}
@@ -624,7 +647,7 @@ export default function PhaseVerification({
             ← Page précédente
           </button>
           <div className="cr-actions-right">
-            {etat === 'production' ? null : echec ? (
+            {sous ? null : etat === 'production' ? null : echec ? (
               <span className="cr-actions-info cr-actions-info--erreur" role="alert">
                 Le PowerPoint n’a pas pu être préparé. Réessayez dans un instant.
               </span>
@@ -633,20 +656,23 @@ export default function PhaseVerification({
                 Il reste {resteAFaire} page{resteAFaire > 1 ? 's' : ''} à remplir
               </span>
             )}
+            {!sous && (
             <button type="button"
               className={`cr-btn ${active < pages.length - 1 ? 'cr-btn--ghost' : 'cr-btn--primary'}`}
               onClick={produire} disabled={etat === 'production'}>
               {etat === 'production' && <span className="cr-btn-roue" aria-hidden="true" />}
               {etat === 'production' ? 'Préparation du PowerPoint…' : libelleProduire}
             </button>
+            )}
             {active < pages.length - 1 && (
-              <button type="button" className="cr-btn cr-btn--primary"
+              <button type="button" className={`cr-btn ${sous ? 'cr-btn--ghost' : 'cr-btn--primary'}`}
                 onClick={() => setActive(active + 1)}>
                 Page suivante →
               </button>
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   )
@@ -772,7 +798,7 @@ function manquesDe(page, b, session) {
   } else if (cle.startsWith('fiche-')) {
     const c = page.calcul || {}
     exiger(estCertification(b) ? c.final != null : c.scoreFinal != null,
-      estCertification(b) ? 'les notes et l’e-learning (étape 2)' : 'les notes (étape 2)')
+      estCertification(b) ? 'les notes et l’e-learning (étape 4)' : 'les notes (étape 4)')
     exiger(rempli(t[`${cle}.appreciation`]), 'l’appréciation')
   }
   return manques
@@ -807,7 +833,7 @@ function consigneDe(page) {
   if (cle.startsWith('fiche-')) {
     const prenom = page.participant?.prenom || 'ce stagiaire'
     return page.calcul?.scoreFinal == null
-      ? `Saisissez d’abord les notes de ${prenom} (étape 2, « Les notes »).`
+      ? `Saisissez d’abord les notes de ${prenom} (étape 4, « Les évaluations »).`
       : `Relisez l’appréciation de ${prenom}. Modifiez-la si besoin.`
   }
   if (cle === 'cloture') return 'Rien à remplir sur cette page.'
@@ -1052,7 +1078,7 @@ function FormulairePage({
                         aTexte={!!String(valeur(b.cle, b.texte) || '').trim()}
                         enCours={redaction?.redigeant === `${page.cle}.${b.cle}`}
                         desactive={!chiffresSuffisants(page.calcul)}
-                        raison="Saisissez d’abord les notes (étape 2)"
+                        raison="Saisissez d’abord les notes (étape 4)"
                         onRediger={() => onProposer?.(page, b.cle)}
                         peutAnnuler={`${page.cle}.${b.cle}` in (redaction?.avant || {})}
                         onAnnuler={() => redaction?.annuler(`${page.cle}.${b.cle}`)} />
@@ -1150,7 +1176,7 @@ function FormulairePage({
                         aTexte={!!valeur(c.cle, '').trim()}
                         enCours={redaction?.redigeant === type}
                         desactive={!possible}
-                        raison="Saisissez d’abord les notes (étape 2)"
+                        raison="Saisissez d’abord les notes (étape 4)"
                         onRediger={() => redaction?.constat(c.cle)}
                         peutAnnuler={cle in (redaction?.avant || {})}
                         onAnnuler={() => redaction?.annuler(cle)} />

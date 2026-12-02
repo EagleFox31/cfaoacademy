@@ -1,6 +1,7 @@
 import { periodeLongue } from '../../utils/compteRendu'
 import { certificationDe } from '../../data/certifications'
 import { SESSIONS_FORMATEUR } from '../../data/mock_sessions_formateur'
+import { ETAPES as PARCOURS } from '../../utils/etapesCompteRendu'
 
 /**
  * La carte d'un compte rendu, la meme sur toutes les pages du module :
@@ -15,7 +16,7 @@ import { SESSIONS_FORMATEUR } from '../../data/mock_sessions_formateur'
  * y ajoute sa corbeille, discrete jusqu'au survol.
  */
 
-const ETAPES = ['la formation', 'les notes', 'les pages', 'compléter']
+const ETAPES = PARCOURS.map(e => e.court)
 
 function IconeCorbeille() {
   return (

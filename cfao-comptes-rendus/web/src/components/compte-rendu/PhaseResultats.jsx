@@ -344,9 +344,9 @@ export default function PhaseResultats({
           : 'Cliquez sur la réponse de chaque stagiaire, question par question.'}
         ensuite={volet === 'tests'
           ? (certif
-            ? 'Puis : l’e-learning, sous les notes, et les avis des stagiaires. Ensuite : le choix des pages.'
-            : 'Puis : les avis des stagiaires, juste en dessous. Ensuite : le choix des pages.')
-          : 'La formation puis l’accueil, dans le même tableau. Ensuite : le choix des pages.'}>
+            ? 'Puis : l’e-learning, sous les notes, et les avis des stagiaires. Ensuite : le rapport.'
+            : 'Puis : les avis des stagiaires, juste en dessous. Ensuite : le rapport.')
+          : 'La formation puis l’accueil, dans le même tableau. Ensuite : le rapport.'}>
         <div className="cr-export-groupe">
           <MenuExcel className="cr-import" icone={<IconeImport />} libelle="Reprendre d’un fichier Excel"
             disabled={exportEnCours || lecture}

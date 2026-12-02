@@ -19,6 +19,7 @@ import { pagesARemplir } from '../components/compte-rendu/PhaseVerification'
 import { SESSIONS_FORMATEUR } from '../data/mock_sessions_formateur'
 import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSession'
 import { adresse } from '../lib/adresse'
+import { etapeDe } from './etapesCompteRendu'
 import { lecteurSeulement, profilRetenu } from './roles'
 
 const CLE_ANCIENNE = 'cfao.comptes-rendus'
@@ -768,7 +769,7 @@ export function brouillonsEnregistres() {
         certification: b.type === 'certification',
         horsCatalogue: !!b.horsCatalogue,
         modifieLe: b.modifieLe,
-        phase: b.phase ?? 0,
+        phase: etapeDe(b),
         // Termine : produit complet (`termineLe`, pose a la production du
         // PowerPoint quand plus aucune page n'est a remplir), la meme marque
         // que le statut du serveur. Une page videe ensuite la retire

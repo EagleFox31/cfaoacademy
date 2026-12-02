@@ -212,6 +212,9 @@
 /* ── Revue : sommaire et scène ──────────────────────────────────── */
 
 .cr-revue { display: grid; grid-template-columns: 224px 1fr; gap: 22px; align-items: start; }
+/* Une seule page (etape 2, les objectifs) : pas de sommaire, la scene prend la largeur. */
+.cr-revue--seule { grid-template-columns: 1fr; }
+.cr-scene-note { display: block; margin: 0 0 12px; }
 .cr-sommaire {
   position: sticky; top: 90px; background: var(--paper); border: 1px solid var(--rule);
   border-radius: 13px; padding: 14px 10px; max-height: calc(100vh - 130px); overflow-y: auto;
@@ -381,3 +384,9 @@
 .cr-todo-action {
   font-size: 13.5px; font-weight: 600; color: var(--red); margin-top: 3px;
 }
+
+/* Etape 5 : le choix des pages, replie au-dessus de la revue. */
+.cr-pages-rapport { margin: 0 0 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-2, #fff); }
+.cr-pages-rapport > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 14px; }
+.cr-pages-rapport[open] > summary { border-bottom: 1px solid var(--rule); }
+.cr-pages-rapport > .cr-lecture-seule { padding: 12px 14px; max-height: 50vh; overflow-y: auto; }

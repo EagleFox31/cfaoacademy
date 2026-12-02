@@ -63,7 +63,7 @@ export default function PhaseStructure({ brouillon, maj, session, synthese }) {
   return (
     <div className="cr-panel cr-panel--structure">
       <Consigne faire="Tout est déjà coché. Décochez seulement une partie que vous ne voulez pas."
-        ensuite="Ensuite : compléter les pages, une par une." />
+        ensuite="Ensuite : relire les pages ci-dessous, une par une, puis produire le PowerPoint." />
 
       <div className="cr-parties">
         {PARTIES_RAPPORT.map(p => {
