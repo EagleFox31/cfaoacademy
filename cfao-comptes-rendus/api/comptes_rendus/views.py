@@ -345,6 +345,11 @@ class BrouillonDetail(APIView):
             raise PermissionDenied("Ce compte rendu est en consultation : il n'est pas modifiable.")
         contenu = request.data
         lie = referentiel.session_liee(contenu)
+        if b and b.session_id and not lie \
+                and stockage.revision_de(contenu) < stockage.revision_de(b.contenu):
+            # Copie d'un poste anterieure au rattachement (reprise) : elle
+            # cede la place a la version rattachee, comme tout conflit.
+            return Response({"ecrit": False, "conflit": True, "brouillon": b.contenu}, status=409)
         if lie:
             # Brouillon d'une session du referentiel : il faut pouvoir la lire,
             # et le serveur reimpose ce qui vient du referentiel.

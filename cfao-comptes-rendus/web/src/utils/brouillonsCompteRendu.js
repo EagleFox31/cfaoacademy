@@ -768,6 +768,8 @@ export function brouillonsEnregistres() {
         notes: presents.filter(aDesNotes).length,
         certification: b.type === 'certification',
         horsCatalogue: !!b.horsCatalogue,
+        // Ancien compte rendu que la reprise n'a pu rattacher a aucune session (D10).
+        horsReferentiel: b.horsReferentiel ? (b.horsReferentielMotif || 'aucune session reconnue') : null,
         modifieLe: b.modifieLe,
         phase: etapeDe(b),
         // Termine : produit complet (`termineLe`, pose a la production du

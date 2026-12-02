@@ -106,6 +106,7 @@ export function carteDeBrouillon(b) {
     lieu: b.lieu || s?.lieu,
     certification: b.certification || Boolean(certificationDe(b.code)),
     horsCatalogue: Boolean(b.horsCatalogue),
+    horsReferentiel: b.horsReferentiel || null,
   }
 }
 
@@ -137,6 +138,11 @@ export default function CarteCompteRendu({ carte, badge, onClick, onSupprimer, a
         {carte.debut && <span>{periodeLongue(carte.debut, carte.fin)}</span>}
         <span>{carte.effectif} {carte.certification ? 'candidat' : 'stagiaire'}{pluriel}</span>
         {carte.horsCatalogue && <span className="cr-badge cr-badge--muted">Hors catalogue</span>}
+        {carte.horsReferentiel && (
+          <span className="cr-badge cr-badge--muted" title={`Hors référentiel : ${carte.horsReferentiel}`}>
+            Hors référentiel
+          </span>
+        )}
       </div>
       {carte.formateurs?.length > 0 && (
         <div className="cr-session-formateurs">
