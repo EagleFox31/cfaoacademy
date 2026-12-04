@@ -25,3 +25,14 @@ export function versAssistant(id, recherche = '') {
   if (entree.get('telecharger') === '1') p.set('telecharger', '1')
   return `/portail/compte-rendu/nouveau?${p}`
 }
+
+/**
+ * `/portail/compte-rendu/nouveau?session=X` sans etape ni telechargement →
+ * `/compte-rendu/X` ; null quand l'assistant doit rester servi.
+ */
+export function versPageCompteRendu(recherche = '') {
+  const p = new URLSearchParams(recherche)
+  const id = p.get('session')
+  if (!id || p.has('etape') || p.get('telecharger') === '1') return null
+  return `/compte-rendu/${encodeURIComponent(id)}`
+}

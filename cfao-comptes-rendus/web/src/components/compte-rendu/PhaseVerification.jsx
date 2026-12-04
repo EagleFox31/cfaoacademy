@@ -30,6 +30,7 @@ import { candidatPourMoteur, donneesCertification, statutElearning }
 import { adresse } from '../../lib/adresse'
 import { estSessionReferentiel } from '../../utils/brouillonSession'
 import { jourDAppel, lireJours } from '../../utils/appelQuotidien'
+import { blocsDuJour } from '../../utils/pageCompteRendu'
 
 /**
  * Phase 4 — l'edition du rapport.
@@ -869,8 +870,6 @@ function manquesDe(page, b, session) {
   const cle = page?.cle || ''
   const t = b.textes || {}
   const rempli = v => String(v ?? '').trim() !== ''
-  const lignes = v => (v || []).some(rempli)
-  const photos = rubrique => (b.photos?.[rubrique] || []).length > 0
   const manques = []
   const exiger = (ok, quoi) => { if (!ok) manques.push(quoi) }
 
@@ -892,11 +891,7 @@ function manquesDe(page, b, session) {
     exiger((b.participants || []).some(p => p.present !== false), 'les stagiaires')
     exiger(!!b.photoGroupe, 'la photo de groupe')
   } else if (cle.startsWith('jour-')) {
-    const j = b.jours?.[cle.slice(5)] || {}
-    exiger(lignes(j.thematiques), 'les thématiques')
-    exiger(lignes(j.forts), 'les points forts')
-    exiger(lignes(j.ameliorations), 'les points d’amélioration')
-    exiger(photos(cle), 'les photos')
+    blocsDuJour(b, cle.slice(5)).forEach(x => exiger(x.fait, x.libelle))
   } else if (cle === 'bilan' && formeBilan(t) === 'paragraphe') {
     exiger(rempli(paragrapheBilan(t, page.blocs)), 'le bilan')
   } else if (cle === 'bilan') {

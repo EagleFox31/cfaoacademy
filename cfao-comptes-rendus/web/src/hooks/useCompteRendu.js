@@ -32,8 +32,13 @@ const SANS_LISTE = { sessions: [], recharger: () => {} }
  * `sessionDemandee` : l'identifiant du compte rendu (null : rien d'ouvert).
  * `etapeDemandee` : 1 a 5, l'etape a ouvrir, sans depasser la plus avancee
  * deja atteinte. `liste` : les sessions deja chargees par l'appelant.
+ * `consultation` : la page ne fait que montrer le compte rendu (page du
+ * compte rendu) : ni verrou pris, ni enregistrement, la version du serveur
+ * se relit au fil de l'eau. L'ouvrir ne le commence donc pas.
  */
-export default function useCompteRendu({ sessionDemandee, user, etapeDemandee = null, liste = SANS_LISTE }) {
+export default function useCompteRendu({
+  sessionDemandee, user, etapeDemandee = null, liste = SANS_LISTE, consultation = false,
+}) {
   const { sessions } = liste
   const [brouillon, setBrouillon] = useState(() => {
     if (sessionDemandee) {
@@ -161,7 +166,7 @@ export default function useCompteRendu({ sessionDemandee, user, etapeDemandee = 
   // Hors ligne, la saisie reste ouverte seulement pour celui qui tenait le verrou.
   // Le lecteur des comptes rendus consulte : jamais de verrou, jamais de saisie.
   // De meme le formateur qui lit, par ce droit, le compte rendu d'un autre.
-  const lecteur = lecteurSeulement(user)
+  const lecteur = consultation || lecteurSeulement(user)
     || enConsultation(sessionDemandee) || enConsultation(idCourant)
   const lectureSeule = lecteur || enLectureSeule(partage, verrou)
   const enLecture = useRef(false)

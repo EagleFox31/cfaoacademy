@@ -12,7 +12,7 @@ vi.mock('react-router-dom', async importOriginal => {
   }
 })
 
-const { ROUTES_PROTEGEES, PontCompteRendu } = await import('./App.jsx')
+const { ROUTES_MODULE, ROUTES_PROTEGEES, PontCompteRendu } = await import('./App.jsx')
 
 const cibleDe = chemin => {
   const m = matchRoutes(ROUTES_PROTEGEES, chemin)
@@ -31,7 +31,7 @@ describe('routes d App : anciennes adresses', () => {
   it('l assistant et la page d un compte rendu restent servis', () => {
     expect(matchRoutes(ROUTES_PROTEGEES, '/portail/compte-rendu/nouveau')[0].route.path)
       .toBe('/portail/compte-rendu/nouveau')
-    expect(matchRoutes(ROUTES_PROTEGEES, '/compte-rendu/42')[0].route.path).toBe('/compte-rendu/:id')
+    expect(matchRoutes(ROUTES_MODULE, '/compte-rendu/42')[0].route.path).toBe('/compte-rendu/:id')
   })
 })
 

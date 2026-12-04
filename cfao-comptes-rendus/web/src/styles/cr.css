@@ -310,3 +310,113 @@ html:has(.crm) { --crm-haut-collant: 117px; }
   padding: 10px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; transform: translateY(-200%);
 }
 .crm-evitement:focus { transform: none; }
+
+/* ── Page d'un compte rendu (/compte-rendu/:id) ──────────────────── */
+.crp-carte { clip-path: none; } /* l'en-tete collant doit deborder du rognage */
+.crp-entete {
+  padding: 24px 28px 20px; border-bottom: 1px solid var(--rule); background: var(--paper);
+  border-radius: 16px 16px 0 0; display: flex; flex-direction: column; gap: 10px;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .crp-entete { position: sticky; top: calc(var(--nav-h) + var(--crm-haut-collant)); z-index: 3; }
+}
+.crp-surtitre {
+  margin: 0; display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--red);
+}
+.crp-surtitre::before { content: ""; width: 24px; height: 2px; background: var(--red); }
+.crp-ligne { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; }
+.crp-entete h1 { font-size: 22px; line-height: 1.25; }
+/* Le titre recoit le focus par programme (ouverture, retour d'etape) : pas un controle, pas de contour. */
+.crp-entete h1:focus, .crp-entete h1:focus-visible { outline: none; }
+.crp-action { margin-left: auto; }
+.crp-infos { justify-content: space-between; font-size: 14px; color: var(--crm-texte-2); }
+.crp-infos p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+.crp-infos p span + span::before { content: "·"; margin: 0 10px; color: var(--muted); }
+.crp-enregistre { align-items: center; gap: 6px; }
+.crp-enregistre svg { color: var(--crm-ok); width: 16px; height: 16px; }
+.crp-refus { margin: 16px 28px 0; }
+.crp-attente { padding: 24px 28px; }
+.crp-retour { margin: 0; padding: 0 24px 24px; }
+
+.crp-etapes, .crp-jours { list-style: none; margin: 0; padding: 0; }
+.crp-etape { border-top: 1px solid var(--rule); }
+.crp-etape:first-child { border-top: 0; }
+.crp-etape--ici { background: #F4F5F9; box-shadow: inset 4px 0 0 var(--navy); }
+.crp-lien {
+  display: flex; align-items: center; gap: 18px; padding: 20px 28px 20px 24px; min-height: 44px;
+  color: inherit; text-decoration: none;
+}
+a.crp-lien:hover, a.crp-lien:focus-visible { background: var(--crm-survol); }
+.crp-etape--ici > a.crp-lien:hover { background: transparent; }
+a.crp-lien:focus-visible { outline-offset: -3px; }
+.crp-lien--off { color: var(--muted); }
+.crp-num {
+  flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--crm-fond-neutre); color: var(--navy); font-weight: 600; font-size: 15px;
+}
+.crp-num--fait { background: var(--crm-ok-fond); color: var(--crm-ok); }
+.crp-num--ici { background: var(--navy); color: var(--paper); }
+.crp-num--indisponible { background: transparent; border: 1px dashed var(--rule); color: var(--muted); }
+.crp-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.crp-titre { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; color: var(--navy); }
+.crp-lien--off .crp-titre { color: var(--crm-texte-2); }
+.crp-resume { font-size: 14px; color: var(--crm-texte-2); }
+.crp-etat { flex: none; font-size: 13px; font-weight: 600; color: var(--crm-texte-2); }
+.crp-etat--ok { color: var(--crm-ok); }
+.crp-etat--ici { color: var(--navy); }
+.crp-chevron { flex: none; color: var(--navy); display: flex; }
+
+/* Les journees : un fil vertical part du repere « 3 », un point par jour. */
+.crp-jours { position: relative; margin: -6px 12px 0 46px; padding-bottom: 16px; }
+.crp-jours::before {
+  content: ""; position: absolute; left: 17px; top: 0; bottom: 34px; width: 2px; background: var(--rule);
+}
+.crp-lien--jour { gap: 16px; padding: 10px 12px 10px 10px; border-radius: 10px; }
+.crp-jour--courant .crp-lien--jour { background: #ECEDF3; }
+.crp-titre--jour { font-family: inherit; font-size: 15px; }
+.crp-point {
+  position: relative; flex: none; width: 16px; height: 16px; display: grid; place-items: center;
+}
+.crp-point::after {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid var(--muted); background: var(--paper);
+}
+.crp-point--fait::after { border: 0; background: var(--crm-ok); }
+.crp-point--courant::after { width: 14px; height: 14px; border: 0; background: var(--navy); }
+
+.crp-pied { display: flex; padding: 14px 28px; border-top: 1px solid var(--rule); }
+.crp-supprimer {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid #F2C4C9; border-radius: 999px; background: var(--paper); color: var(--red);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.crp-supprimer:hover { background: var(--red-soft); border-color: var(--red); }
+
+.crp-dialogue {
+  width: min(480px, calc(100vw - 32px)); box-sizing: border-box; padding: 24px; border: 0; border-radius: 16px;
+  color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px;
+  box-shadow: 0 20px 50px rgba(11, 20, 55, .25);
+}
+.crp-dialogue::backdrop { background: rgba(11, 20, 55, .45); }
+.crp-dialogue h2 { margin: 0 0 8px; font-family: 'Space Grotesk', sans-serif; font-size: 19px; color: var(--navy); }
+.crp-dialogue p { margin: 0; color: var(--crm-texte-2); line-height: 1.5; }
+.crp-dialogue strong { color: var(--navy); }
+.crp-dialogue-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.crp-dialogue :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+
+@media (max-width: 899px) {
+  .crp-entete { padding: 20px 18px 16px; }
+  .crp-action { margin-left: 0; width: 100%; }
+  .crp-lien { padding: 16px 18px 16px 16px; gap: 14px; }
+  .crp-jours { margin-left: 30px; margin-right: 6px; }
+  .crp-pied, .crp-attente { padding-left: 18px; padding-right: 18px; }
+  .crp-enregistre { width: 100%; }
+  /* Sans separateur en debut de ligne : un simple espacement. */
+  .crp-infos p { gap: 2px 14px; }
+  .crp-infos p span + span::before { content: none; }
+  /* L'etat passe sous le texte plutot que de l'ecraser. */
+  .crp-lien { flex-wrap: wrap; }
+  .crp-lien > .crp-etat { order: 3; flex-basis: 100%; box-sizing: border-box; margin-top: -8px; padding-left: 54px; }
+  .crp-lien--jour > .crp-etat { padding-left: 32px; }
+}

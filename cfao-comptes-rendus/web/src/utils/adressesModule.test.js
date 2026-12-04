@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
-import { REDIRECTIONS, versAssistant } from './adressesModule'
+import { REDIRECTIONS, versAssistant, versPageCompteRendu } from './adressesModule'
 import { lireEtat } from './listeComptesRendus'
 
 describe('anciennes adresses', () => {
@@ -23,5 +23,16 @@ describe('pont vers l assistant', () => {
   it('la route /compte-rendu/:id reconnait l identifiant', () => {
     const m = matchRoutes([{ path: '/compte-rendu/:id' }], '/compte-rendu/abc%20d')
     expect(m[0].params.id).toBe('abc d')
+  })
+})
+
+describe('versPageCompteRendu', () => {
+  it('mene l assistant ouvert sur une session a la page du compte rendu', () => {
+    expect(versPageCompteRendu('?session=SES%2F1')).toBe('/compte-rendu/SES%2F1')
+  })
+  it('laisse l assistant avec une etape, un telechargement ou sans session', () => {
+    expect(versPageCompteRendu('?session=1&etape=3')).toBeNull()
+    expect(versPageCompteRendu('?session=1&telecharger=1')).toBeNull()
+    expect(versPageCompteRendu('')).toBeNull()
   })
 })

@@ -9,7 +9,8 @@ import JournalErreurs from './pages/JournalErreurs'
 import Administration from './pages/Administration'
 import AppelQuotidien from './pages/AppelQuotidien'
 import TrainerReportNew from './pages/TrainerReportNew'
-import { REDIRECTIONS, versAssistant } from './utils/adressesModule'
+import CompteRendu from './pages/CompteRendu'
+import { REDIRECTIONS, versAssistant, versPageCompteRendu } from './utils/adressesModule'
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
 function Protege({ avecBarre = true }) {
@@ -34,17 +35,39 @@ function AnnonceSelonRole() {
   return <AnnonceMaintenance roles={user?.roles} />
 }
 
-/** Pont (tranches 1 a 5) : la page d'un compte rendu ouvre l'assistant actuel. */
+/**
+ * L'assistant ouvert sur une session sans etape demandee (ancien lien,
+ * favori) : la page du compte rendu le remplace. Avec `?etape=N` ou
+ * `?telecharger=1`, l'assistant reste servi (pont des pages du module).
+ */
+export function AssistantOuPage() {
+  const lieu = useLocation()
+  const page = versPageCompteRendu(lieu.search)
+  return page ? <Navigate to={page} replace state={lieu.state} /> : <TrainerReportNew />
+}
+
+/**
+ * `/compte-rendu/:id` : la page du compte rendu ; avec `?etape=N` ou
+ * `?telecharger=1` (actions de la liste, liens des etapes), le pont vers
+ * l'assistant, tant que les pages d'etape ne sont pas refaites.
+ */
 export function PontCompteRendu() {
   const { id } = useParams()
   const lieu = useLocation()
+  const p = new URLSearchParams(lieu.search)
+  if (!p.has('etape') && p.get('telecharger') !== '1') return <CompteRendu />
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
 }
 
+/** Les pages du module, qui portent leur propre barre (`CadreModule`). */
+export const ROUTES_MODULE = [
+  { path: '/', element: <ListeComptesRendus /> },
+  { path: '/compte-rendu/:id', element: <PontCompteRendu /> },
+]
+
 /** Les pages sous la barre du module, anciennes adresses comprises. */
 export const ROUTES_PROTEGEES = [
-  { path: '/portail/compte-rendu/nouveau', element: <TrainerReportNew /> },
-  { path: '/compte-rendu/:id', element: <PontCompteRendu /> },
+  { path: '/portail/compte-rendu/nouveau', element: <AssistantOuPage /> },
   { path: '/portail/journal-erreurs', element: <JournalErreurs /> },
   { path: '/portail/administration', element: <Administration /> },
   { path: '/portail/appel/:session', element: <AppelQuotidien /> },
@@ -62,7 +85,7 @@ export default function App() {
       <Routes>
         <Route path="/connexion" element={<Connexion />} />
         <Route element={<Protege avecBarre={false} />}>
-          <Route path="/" element={<ListeComptesRendus />} />
+          {ROUTES_MODULE.map(r => <Route key={r.path} path={r.path} element={r.element} />)}
         </Route>
         <Route element={<Protege />}>
           {ROUTES_PROTEGEES.map(r => <Route key={r.path} path={r.path} element={r.element} />)}
