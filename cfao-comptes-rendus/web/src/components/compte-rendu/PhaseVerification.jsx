@@ -16,7 +16,7 @@ import EditeurParticipants, { PhotoStagiaire } from './EditeurParticipants'
 import EditeurJournee, { MAX_PHOTOS_JOUR } from './EditeurJournee'
 import EditeurBilan from './EditeurBilan'
 import { avecIntercalaires, diapoDe, valeursDrapeaux } from '../../utils/diapositives'
-import { useRefsPhotos, ancrerPhotos, photosTransmises, relancerPhoto, srcPhoto } from '../../utils/photosService'
+import { usePhotosDuBrouillon, photosTransmises, relancerPhoto, srcPhoto } from '../../utils/photosService'
 import { participantPourMoteur, proposerTexte } from '../../utils/redaction'
 import { chiffresSession, satisfactionPresents, constatsParDefaut, donneesSession, formeBilan, paragrapheBilan,
   redigerRemarque, rubriquesBilan }
@@ -184,24 +184,7 @@ export default function PhaseVerification({
 
   // Les drapeaux transmis au service d'apercu. Memorises : une nouvelle
   // reference relancerait une conversion a chaque rendu.
-  // Toutes les images a transmettre au service : celles des rubriques,
-  // les portraits des formateurs, la photo de groupe et celles des stagiaires.
-  const aTransmettre = useMemo(() => ({
-    ...(brouillon.photos || {}),
-    portraits: (brouillon.formateurs || []).map(f => f.portrait).filter(Boolean),
-    groupe: brouillon.photoGroupe ? [brouillon.photoGroupe] : [],
-    stagiaires: (brouillon.participants || []).map(p => p.photo).filter(Boolean),
-  }), [brouillon.photos, brouillon.formateurs, brouillon.photoGroupe, brouillon.participants])
-  const refsPhotos = useRefsPhotos(aTransmettre)
-
-  // Chaque photo envoyee garde son identifiant serveur dans le brouillon :
-  // elle est enregistree avec lui, et se retrouve sur un autre poste.
-  useEffect(() => {
-    if (!ancrerPhotos(brouillon, refsPhotos)) return
-    maj(b => ancrerPhotos(b, refsPhotos) || {})
-  // `maj` change a chaque rendu ; seul l'etat des photos compte ici.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refsPhotos, brouillon])
+  const { aTransmettre, refs: refsPhotos } = usePhotosDuBrouillon(brouillon, maj)
   const valeurs = useMemo(
     () => valeursDrapeaux(brouillon, session, synthese, page, refsPhotos),
     [brouillon, session, synthese, page, refsPhotos],

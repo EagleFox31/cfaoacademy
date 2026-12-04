@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { adresse } from '../lib/adresse'
 
 /**
@@ -118,4 +118,28 @@ export function ancrerPhotos(b, refs) {
     ...(b.photoGroupe ? { photoGroupe } : {}),
     ...(b.participants ? { participants } : {}),
   }
+}
+
+/**
+ * Toutes les photos d'un brouillon (rubriques, portraits des formateurs,
+ * photo de groupe, portraits des stagiaires), envoyees au service des
+ * qu'elles apparaissent ; chacune garde ensuite son identifiant serveur
+ * dans le brouillon, enregistree avec lui et retrouvee sur un autre poste.
+ * Le meme pour l'assistant et les pages d'etape.
+ */
+export function usePhotosDuBrouillon(brouillon, maj) {
+  const aTransmettre = useMemo(() => ({
+    ...(brouillon.photos || {}),
+    portraits: (brouillon.formateurs || []).map(f => f.portrait).filter(Boolean),
+    groupe: brouillon.photoGroupe ? [brouillon.photoGroupe] : [],
+    stagiaires: (brouillon.participants || []).map(p => p.photo).filter(Boolean),
+  }), [brouillon.photos, brouillon.formateurs, brouillon.photoGroupe, brouillon.participants])
+  const refs = useRefsPhotos(aTransmettre)
+  useEffect(() => {
+    if (!ancrerPhotos(brouillon, refs)) return
+    maj(b => ancrerPhotos(b, refs) || {})
+  // `maj` change a chaque rendu ; seul l'etat des photos compte ici.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refs, brouillon])
+  return { aTransmettre, refs }
 }
