@@ -1,0 +1,168 @@
+# Étude : implémentation du module /cr — tranches 1 à 3
+
+Suite de [etude-refonte-ux-comptes-rendus.md](./etude-refonte-ux-comptes-rendus.md) (§ 7, étapes 4 à 6).
+Référence de rendu : maquette haute fidélité **v115**, validée définitivement le 04/12/2026 (DECISIONS).
+Basse fidélité v6 : décisions D1–D18 et points ouverts.
+
+## 1. Besoin et contraintes
+
+Passer des maquettes validées au module réel, sans casser l'outil en production
+(serveur interne, formateurs qui rédigent en ce moment).
+
+- Livrer **par tranches verticales**, chacune déployable seule et testable.
+- La maquette v115 fait foi : jetons, gabarit 1200 px, barre fil d'Ariane + ✕ collante, cibles 44 px
+  (sauf sommaire du rapport 38 px), « En cours » orange partout.
+- Les écarts d'audit restants (survols E13, en-têtes de tableau E16, rayons/marges/avatars E35–E38, E18–E46)
+  sont corrigés **pendant** l'implémentation, sur les pages touchées.
+- Tests jamais sur la vraie base ni sur le compte u10 : instance d'essai, données fictives.
+- Aucune donnée personnelle réelle dans le dépôt ; pas de classement des stagiaires dans les textes.
+
+## 2. Existant (branche `feature/04-5-refonte-ux`, dossier `cfao-comptes-rendus/`)
+
+| Élément | État | Réutilisable |
+|---|---|---|
+| `web/src/App.jsx` | routes `/portail/compte-rendu/{nouveau,en-cours,a-documenter,mes-rapports}`, `/portail/appel/:session[/:jour]`, accueil `/` | à remplacer par les nouvelles routes (+ redirections) |
+| `pages/TrainerReportNew.jsx` (764 l.) | assistant 5 étapes (`utils/etapesCompteRendu.js`, `parcours: 5`), onglets + Précédent/Suivant | sert de **pont** tant qu'une étape n'est pas refaite |
+| `pages/TrainerReportsEnCours.jsx`, `TrainerReportsTermines.jsx`, `Accueil.jsx` | 3 pages + accueil | logique de tri/filtres (`planningFormateur.aDocumenter`) réutilisée ; pages remplacées |
+| `components/compte-rendu/PhaseSession.jsx` (659 l.) | étape 1 | logique de choix de session et participants |
+| `EditeurObjectifs.jsx` (394 l.) | étape 2 | réutilisé dans la nouvelle page |
+| `EditeurJournee.jsx` (396 l.), `AppelDuJour.jsx` (432 l.) | étape 3, appel (API `appels`) | réutilisés dans la page Jour |
+| `PhaseResultats.jsx` (842 l.), `PhaseVerification.jsx` (1884 l.) | étapes 4 et 5 | hors tranches 1–3 (découpage de `PhaseVerification` en tranche 5) |
+| `utils/brouillonsCompteRendu.js` | brouillon local + serveur, verrou, historique, `estTermine` | inchangé |
+| API Django `api/comptes_rendus` | brouillons, sessions, appels, photos, rapports | **aucune route nouvelle** prévue pour les tranches 1–3 |
+
+## 3. Options d'intégration
+
+| Option | Pour | Contre |
+|---|---|---|
+| A. Retoucher l'assistant actuel en place | peu de nouvelles routes | l'assistant à onglets ne correspond pas à la maquette (page de tâches, pages d'étape, page Jour) ; gros fichiers encore plus gros |
+| **B. Nouvelles pages par étape, l'assistant sert de pont jusqu'à ce que chaque étape soit refaite** | chaque tranche est déployable ; les éditeurs et utilitaires existants sont réutilisés ; le retour arrière reste possible | deux chemins coexistent pendant 2–3 tranches |
+| C. Tout réécrire puis basculer d'un coup | pas de coexistence | big bang sur un outil en production, longue période sans livraison |
+
+**Choix : B.** L'assistant reçoit un paramètre `?etape=N` pour ouvrir directement l'étape non encore refaite,
+puis disparaît quand les 5 étapes ont leur page (fin de la tranche 5).
+
+## 4. Choix techniques (décidés, sauf § 8)
+
+- **Adresses** (sous le préfixe `/cr/` de la passerelle) :
+  `/` liste ; `/compte-rendu/:id` page du compte rendu ; `/compte-rendu/:id/formation`, `/objectifs`,
+  `/jour/:n`, plus tard `/evaluations/notes`, `/evaluations/avis`, `/rapport`.
+  `:id` = identifiant du brouillon. « Commencer » sur une session « À rédiger » crée le brouillon puis y mène.
+- **Redirections** : `/portail/compte-rendu/en-cours` → `/?onglet=en-cours` ; `/a-documenter` → `/?onglet=a-rediger` ;
+  `/mes-rapports` → `/?onglet=termines` ; `/nouveau?session=X` → compte rendu de la session X ;
+  `/portail/appel/:session[/:jour]` → page du jour correspondant (D16 : l'appel n'a plus d'entrée séparée).
+- **Statuts** : fonctions pures, testées, seule source pour la liste, la page du compte rendu et la page Jour :
+  `statutCompteRendu(session, brouillon)` (À rédiger / En cours / Terminé), `statutEtapes(brouillon)` (5 étapes),
+  `statutJour(brouillon, appel, n)` (À faire / En cours / Terminé ; textes « À rédiger » / « Rédigé »).
+- **Composants communs** (nouveaux, dans `components/cr/`) : `CadreModule` (1200 px, barre collante),
+  `FilAriane` (capsule 40 px), `BoutonFermer`, `BadgeStatut`, `CarteContexte` (collante 360 px, h1 en premier dans l'ordre de lecture),
+  `Onglets`, `EtatVide`, `EtatErreur`, `Dialogue` (remplace `window.confirm`). CSS repris du générateur des maquettes (`build.py`), sur les jetons du design system.
+- **Responsive** : chaque page livrée à 1200, 900 et 390 px (Mobile.dc.html = page du compte rendu à 390 px).
+
+## 5. Les tranches
+
+### Tranche 1 — Cadre commun et liste « Tous les comptes rendus »
+
+Maquettes : **Liste**, **Etats** (partie « La liste »).
+
+- Cadre : barre fil d'Ariane + ✕ collante sous la barre du portail, colonne 1200 px.
+- Liste : 3 onglets repères à compteur (À rédiger · En cours · Terminés) collés au défilement ;
+  recherche + filtres Mois, Formateur, Pays, Marque (172 px, « … » + `title`), « Annuler filtres et tri » ;
+  colonne « Modifié le » triée par défaut ▼ ; tri « Avancement » ; pied « Afficher plus » ;
+  actions selon l'onglet (Commencer / Reprendre / Consulter + Télécharger le PowerPoint), ligne entière cliquable.
+- États : chargement (squelette), erreur + « Réessayer », vide, aucun résultat après filtre.
+- Accueil du module supprimé (`/` = la liste) ; redirections des anciennes adresses.
+- Ouvrir un compte rendu mène, pour l'instant, à l'assistant actuel (pont).
+
+Critères d'acceptation :
+1. Les 3 onglets comptent exactement ce que `statutCompteRendu` renvoie (tests unitaires sur les 3 statuts et la session non commencée, absente).
+2. Filtres et tri conservés dans l'URL et d'un onglet à l'autre ; « Annuler filtres et tri » remet l'état par défaut.
+3. Les 5 anciennes adresses redirigent au bon endroit (tests de routes).
+4. Téléchargement du PowerPoint depuis la liste identique à l'actuel (même nom de fichier).
+5. Rendu conforme à Liste v115 à 1200 / 900 / 390 px (captures Playwright comparées), cibles ≥ 44 px, clavier complet.
+
+### Tranche 2 — Page du compte rendu, étapes 1 et 2
+
+Maquettes : **CompteRendu**, **Formation**, **Objectifs**, **Mobile**.
+
+- Page du compte rendu : carte de contexte collante (repère, h1 code + intitulé, statut, « N étapes terminées sur 5 »,
+  dates, lieu, formateurs, stagiaires, « Enregistré automatiquement par vous, le … à … » en `role="status"`,
+  « Supprimer le brouillon » réservé à l'auteur avec `Dialogue` qui nomme le compte rendu) ;
+  les 5 étapes à statuts, journées en sous-groupe de l'étape 3, un seul bouton « Continuer ».
+- Étape 1 · La formation : type (Formation / Certification), session, stagiaires **repliés d'office**
+  (Afficher / Replier), photo de groupe sur le modèle des photos de la journée (« Facultatif · 1 au plus », sans légende).
+- Étape 2 · Les objectifs : liste éditable, marquage Tirets / Numéros / Les deux, niveaux, « Rétablir », photos.
+- Étapes 3 à 5 : la page du compte rendu y mène par l'assistant (`?etape=N`).
+
+Critères d'acceptation :
+1. `statutEtapes` testé : chaque étape vide / partielle / complète, brouillons anciens (`parcours` 4) compris.
+2. Une saisie aux étapes 1–2 est enregistrée comme aujourd'hui (même brouillon, relu par l'assistant et inversement).
+3. Suppression : seul l'auteur voit le bouton ; le serveur refuse (403) pour un autre compte (test existant à garder vert).
+4. Ordre de lecture : la carte et son h1 d'abord ; sous 900 px la carte passe au-dessus des étapes.
+5. Rendu conforme à CompteRendu, Formation, Objectifs, Mobile v115.
+
+### Tranche 3 — Les journées (page Jour et appel)
+
+Maquettes : **Jour**, **Etats** (partie « Un compte rendu »).
+
+- Page Jour : en-tête collé « Jour N sur M · date », statut du jour, « Enregistré à » ;
+  carte de contexte avec « Étape 3 sur 5 · Les journées » et sommaire « Les journées » (gabarit du sommaire du rapport).
+- Appel repliable, résumé toujours visible (« N présents · N retard · N absent · N à renseigner »),
+  replié d'office quand il est complet ; s'ouvre vide avec « Tous présents » ; choix segmentés Présent / Retard / Absent.
+- Thématiques (compteur orange hors 4–5, D6, rien n'est bloqué), points forts, points à améliorer, photos ; « Jour suivant › ».
+- États : enregistrement échoué + « Réessayer l'enregistrement », version plus récente + « Actualiser », compte rendu non accessible.
+- L'appel n'a plus d'entrée séparée : `/portail/appel/...` redirige ici.
+
+Critères d'acceptation :
+1. `statutJour` testé (appel vide / partiel / complet ; textes vides / rédigés).
+2. Appel enregistré par l'API `appels` existante ; validation et correction inchangées (tests API verts).
+3. Les jours affichés suivent les dates de la session ; le N-ième jour d'appel correspond à `jour-N` (D16).
+4. Les 3 états d'erreur s'affichent et se rétablissent (tests de composant).
+5. Rendu conforme à Jour v115 (page 1311 px de haut avec appel complet replié).
+
+### Après les tranches 1–3 (pour mémoire)
+
+Tranche 4 : Les évaluations (Notes, Avis, formulaires des participants e5). Tranche 5 : Le rapport (Rapport, RapportEdition,
+découpage de `PhaseVerification`, débordement à 620 px), retrait de l'assistant. Puis audit a11y, auditeur, recette.
+
+## 6. Impacts
+
+- **Données / migrations** : aucune ; le brouillon garde son format (`parcours: 5`).
+- **API / Cerbos** : aucune route ni règle nouvelle ; le serveur reste l'autorité (suppression, lecture seule `lecteur_cr`).
+- **Sécurité** : inchangée ; les boutons masqués selon le rôle restent une commodité.
+- **Performance** : liste en lignes, plus légère que les cartes à image.
+- **i18n** : textes en français dans les composants, comme l'existant (écart connu, story 04-5.3).
+- **Déploiement** : front seul par tranche (`dist` vers la passerelle) ; annonce courte aux formateurs à la tranche 1.
+- **Tests** : vitest existants à garder verts ; nouveaux tests unitaires (statuts, redirections) ; Playwright sur l'instance d'essai.
+
+## 7. Risques
+
+| Risque | Parade |
+|---|---|
+| Deux chemins (nouvelles pages + assistant) écrivent le même brouillon | même module `brouillonsCompteRendu`, test aller-retour (critère 2 de la tranche 2) |
+| Liens du portail vers les anciennes adresses | redirections testées (tranche 1) |
+| Écart visuel avec la maquette | CSS repris du générateur, captures comparées à chaque tranche |
+| Brouillons anciens (`parcours` 4) | `normaliser()` existant, couvert par les tests de `statutEtapes` |
+
+## 8. Décisions
+
+04/12/2026 : découpage T1 / T2 / T3 et pont par l'assistant (option B) **validés** ; chaque tranche est déployée.
+
+À reprendre de la basse fidélité v6 au début de la tranche concernée (serveur d'artefacts indisponible le 04/12) :
+points ouverts 28, 30, 31, 35 (22 optionnel), E29 et E30.
+
+### Choix faits pendant la tranche 1 (04/12/2026)
+
+- **Statut** : `utils/listeComptesRendus.js` (`statutCompteRendu`, D17) : « À rédiger » dès la date de début
+  (l'ancienne règle partait de la date de fin, écart E4). Une session close au planning sans brouillon n'apparaît pas.
+- **Lecteur** : pas d'onglet « À rédiger » (il ne commence pas de compte rendu) ; « Consulter » partout.
+- **Téléchargement depuis la liste** : pont `/compte-rendu/:id?etape=5&telecharger=1` → l'assistant ouvre l'étape 5
+  et lance le PowerPoint dès que le compte rendu terminé est chargé (même production, même nom de fichier).
+  Le téléchargement direct, sans quitter la liste, viendra avec le découpage de `PhaseVerification` (tranche 5).
+- **Redirections** : en-cours, a-documenter, mes-rapports et `/portail/compte-rendu` en tranche 1 ;
+  `/nouveau?session=X` et `/portail/appel/...` restent tant que leurs pages n'existent pas (tranches 2 et 3).
+- **Barre du portail** : les pastilles vers les sections de l'ancien accueil sont retirées (liens morts sinon) ;
+  Administration et Journal restent dans le menu du compte.
+- **Filtres** : un filtre sans aucun choix n'est pas affiché ; « Formateur » suit la règle existante
+  (`filtreFormateurVisible`). Les compteurs des onglets ignorent les filtres.
+- Vérification : vitest (404 tests), build, Playwright 1200/900/390 sur une API simulée (données fictives).

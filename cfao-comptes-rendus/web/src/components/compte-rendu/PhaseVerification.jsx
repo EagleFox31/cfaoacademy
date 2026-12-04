@@ -116,7 +116,7 @@ const SOUS_ENSEMBLES = {
 }
 
 export default function PhaseVerification({
-  brouillon, maj, session, synthese, onTerminer, seulement, onAppel,
+  brouillon, maj, session, synthese, onTerminer, seulement, onAppel, telechargerDesQuePret = false,
 }) {
   // L'appel de chaque journee, pour un compte rendu lie au referentiel :
   // la page `jour-N` porte l'appel du N-ieme jour d'appel de la session.
@@ -496,6 +496,15 @@ export default function PhaseVerification({
   }
 
   const resteAFaire = pages.filter(p => etatPage(p, brouillon, session) === 'afaire').length
+
+  // Ouvert depuis la liste pour telecharger : le PowerPoint part de lui-meme,
+  // une fois le compte rendu termine charge (il porte alors sa date).
+  const autoTelecharge = useRef(false)
+  useEffect(() => {
+    if (!telechargerDesQuePret || autoTelecharge.current || !brouillon.termineLe || !pages.length) return
+    autoTelecharge.current = true
+    produire()
+  })
 
   // Apres le telechargement : ce qui s'est passe, ou est le fichier, et
   // deux suites seulement — revenir a l'edition ou rentrer a l'accueil.

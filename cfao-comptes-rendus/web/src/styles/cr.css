@@ -1,0 +1,300 @@
+/* ══════════════════════════════════════════════════════════════════
+   Module des comptes rendus (/cr) — cadre commun et liste
+
+   Reprise exacte de la maquette haute fidelite v115 (DECISIONS du
+   04/12/2026), sur les jetons du portail (`styles/portail/index.css`).
+   Les teintes de statut propres au module sont declarees une fois, ici,
+   sur `.crm`. Prefixe `crm-` : aucune collision avec l'assistant (`cr-`).
+   ══════════════════════════════════════════════════════════════════ */
+
+.crm {
+  --crm-texte-2: #5A5E70;
+  --crm-fond-neutre: #EEEEF1;
+  --crm-survol: #FAFAFB;
+  --crm-bouton: #E9E9EE;
+  --crm-bouton-survol: #DCDCE3;
+  --crm-ok: #147a41;
+  --crm-ok-fond: #E6F6EC;
+  --crm-cours: #8A4700;
+  --crm-cours-fond: #FFF1E0;
+  --crm-cours-point: #e67e00;
+  --crm-ko: #8A0010;
+  --crm-haut-collant: 113px; /* hauteur de .crm-collant : 12 + 40 + 16 + 45 */
+  min-height: 100vh;
+  background: var(--paper-3);
+  color: var(--ink);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.crm-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 24px 64px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.crm h1, .crm h2, .crm h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  color: var(--navy);
+  margin: 0;
+  letter-spacing: -.025em;
+}
+.crm-vh {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.crm-muted { color: var(--muted); }
+.crm :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+
+/* ── Bande collante : fil d'Ariane + ✕, puis onglets ─────────────── */
+.crm-collant {
+  margin: -20px -24px 0;
+  padding: 12px 24px 0;
+  background: var(--paper-3);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 5;
+}
+@media (min-width: 991px) and (min-height: 600px) {
+  .crm-collant { position: sticky; top: var(--nav-h); }
+}
+.crm-haut { display: flex; align-items: center; gap: 16px; min-height: 40px; }
+
+.crm-fil { flex: 1; min-width: 0; display: flex; }
+.crm-fil ol {
+  display: inline-flex; align-items: center; gap: 2px; height: 40px; box-sizing: border-box;
+  max-width: 100%; list-style: none; margin: 0; padding: 0 3px;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 999px;
+  font-size: 14px; line-height: 1; color: var(--muted);
+}
+.crm-fil li { display: flex; align-items: center; min-width: 0; flex: none; }
+.crm-fil li:last-child { flex: 0 1 auto; }
+.crm-fil a, .crm-fil [aria-current] {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px;
+  border-radius: 999px; white-space: nowrap; box-sizing: border-box;
+}
+.crm-fil a { position: relative; color: var(--crm-texte-2); font-weight: 500; text-decoration: none; }
+/* Cible tactile portee a 44 px sans changer le dessin. */
+.crm-fil a::before {
+  content: ""; position: absolute; top: -6px; bottom: -6px; left: 0; right: 0;
+}
+.crm-fil a:hover { background: var(--paper-3); color: var(--navy); }
+.crm-fil svg { color: var(--muted); flex: none; }
+.crm-fil [aria-current] {
+  display: block; line-height: 32px; font-weight: 600; color: var(--navy);
+  background: var(--crm-fond-neutre); overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.crm-fil [aria-current] svg { vertical-align: -3px; margin-right: 8px; }
+.crm-fil-sep { color: var(--muted-2); }
+.crm-fil .crm-court { display: none; }
+@media (max-width: 600px) {
+  .crm-fil .crm-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .crm-fil .crm-court { display: inline; }
+}
+
+.crm-fermer {
+  flex: none; box-sizing: border-box; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--navy); background: var(--paper); color: var(--navy);
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+}
+.crm-fermer:hover { background: var(--navy); color: var(--paper); }
+
+/* ── Onglets ─────────────────────────────────────────────────────── */
+.crm-onglets {
+  display: flex; gap: 4px; border-bottom: 1px solid var(--rule);
+  overflow-x: auto; scrollbar-width: none;
+}
+.crm-onglet {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  font-weight: 500; color: var(--crm-texte-2); text-decoration: none; white-space: nowrap;
+  box-shadow: inset 0 -3px 0 transparent;
+}
+.crm-onglet:hover { color: var(--navy); }
+.crm-onglet:focus-visible { outline-offset: -3px; }
+.crm-onglet[aria-current="page"] { color: var(--navy); font-weight: 700; box-shadow: inset 0 -3px 0 var(--navy); }
+.crm-compte {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px;
+  padding: 0 7px; border-radius: 999px; background: var(--crm-fond-neutre); color: var(--navy);
+  font-size: 12px; font-weight: 700; box-sizing: border-box;
+}
+.crm-onglet[aria-current="page"] .crm-compte { background: var(--navy); color: var(--paper); }
+.crm-compte--attente { color: transparent; background: var(--rule); }
+
+/* ── Badges et boutons ───────────────────────────────────────────── */
+.crm-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.crm-badge--ok { background: var(--crm-ok-fond); color: var(--crm-ok); }
+.crm-badge--neutre { background: var(--crm-fond-neutre); color: var(--crm-texte-2); }
+.crm-badge--cours {
+  background: var(--crm-cours-fond); color: var(--crm-cours);
+  font-size: 14px; line-height: 20px; padding: 4px 12px;
+}
+.crm-badge--cours::before {
+  content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--crm-cours-point);
+}
+
+.crm-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  padding: 0 20px; border-radius: 999px; font: inherit; font-weight: 600; text-decoration: none;
+  cursor: pointer; box-sizing: border-box; border: 1px solid transparent; white-space: nowrap;
+}
+.crm-btn--p { background: var(--red); color: var(--paper); border-color: var(--red); }
+.crm-btn--p:hover { background: var(--red-deep); }
+.crm-btn--s { background: var(--paper); color: var(--navy); border-color: var(--navy); }
+.crm-btn--s:hover { background: var(--navy); color: var(--paper); }
+.crm-btn--sm { position: relative; min-height: 36px; padding: 0 14px; font-size: 14px; }
+/* Cible tactile de 44 px autour des petits boutons. */
+.crm-btn--sm::before {
+  content: ""; position: absolute; top: -4px; bottom: -4px; left: min(0px, calc(50% - 22px)); right: min(0px, calc(50% - 22px));
+}
+.crm-btn:disabled { cursor: progress; opacity: .7; }
+
+.crm-annuler {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px;
+  border: 0; border-radius: 999px; background: var(--crm-bouton); color: var(--navy);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.crm-annuler:hover { background: var(--crm-bouton-survol); }
+
+/* ── Filtres ─────────────────────────────────────────────────────── */
+.crm-filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.crm-filtres .crm-annuler { margin-left: auto; }
+.crm-recherche {
+  flex: 1 1 240px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--muted); border-radius: 10px; background: var(--paper); color: var(--muted);
+  box-sizing: border-box;
+}
+.crm-recherche input {
+  flex: 1; align-self: stretch; margin: -1px 0; min-width: 0; border: 0; outline: 0;
+  background: none; font: inherit; color: var(--ink); padding: 0;
+}
+.crm-choix {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 220px; flex: none;
+  overflow: hidden; min-height: 44px; padding: 0 0 0 14px; border: 1px solid var(--muted);
+  border-radius: 10px; background: var(--paper); font-size: 14px; white-space: nowrap;
+  color: var(--muted); box-sizing: border-box; cursor: pointer;
+}
+.crm-choix select {
+  flex: 1; align-self: stretch; margin: -1px 0; field-sizing: content; min-width: 0; width: 100%;
+  max-width: 172px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  appearance: none; -webkit-appearance: none; border: 0; background: none; font: inherit;
+  font-weight: 600; color: var(--navy); padding: 0 32px 0 0; cursor: pointer; outline: 0;
+}
+.crm-choix svg { position: absolute; right: 14px; color: var(--navy); pointer-events: none; }
+.crm-choix:hover, .crm-recherche:hover { border-color: var(--navy); }
+.crm-choix:focus-within, .crm-recherche:focus-within { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.crm-choix:has(select:focus-visible) { outline: 3px solid var(--navy); outline-offset: 2px; }
+
+/* ── Carte et tableau ────────────────────────────────────────────── */
+.crm section { padding: 0; } /* le portail donne 48 px a toute section */
+.crm-carte {
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 16px;
+  clip-path: inset(0 round 16px);
+}
+@media (max-width: 990px) { .crm-tableau-cadre { overflow-x: auto; } }
+.crm-tableau { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 14px; }
+.crm-tableau th {
+  text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase;
+  letter-spacing: .06em; padding: 12px 16px; box-shadow: inset 0 -1px 0 var(--rule), 0 -1px 0 var(--rule);
+  white-space: nowrap; background: var(--paper);
+}
+@media (min-width: 991px) and (min-height: 600px) {
+  .crm-tableau th { position: sticky; top: calc(var(--nav-h) + var(--crm-haut-collant)); z-index: 4; }
+  html:has(.crm-liste) { scroll-padding-top: calc(var(--nav-h) + var(--crm-haut-collant) + 50px); }
+}
+.crm-tableau th[aria-sort="ascending"], .crm-tableau th[aria-sort="descending"] { color: var(--navy); }
+.crm-tri {
+  all: unset; position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  padding: 0 6px; margin: -7px -6px; cursor: pointer; border-radius: 6px;
+}
+.crm-tri::before { content: ""; position: absolute; top: -6px; bottom: -6px; left: 0; right: 0; }
+.crm-tri:hover { color: var(--navy); }
+.crm-tri:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.crm-fleche { font-size: 10px; opacity: .8; }
+.crm-tableau th[aria-sort="ascending"] .crm-fleche,
+.crm-tableau th[aria-sort="descending"] .crm-fleche { opacity: 1; }
+
+.crm-tableau td { padding: 14px 16px; border-top: 1px solid var(--rule); vertical-align: middle; }
+.crm-tableau tbody tr:first-child td { border-top: 0; }
+.crm-tableau tbody tr { position: relative; cursor: pointer; }
+.crm-tableau tbody tr:hover, .crm-tableau tbody tr:focus-within { background: var(--crm-survol); }
+.crm-tableau tbody tr:hover .crm-ligne-lien,
+.crm-tableau tbody tr:has(.crm-ligne-lien:focus-visible) .crm-ligne-lien { background: var(--navy); color: var(--paper); }
+/* Toute la ligne mene au compte rendu ; le telechargement passe au-dessus.
+   Le lien reste statique : son calque se place alors sur la ligne. */
+.crm-tableau .crm-ligne-lien { position: static; }
+.crm-tableau .crm-ligne-lien::before { content: none; }
+.crm-ligne-lien::after { content: ""; position: absolute; inset: 0; }
+.crm-nowrap { white-space: nowrap; }
+.crm-code {
+  font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500;
+  letter-spacing: .04em; color: var(--crm-texte-2);
+}
+.crm-nom { font-weight: 600; color: var(--navy); font-size: 15px; }
+.crm-actions { display: flex; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+
+.crm-telecharger { position: relative; z-index: 1; width: 36px; height: 36px; padding: 0; border-radius: 50%; flex: none; }
+.crm-telecharger::after {
+  content: attr(data-tip); position: absolute; bottom: 100%; right: 0;
+  border-bottom: 8px solid transparent; background-clip: padding-box;
+  background-color: var(--navy); color: var(--paper); font: 500 12px/1.3 'DM Sans', sans-serif;
+  padding: 6px 10px; border-radius: 6px 6px 6px 6px / 6px 6px 14px 14px; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+.crm-telecharger:hover::after, .crm-telecharger:focus-visible::after { opacity: 1; }
+
+.crm-avancement { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.crm-pastilles { display: flex; gap: 3px; }
+.crm-pastilles span { width: 16px; height: 6px; border-radius: 3px; background: var(--rule); }
+.crm-pastilles .fait { background: var(--crm-ok); }
+.crm-pastilles .entame { background: var(--crm-cours-point); }
+.crm-fraction { font-weight: 600; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+.crm-plus {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  min-height: 64px; box-sizing: border-box; padding: 10px 16px; border-top: 1px solid var(--rule);
+  font-size: 14px; color: var(--crm-texte-2);
+}
+.crm-plus-compte { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.crm-jauge { width: 120px; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+.crm-jauge span { display: block; height: 100%; background: var(--navy); }
+.crm-tableau tbody tr.crm-nouveau { animation: crm-apparition .4s ease-out; }
+@keyframes crm-apparition { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Etats : chargement, erreur, vide ────────────────────────────── */
+.crm-squelette {
+  display: block; height: 10px; border-radius: 5px;
+  background: linear-gradient(90deg, var(--crm-fond-neutre), #F7F7F9, var(--crm-fond-neutre));
+  background-size: 200% 100%; animation: crm-reflet 1.4s linear infinite;
+}
+.crm-squelette + .crm-squelette { margin-top: 8px; }
+.crm-squelette--pastille { height: 22px; width: 76px; border-radius: 999px; }
+@keyframes crm-reflet { to { background-position: -200% 0; } }
+
+.crm-vide { padding: 28px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.crm-vide p { margin: 0; font-size: 14px; color: var(--crm-texte-2); max-width: 52ch; }
+.crm-vide .crm-vide-titre { font-size: 15px; font-weight: 600; color: var(--navy); }
+.crm-erreur {
+  align-self: stretch; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
+  border-radius: 10px; background: var(--red-soft); color: var(--crm-ko); font-size: 14px;
+}
+.crm-erreur svg { flex: none; margin-top: 1px; }
+.crm-erreur p { margin: 0; color: inherit; }
+.crm-erreur-corps { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-squelette, .crm-tableau tbody tr.crm-nouveau { animation: none; }
+}
+
+.crm-evitement {
+  position: absolute; left: 16px; top: 8px; z-index: 60; background: var(--navy); color: var(--paper);
+  padding: 10px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; transform: translateY(-200%);
+}
+.crm-evitement:focus { transform: none; }

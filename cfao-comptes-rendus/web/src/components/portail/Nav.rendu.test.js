@@ -66,19 +66,12 @@ describe('barre du haut : rendu', () => {
     expect(html).toContain('CFAO Sénégal')
   })
 
-  it('donne les mêmes ancres de sections à tous les comptes', async () => {
+  it("ne mène plus aux sections de l'ancien accueil (la liste les remplace)", async () => {
     for (const roles of [['trainer'], ['lecteur_cr'], ['admin_referentiel']]) {
       const html = await rendre(compte(roles))
-      for (const id of ['priorites', 'comptes-rendus', 'sessions-a-venir']) {
-        expect(html).toContain(`href="/#${id}"`)
-      }
-      expect(html).not.toContain('À rédiger')
+      expect(html).not.toContain('href="/#')
+      expect(html).not.toContain('nav-portal-pill')
     }
-  })
-
-  it('n\'allume aucune section hors de l\'accueil', async () => {
-    const html = await rendre(compte(['trainer']), { chemin: '/portail/compte-rendu/en-cours' })
-    expect(html).not.toContain('aria-current="location"')
   })
 
   it('reste en mode « non connecté » sur la page de connexion', async () => {

@@ -60,7 +60,7 @@ export default function TrainerReportNew() {
   useSiteEffects()
   const naviguer = useNavigate()
   // Liste d'ou l'assistant a ete ouvert ; a defaut, l'accueil des comptes rendus.
-  const depuis = useLocation().state?.depuis || { chemin: '/', libelle: 'Mes comptes rendus' }
+  const depuis = useLocation().state?.depuis || { chemin: '/', libelle: 'Tous les comptes rendus' }
   const [params] = useSearchParams()
   const sessionDemandee = params.get('session')
   const { user } = useAuth()
@@ -80,7 +80,12 @@ export default function TrainerReportNew() {
     }
     return brouillonVide()
   })
-  const [phase, setPhase] = useState(() => etapeDe(brouillon))
+  // `?etape=N` (1 a 5) : le pont depuis les nouvelles pages ouvre l'etape
+  // demandee, sans depasser la plus avancee deja atteinte.
+  const etapeDemandee = Number.parseInt(params.get('etape'), 10)
+  const ouverture = b => (etapeDemandee >= 1 && etapeDemandee <= ETAPES.length
+    ? Math.min(etapeDemandee - 1, atteinteDe(b)) : null)
+  const [phase, setPhase] = useState(() => ouverture(brouillon) ?? etapeDe(brouillon))
   const haut = useRef(null)
 
   // Sans formation a proposer, la saisie s'ouvre d'elle-meme : revenir
@@ -143,7 +148,7 @@ export default function TrainerReportNew() {
       if (!b && ecartee) b = brouillonVide()
       if (b) {
         setBrouillon(b)
-        setPhase(atteinteDe(b))
+        setPhase(ouverture(b) ?? atteinteDe(b))
       }
       synchro.current = true
     })
@@ -702,6 +707,7 @@ export default function TrainerReportNew() {
                     brouillon={brouillon} maj={maj}
                     session={session} synthese={synthese}
                     onAppel={apresAppel}
+                    telechargerDesQuePret={params.get('telecharger') === '1'}
                     onTerminer={() => naviguer('/')}
                   />
                 </>

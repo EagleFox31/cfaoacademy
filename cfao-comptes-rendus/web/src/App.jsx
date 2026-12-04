@@ -1,16 +1,15 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 
 import AnnonceMaintenance from './components/AnnonceMaintenance'
 import AppShell from './components/AppShell'
 import { AuthProvider, useAuth } from './lib/auth'
-import Accueil from './pages/Accueil'
+import ListeComptesRendus from './pages/ListeComptesRendus'
 import Connexion from './pages/Connexion'
 import JournalErreurs from './pages/JournalErreurs'
 import Administration from './pages/Administration'
 import AppelQuotidien from './pages/AppelQuotidien'
 import TrainerReportNew from './pages/TrainerReportNew'
-import TrainerReportsEnCours from './pages/TrainerReportsEnCours'
-import TrainerReportsTermines from './pages/TrainerReportsTermines'
+import { REDIRECTIONS, versAssistant } from './utils/adressesModule'
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
 function Protege({ avecBarre = true }) {
@@ -35,6 +34,13 @@ function AnnonceSelonRole() {
   return <AnnonceMaintenance roles={user?.roles} />
 }
 
+/** Pont (tranches 1 a 5) : la page d'un compte rendu ouvre l'assistant actuel. */
+function PontCompteRendu() {
+  const { id } = useParams()
+  const lieu = useLocation()
+  return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
+}
+
 // Les chemins sont ceux de l'ancien portail (`/portail/compte-rendu/*`) :
 // les anciens liens et favoris redirigés vers ce module restent valables.
 export default function App() {
@@ -44,19 +50,18 @@ export default function App() {
       <Routes>
         <Route path="/connexion" element={<Connexion />} />
         <Route element={<Protege avecBarre={false} />}>
-          <Route path="/" element={<Accueil />} />
+          <Route path="/" element={<ListeComptesRendus />} />
         </Route>
         <Route element={<Protege />}>
           <Route path="/portail/compte-rendu/nouveau" element={<TrainerReportNew />} />
-          <Route path="/portail/compte-rendu/en-cours" element={<TrainerReportsEnCours />} />
-          <Route path="/portail/compte-rendu/a-documenter"
-            element={<TrainerReportsEnCours aDocumenterAussi />} />
-          <Route path="/portail/compte-rendu/mes-rapports" element={<TrainerReportsTermines />} />
+          <Route path="/compte-rendu/:id" element={<PontCompteRendu />} />
           <Route path="/portail/journal-erreurs" element={<JournalErreurs />} />
           <Route path="/portail/administration" element={<Administration />} />
           <Route path="/portail/appel/:session" element={<AppelQuotidien />} />
           <Route path="/portail/appel/:session/:jour" element={<AppelQuotidien />} />
-          <Route path="/portail/compte-rendu" element={<Navigate to="/" replace />} />
+          {Object.entries(REDIRECTIONS).map(([ancienne, nouvelle]) => (
+            <Route key={ancienne} path={ancienne} element={<Navigate to={nouvelle} replace />} />
+          ))}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
