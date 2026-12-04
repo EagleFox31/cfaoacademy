@@ -98,7 +98,7 @@ async function serveur(chemin, options = {}) {
     if (r.status === 423) {
       try { return { ...(await r.json()), verrouille: true } } catch { return { verrouille: true, verrou: null } }
     }
-    if (options.method === 'PUT' && (r.status === 400 || r.status === 403)) {
+    if (['PUT', 'DELETE'].includes(options.method) && (r.status === 400 || r.status === 403)) {
       return { refus: true, statut: r.status, message: await motifDuRefus(r) }
     }
     if (!r.ok) return null
@@ -676,11 +676,14 @@ export function surveiller(id, quand) {
 }
 
 const SUPPRESSION_REFUSEE = 'Un collègue modifie ce compte rendu : il ne peut pas être supprimé maintenant.'
+const SUPPRESSION_INTERDITE = 'Ce compte rendu ne peut pas être supprimé depuis votre compte.'
+const SUPPRESSION_ECHOUEE = 'Le brouillon n’a pas pu être supprimé : vérifiez la connexion, puis réessayez.'
 
 /**
- * Efface un brouillon, ici et sur le serveur. Un compte rendu qu'un autre
- * formateur modifie (423) n'est pas effacé : renvoie alors le motif, que
- * `surveillerRefus` reçoit aussi ; sinon `null`.
+ * Efface un brouillon, ici et sur le serveur, seulement si le serveur l'a
+ * effacé (2xx) ou ne le connait pas (404). Sinon rien n'est effacé et le
+ * motif est renvoyé : compte rendu qu'un autre formateur modifie (423, que
+ * `surveillerRefus` reçoit aussi), refus ou panne. `null` quand c'est fait.
  */
 export async function oublier(id) {
   const ident = identServeur(id)
@@ -689,6 +692,8 @@ export async function oublier(id) {
     signalerRefus(id, SUPPRESSION_REFUSEE)
     return SUPPRESSION_REFUSEE
   }
+  if (r?.refus) return SUPPRESSION_INTERDITE
+  if (r !== undefined && !r?.supprime) return SUPPRESSION_ECHOUEE
   const tout = lire()
   delete tout[id]
   ecrire(tout)

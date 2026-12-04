@@ -5,17 +5,19 @@ import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
 import useSessionsFormateur from '../hooks/useSessionsFormateur'
 import useCompteRendu from '../hooks/useCompteRendu'
+import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import { FILTRES_VIDES } from '../data/sessionsReferentiel'
 import { brouillonVide } from '../utils/brouillonSession'
 import PhaseSession from '../components/compte-rendu/PhaseSession'
 import PhaseResultats from '../components/compte-rendu/PhaseResultats'
 import PhaseStructure from '../components/compte-rendu/PhaseStructure'
-import PhaseVerification, { etapeRemplie } from '../components/compte-rendu/PhaseVerification'
+import PhaseVerification from '../components/compte-rendu/PhaseVerification'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import AlertesCompteRendu from '../components/cr/AlertesCompteRendu'
 import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { peutRediger } from '../utils/roles'
 import { ETAPES, atteinteDe, normaliser } from '../utils/etapesCompteRendu'
+import { etapeAOuvrir } from '../utils/statutEtapes'
 import '../styles/compte-rendu.css'
 
 
@@ -73,7 +75,7 @@ export default function TrainerReportNew() {
   const liste = useSessionsFormateur(user, filtres)
 
   // `?etape=N` (1 a 5) : le pont depuis les nouvelles pages ouvre l'etape
-  // demandee, sans depasser la plus avancee deja atteinte.
+  // demandee, jusqu'a la derniere disponible (voir plus bas).
   const cr = useCompteRendu({
     sessionDemandee, user, liste, etapeDemandee: Number.parseInt(params.get('etape'), 10),
   })
@@ -128,17 +130,12 @@ export default function TrainerReportNew() {
     aller(phase + 1)
   }
 
-  // L'etape la plus avancee deja atteinte : le fil d'etapes y mene
-  // librement, dans les deux sens, sans repasser par « Suivant ».
-  const atteinte = Math.max(phase, atteinteDe(brouillon))
-  // Une etape passee n'est cochee que remplie : un ancien brouillon
-  // aux objectifs vides ne doit pas les montrer faits.
-  const coche = i => {
-    if (i >= atteinte) return false
-    const cle = PHASES[i].cle
-    if (cle === 'resultats') return !!synthese.complet
-    return etapeRemplie(cle, brouillon, session, synthese)
-  }
+  // Meme regle que la page du compte rendu (`useEtapesCompteRendu`) : le fil
+  // d'etapes mene librement jusqu'a la derniere disponible, dans les deux
+  // sens, et ne coche que les etapes terminees.
+  const { etapes, limite } = useEtapesCompteRendu(brouillon, session, synthese)
+  const atteinte = Math.max(phase, limite)
+  const coche = i => etapes[i]?.statut === 'fait'
 
   function aller(i) {
     const cible = Math.max(0, Math.min(i, PHASES.length - 1))
@@ -152,6 +149,20 @@ export default function TrainerReportNew() {
     }
     haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+
+  // L'etape demandee au-dela de l'atteinte, mais disponible (les precedentes
+  // sont terminees) : la page du compte rendu l'annonce ouverte, elle s'ouvre
+  // donc, une fois le compte rendu et sa session lus.
+  // Le verrou d'un compte rendu partage doit etre connu : ouvert chez un
+  // collegue, l'assistant est en lecture et rien ne s'enregistre.
+  const etapeVoulue = useRef(Number.parseInt(params.get('etape'), 10) - 1)
+  const verrouConnu = !partage || lectureSeule || Boolean(cr.verrou)
+  useEffect(() => {
+    if (!ouvert || !sessionChargee || !verrouConnu || !(etapeVoulue.current >= 0)) return
+    const cible = etapeAOuvrir(etapeVoulue.current, phase, limite)
+    etapeVoulue.current = -1
+    if (cible !== null) aller(cible)
+  })
 
   const pret = phase === 0
     ? Boolean(session?.moduleFormation && brouillon.participants.length)

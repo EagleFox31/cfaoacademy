@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  actionPrincipale, blocsDuJour, journeesDe, libelleJour, resumeBlocs, resumeJournees, resumeObjectifs,
+  actionPrincipale, journeesDe, libelleJour, resumeBlocs, resumeJournees, resumeObjectifs,
 } from './pageCompteRendu'
+import { blocsDuJour } from './journees'
 import { statutEtapes } from './statutEtapes'
 
 const SESSION = { debut: '2026-11-23', fin: '2026-11-27' }
@@ -26,6 +27,9 @@ describe('journees de la page du compte rendu', () => {
     expect(resumeJournees(jours)).toBe('1 journée sur 5 terminée')
     expect(resumeBlocs(jours[1])).toBe('1 bloc terminé sur 4')
   })
+  it('sans session, compte un jour, comme le rapport', () => {
+    expect(journeesDe({}, null).map(j => j.libelle)).toEqual(['Jour 1'])
+  })
   it('n a aucun jour courant quand tout est termine', () => {
     const b = { jours: { 1: jourComplet }, photos: photo }
     expect(journeesDe(b, { debut: '2026-11-23', fin: '2026-11-23' }).some(j => j.courant)).toBe(false)
@@ -45,11 +49,19 @@ describe('bouton principal', () => {
     expect(actionPrincipale({ etapes: etapes({ termine: true }, []), termine: true, commence: true }))
       .toEqual({ libelle: 'Voir le rapport', etape: 5 })
   })
-  it('Continuer : jour N aux journees', () => {
+  it('Continuer : les journees, sans promettre un jour precis', () => {
     const b = { parcours: 5, phase: 2, atteinte: 2 }
-    const jours = [{ n: 1, courant: false }, { n: 2, courant: true }]
-    expect(actionPrincipale({ etapes: etapes(b, ['session', 'objectifs']), jours, commence: true }))
-      .toEqual({ libelle: 'Continuer : jour 2', etape: 3, jour: 2 })
+    expect(actionPrincipale({ etapes: etapes(b, ['session', 'objectifs']), commence: true }))
+      .toEqual({ libelle: 'Continuer : les journées', etape: 3 })
+  })
+  it('Consulter pour qui ne peut pas rediger, a l etape ou il en est', () => {
+    const b = { parcours: 5, phase: 1, atteinte: 1 }
+    expect(actionPrincipale({ etapes: etapes(b, ['session']), commence: true, auteur: false }))
+      .toEqual({ libelle: 'Consulter', etape: 2 })
+    expect(actionPrincipale({ etapes: etapes({}, []), commence: false, auteur: false }))
+      .toEqual({ libelle: 'Consulter', etape: 1 })
+    expect(actionPrincipale({ etapes: etapes({ termine: true }, []), termine: true, auteur: false }))
+      .toEqual({ libelle: 'Voir le rapport', etape: 5 })
   })
   it('Continuer : l etape a reprendre ailleurs', () => {
     const b = { parcours: 5, phase: 1, atteinte: 1 }

@@ -20,6 +20,12 @@ describe('pont vers l assistant', () => {
       .toBe('/portail/compte-rendu/nouveau?session=42&etape=5&telecharger=1')
     expect(versAssistant('42', '?etape=9')).toBe('/portail/compte-rendu/nouveau?session=42')
   })
+  it('telecharger sans etape ouvre le rapport (etape 5)', () => {
+    expect(versAssistant('42', '?telecharger=1'))
+      .toBe('/portail/compte-rendu/nouveau?session=42&etape=5&telecharger=1')
+    expect(versAssistant('42', '?etape=0&telecharger=1'))
+      .toBe('/portail/compte-rendu/nouveau?session=42&etape=5&telecharger=1')
+  })
   it('la route /compte-rendu/:id reconnait l identifiant', () => {
     const m = matchRoutes([{ path: '/compte-rendu/:id' }], '/compte-rendu/abc%20d')
     expect(m[0].params.id).toBe('abc d')

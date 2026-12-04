@@ -31,7 +31,8 @@ const SANS_LISTE = { sessions: [], recharger: () => {} }
  *
  * `sessionDemandee` : l'identifiant du compte rendu (null : rien d'ouvert).
  * `etapeDemandee` : 1 a 5, l'etape a ouvrir, sans depasser la plus avancee
- * deja atteinte. `liste` : les sessions deja chargees par l'appelant.
+ * deja atteinte (l'assistant va ensuite jusqu'a la derniere disponible,
+ * `useEtapesCompteRendu`, une fois la session lue). `liste` : les sessions deja chargees par l'appelant.
  * `consultation` : la page ne fait que montrer le compte rendu (page du
  * compte rendu) : ni verrou pris, ni enregistrement, la version du serveur
  * se relit au fil de l'eau. L'ouvrir ne le commence donc pas.
@@ -218,6 +219,8 @@ export default function useCompteRendu({
   // En lecture, les envois de celui qui modifie s'affichent au fil de l'eau.
   const modeVerrou = verrou?.mode
   useEffect(() => {
+    // Rien d'ouvert encore (consultation avant lecture du serveur) : rien a relire.
+    if (!idCourant) return undefined
     if (!lecteur && (!partage || !['lecture', 'libre'].includes(modeVerrou))) return undefined
     const relire = () => recupererDuServeur(idCourant).then(v => { if (v) setBrouillon(v) })
     relire()

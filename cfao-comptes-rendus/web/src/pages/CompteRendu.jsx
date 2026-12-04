@@ -1,21 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useCompteRendu from '../hooks/useCompteRendu'
+import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import { EtatErreur } from '../components/cr/Etats'
 import ConfirmerSuppression from '../components/cr/ConfirmerSuppression'
-import { etapeRemplie } from '../components/compte-rendu/PhaseVerification'
 import { enConsultation, oublier } from '../utils/brouillonsCompteRendu'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
 import { formateursDeSession } from '../utils/filtresSessions'
 import { dateModification, periodeCourte } from '../utils/listeComptesRendus'
-import { statutEtapes } from '../utils/statutEtapes'
 import { versAssistant } from '../utils/adressesModule'
 import {
-  actionPrincipale, journeesDe, resumeBlocs, resumeJournees, resumeObjectifs,
+  actionPrincipale, resumeBlocs, resumeJournees, resumeObjectifs,
 } from '../utils/pageCompteRendu'
 
 const Coche = () => (
@@ -57,25 +56,20 @@ export default function CompteRendu() {
   const cr = useCompteRendu({ sessionDemandee: id, user, consultation: true })
   const { brouillon: b, session, synthese, certification, ouvert, erreurOuverture } = cr
 
-  const code = session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
-    || (b.manuel ? 'Saisie libre' : id)
+  // Avant la lecture du serveur, l'identifiant brut ne s'affiche pas.
+  const code = !ouvert ? 'Compte rendu'
+    : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
+      || (b.manuel ? 'Saisie libre' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
-  useEnHautDePage(`${code} · Compte rendu`)
+  useEnHautDePage(ouvert ? `${code} · Compte rendu` : 'Compte rendu')
 
-  const commence = Boolean(b.modifieLe)
+  const { etapes, jours, commence } = useEtapesCompteRendu(b, session, synthese)
   const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
-  const jours = useMemo(() => journeesDe(b, session), [b, session])
-  const etapes = useMemo(() => statutEtapes(b, {
-    remplie: cle => (cle === 'session' ? Boolean(session?.moduleFormation && b.participants?.length)
-      : cle === 'resultats' ? !!synthese.complet
-        : etapeRemplie(cle, b, session, synthese)),
-    entamee: cle => (cle === 'session' ? commence
-      : cle === 'objectifs' ? !!resumeObjectifs(b)
-        : cle === 'journees' ? jours.some(j => j.statut !== 'a-faire')
-          : cle === 'resultats' ? synthese.saisis > 0 : false),
-  }), [b, session, synthese, jours, commence])
-  const action = actionPrincipale({ etapes, jours, termine: !!b.termine, commence })
-  const reprise = b.termine ? -1 : action.etape - 1
+  // Seul qui peut rediger est invite a reprendre ; les autres consultent.
+  const auteur = peutRediger(user) && !lecteurSeulement(user) && !enConsultation(id)
+  const action = actionPrincipale({ etapes, termine: !!b.termine, commence, auteur })
+  const reprise = b.termine || !auteur ? -1 : action.etape - 1
+  const repriseAuxJournees = etapes[reprise]?.cle === 'journees'
 
   // L'assistant revient ici par son bouton de retour.
   const depuis = { chemin: `/compte-rendu/${encodeURIComponent(id)}`, libelle: code }
@@ -85,20 +79,22 @@ export default function CompteRendu() {
   const h1 = useRef(null)
   useEffect(() => { if (ouvert && !erreurOuverture) h1.current?.focus() }, [ouvert, erreurOuverture])
 
-  const auteur = peutRediger(user) && !lecteurSeulement(user) && !enConsultation(id)
   const [confirmer, setConfirmer] = useState(false)
   const [suppression, setSuppression] = useState({ enCours: false, refus: null })
   const boutonSupprimer = useRef(null)
+  const enCours = useRef(false)
   async function supprimer() {
+    if (enCours.current) return
+    enCours.current = true
     setSuppression({ enCours: true, refus: null })
     const refus = await oublier(id)
+    enCours.current = false
     if (refus) {
       setSuppression({ enCours: false, refus })
       setConfirmer(false)
-      boutonSupprimer.current?.focus()
       return
     }
-    naviguer('/', { replace: true })
+    naviguer('/', { replace: true, state: { annonce: 'Brouillon supprimé.' } })
   }
 
   const fil = [{ libelle: 'Tous les comptes rendus', vers: '/' }, { libelle: code }]
@@ -178,20 +174,22 @@ export default function CompteRendu() {
                 {e.cle === 'journees' && jours.length > 0 && (
                   <ol className="crp-jours" aria-label="Les journées">
                     {jours.map(j => {
+                      // Le jour ou reprendre, seulement quand on reprend aux journees.
+                      const ici = j.courant && repriseAuxJournees && e.disponible
                       const corps = (
                         <>
-                          <span className={`crp-point crp-point--${j.courant ? 'courant' : j.statut}`} aria-hidden="true" />
+                          <span className={`crp-point crp-point--${ici ? 'courant' : j.statut}`} aria-hidden="true" />
                           <span className="crp-texte">
                             <span className="crp-titre crp-titre--jour">{j.libelle}</span>
                             <span className="crp-resume">{sousTitreJour(j)}</span>
                           </span>
                           {j.statut === 'fait' && <span className="crp-etat crp-etat--ok">Terminé</span>}
-                          {j.courant && e.disponible && <span className="crp-etat crp-etat--ici">À reprendre ici</span>}
+                          {ici && <span className="crp-etat crp-etat--ici">À reprendre ici</span>}
                         </>
                       )
                       return (
-                        <li key={j.n} className={`crp-jour${j.courant ? ' crp-jour--courant' : ''}`}
-                          aria-current={j.courant ? 'true' : undefined}>
+                        <li key={j.n} className={`crp-jour${ici ? ' crp-jour--courant' : ''}`}
+                          aria-current={ici ? 'true' : undefined}>
                           {e.disponible
                             ? <Link className="crp-lien crp-lien--jour" to={vers(3)} state={{ depuis }}>{corps}</Link>
                             : <div className="crp-lien crp-lien--jour crp-lien--off">{corps}</div>}
@@ -219,7 +217,8 @@ export default function CompteRendu() {
         nom={`${code} · ${titre}`}
         enCours={suppression.enCours}
         onConfirmer={supprimer}
-        onAnnuler={() => { setConfirmer(false); boutonSupprimer.current?.focus() }}
+        onAnnuler={() => setConfirmer(false)}
+        retour={boutonSupprimer}
       />
     </CadreModule>
   )

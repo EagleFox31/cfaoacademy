@@ -95,6 +95,15 @@ export default function ListeComptesRendus() {
   const naviguer = useNavigate()
   const lieu = useLocation()
   const [params, setParams] = useSearchParams()
+  // Retour d'une suppression : le lecteur d'ecran l'entend (region remplie
+  // apres l'affichage, sinon elle ne serait pas annoncee).
+  const [annonceRetour, setAnnonceRetour] = useState('')
+  useEffect(() => {
+    if (!lieu.state?.annonce) return
+    setAnnonceRetour(lieu.state.annonce)
+    // Lue une fois : un rechargement ne la redit pas.
+    naviguer(`${lieu.pathname}${lieu.search}`, { replace: true, state: null })
+  }, [lieu.state, lieu.pathname, lieu.search, naviguer])
   const etat = lireEtat(params)
   const redacteur = peutRediger(user)
   const lecteur = lecteurSeulement(user)
@@ -229,6 +238,7 @@ export default function ListeComptesRendus() {
       <section className="crm-carte" aria-labelledby="crm-titre-resultats">
         <h2 id="crm-titre-resultats" className="crm-vh">{onglet.libelle}</h2>
         <span className="crm-vh" role="status">{annonce}</span>
+        <span className="crm-vh" role="status">{annonceRetour}</span>
 
         {erreurPartielle && (
           <EtatErreur onReessayer={reessayer} message={<>{messageErreur} {synchro === 'erreur'

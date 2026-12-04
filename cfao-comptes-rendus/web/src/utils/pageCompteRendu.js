@@ -5,23 +5,9 @@
  */
 import { joursDeSession } from './compteRendu'
 import { etapeAReprendre } from './statutEtapes'
+import { blocsDuJour } from './journees'
 
 const rempli = v => String(v ?? '').trim() !== ''
-const lignes = v => (v || []).some(rempli)
-
-/**
- * Les blocs d'une journee, dans l'ordre de sa page : seule source de ce qui
- * la rend terminee (la verification du rapport s'en sert aussi).
- */
-export function blocsDuJour(b, n) {
-  const j = b?.jours?.[n] || {}
-  return [
-    { cle: 'thematiques', libelle: 'les thématiques', fait: lignes(j.thematiques) },
-    { cle: 'forts', libelle: 'les points forts', fait: lignes(j.forts) },
-    { cle: 'ameliorations', libelle: 'les points d’amélioration', fait: lignes(j.ameliorations) },
-    { cle: 'photos', libelle: 'les photos', fait: (b?.photos?.[`jour-${n}`] || []).length > 0 },
-  ]
-}
 
 const JOURS_SEMAINE = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 
@@ -68,19 +54,19 @@ export function resumeObjectifs(b) {
 }
 
 /**
- * Le bouton principal : ou reprendre, et ce qu'il dit.
- * `{ libelle, etape }` (etape 1 a 5) ; `jour` quand il mene a une journee.
+ * Le bouton principal : ou reprendre, et ce qu'il dit. `{ libelle, etape }`
+ * (etape 1 a 5) :
  *  - compte rendu termine : « Voir le rapport » ;
+ *  - qui ne peut pas rediger (lecteur, compte rendu tenu par un autre) :
+ *    « Consulter », a l'etape ou il en est ;
  *  - rien encore enregistre : « Commencer » ;
- *  - reprise aux journees : « Continuer : jour N » ;
- *  - sinon « Continuer : <l'etape> ».
+ *  - sinon « Continuer : <l'etape> ». Les journees s'ouvrent ensemble (pas
+ *    de jour precis) tant que la page d'une journee n'existe pas (T3).
  */
-export function actionPrincipale({ etapes, jours = [], termine = false, commence = false }) {
+export function actionPrincipale({ etapes, termine = false, commence = false, auteur = true }) {
   if (termine) return { libelle: 'Voir le rapport', etape: etapes.length }
+  if (!auteur) return { libelle: 'Consulter', etape: etapeAReprendre(etapes) + 1 }
   if (!commence) return { libelle: 'Commencer', etape: 1 }
   const i = etapeAReprendre(etapes)
-  const e = etapes[i]
-  const jour = e.cle === 'journees' ? jours.find(j => j.courant) : null
-  if (jour) return { libelle: `Continuer : jour ${jour.n}`, etape: i + 1, jour: jour.n }
-  return { libelle: `Continuer : ${e.court}`, etape: i + 1 }
+  return { libelle: `Continuer : ${etapes[i].court}`, etape: i + 1 }
 }

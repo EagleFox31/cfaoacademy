@@ -16,13 +16,18 @@ export const REDIRECTIONS = {
 /**
  * `/compte-rendu/:id[?etape=N&telecharger=1]` → l'assistant actuel sur ce
  * compte rendu, a l'etape demandee. Les autres parametres sont ignores.
+ * Telecharger se fait au rapport : sans etape, il ouvre l'etape 5 (sinon
+ * l'assistant, sans etape, renverrait sur la page et le telechargement
+ * serait perdu).
  */
 export function versAssistant(id, recherche = '') {
   const entree = new URLSearchParams(recherche)
   const p = new URLSearchParams({ session: id })
+  const telecharger = entree.get('telecharger') === '1'
   const etape = Number.parseInt(entree.get('etape'), 10)
   if (etape >= 1 && etape <= ETAPES.length) p.set('etape', String(etape))
-  if (entree.get('telecharger') === '1') p.set('telecharger', '1')
+  else if (telecharger) p.set('etape', String(ETAPES.length))
+  if (telecharger) p.set('telecharger', '1')
   return `/portail/compte-rendu/nouveau?${p}`
 }
 

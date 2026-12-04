@@ -12,7 +12,11 @@ vi.mock('react-router-dom', async importOriginal => {
   }
 })
 
-const { ROUTES_MODULE, ROUTES_PROTEGEES, PontCompteRendu } = await import('./App.jsx')
+// Les pages elles-memes ne sont pas rendues ici : seul compte l'aiguillage.
+vi.mock('./pages/CompteRendu', () => ({ default: () => h('main', { 'data-page': 'compte-rendu' }) }))
+vi.mock('./pages/TrainerReportNew', () => ({ default: () => h('main', { 'data-page': 'assistant' }) }))
+
+const { ROUTES_MODULE, ROUTES_PROTEGEES, PontCompteRendu, AssistantOuPage } = await import('./App.jsx')
 
 const cibleDe = chemin => {
   const m = matchRoutes(ROUTES_PROTEGEES, chemin)
@@ -44,5 +48,33 @@ describe('pont /compte-rendu/:id', () => {
     expect(html).toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=5&amp;telecharger=1"')
     expect(html).toContain('data-remplace="true"')
     expect(html).toContain(`data-etat="${JSON.stringify({ depuis }).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)
+  })
+
+  const rendu = (chemin, route, element) => {
+    const u = new URL(chemin, 'http://x')
+    return renderToStaticMarkup(h(MemoryRouter, { initialEntries: [{ pathname: u.pathname, search: u.search }] },
+      h(Routes, null, h(Route, { path: route, element: h(element) }))))
+  }
+  it('sans etape ni telechargement, rend la page du compte rendu', () => {
+    expect(rendu('/compte-rendu/42', '/compte-rendu/:id', PontCompteRendu)).toContain('data-page="compte-rendu"')
+  })
+  it('telecharger sans etape mene au rapport de l assistant', () => {
+    expect(rendu('/compte-rendu/42?telecharger=1', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=5&amp;telecharger=1"')
+  })
+})
+
+describe('assistant sur une session', () => {
+  const rendu = recherche => renderToStaticMarkup(h(MemoryRouter, {
+    initialEntries: [{ pathname: '/portail/compte-rendu/nouveau', search: recherche }],
+  }, h(Routes, null, h(Route, { path: '/portail/compte-rendu/nouveau', element: h(AssistantOuPage) }))))
+  it('sans etape, renvoie sur la page du compte rendu', () => {
+    const html = rendu('?session=42')
+    expect(html).toContain('data-vers="/compte-rendu/42"')
+    expect(html).toContain('data-remplace="true"')
+  })
+  it('avec une etape ou un telechargement, reste servi', () => {
+    expect(rendu('?session=42&etape=2')).toContain('data-page="assistant"')
+    expect(rendu('?session=42&etape=5&telecharger=1')).toContain('data-page="assistant"')
   })
 })

@@ -30,7 +30,7 @@ import { candidatPourMoteur, donneesCertification, statutElearning }
 import { adresse } from '../../lib/adresse'
 import { estSessionReferentiel } from '../../utils/brouillonSession'
 import { jourDAppel, lireJours } from '../../utils/appelQuotidien'
-import { blocsDuJour } from '../../utils/pageCompteRendu'
+import { blocsDuJour } from '../../utils/journees'
 
 /**
  * Phase 4 — l'edition du rapport.

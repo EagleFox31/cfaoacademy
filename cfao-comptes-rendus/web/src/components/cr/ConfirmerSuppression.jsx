@@ -2,12 +2,15 @@ import { useEffect, useRef } from 'react'
 
 /**
  * La confirmation de suppression d'un brouillon, en fenetre modale native
- * (`<dialog>` : focus piege, Echap = Annuler). Elle nomme le compte rendu ;
- * « Annuler » rend la main a l'appelant, qui replace le focus.
+ * (`<dialog>` : focus piege, Echap = Annuler). Elle nomme le compte rendu.
+ * Fermee par le navigateur sans `cancel` (Chrome), elle vaut « Annuler ».
+ * Une fois fermee, le focus revient sur `retour` (le bouton qui l'a ouverte).
  */
-export default function ConfirmerSuppression({ ouvert, nom, enCours = false, onConfirmer, onAnnuler }) {
+export default function ConfirmerSuppression({ ouvert, nom, enCours = false, onConfirmer, onAnnuler, retour }) {
   const fenetre = useRef(null)
   const annuler = useRef(null)
+  const voulueOuverte = useRef(ouvert)
+  voulueOuverte.current = ouvert
   useEffect(() => {
     const d = fenetre.current
     if (!d?.showModal) return
@@ -18,9 +21,13 @@ export default function ConfirmerSuppression({ ouvert, nom, enCours = false, onC
   }, [ouvert])
 
   return (
-    <dialog ref={fenetre} className="crp-dialogue" aria-labelledby="crp-dialogue-titre"
-      aria-describedby="crp-dialogue-texte"
-      onCancel={e => { e.preventDefault(); if (!enCours) onAnnuler() }}>
+    <dialog ref={fenetre} className="crp-dialogue" role="alertdialog" aria-modal="true"
+      aria-labelledby="crp-dialogue-titre" aria-describedby="crp-dialogue-texte"
+      onCancel={e => { e.preventDefault(); if (!enCours) onAnnuler() }}
+      onClose={() => {
+        if (voulueOuverte.current && !enCours) onAnnuler()
+        retour?.current?.focus()
+      }}>
       <h2 id="crp-dialogue-titre">Supprimer le brouillon ?</h2>
       <p id="crp-dialogue-texte">
         Le compte rendu <strong>{nom}</strong> sera effacé, pour vous et pour les autres formateurs de la session.
