@@ -9,6 +9,7 @@ import { syntheseSatisfaction, satisfactionStagiaire, afficherTaux, detailParCri
 import { nomCompteRendu } from '../../utils/exportEvaluation'
 import ApercuReel from './ApercuReel'
 import { useLectureSeule } from './lectureSeule'
+import { objectifsInitiaux } from '../../utils/etapeObjectifs'
 import { signalerErreur } from '../../utils/journalErreurs'
 import Consigne from './Consigne'
 import EditeurObjectifs from './EditeurObjectifs'
@@ -48,8 +49,6 @@ import { blocsDuJour } from '../../utils/journees'
  * proportions, ce qui evite la surprise d'un texte qui deborde une fois
  * le fichier produit.
  */
-const SEPARATEUR_OBJECTIFS = new RegExp('\r?\n|(?<=\.)\s+(?=[A-Z\u00C0-\u00DE])')
-const PUCE_INITIALE = new RegExp('^[-\u2022*\u2013]\s*')
 
 /** Le modele ne prevoit pas de disposition au-dela de cinq images. */
 const MAX_PHOTOS = 5
@@ -73,28 +72,6 @@ function entreeMoteur(b, session, cle) {
   if (!cle.startsWith('resultats.')) return d
   const { effectif, reussis, entree, sortie, progression, taux, theorie, pratique, participants } = d
   return { effectif, reussis, entree, sortie, progression, taux, theorie, pratique, participants }
-}
-
-/** Les objectifs d'un brouillon anterieur, repris ligne a ligne.
- *
- *  Les objectifs se saisissaient dans un paragraphe libre. Un brouillon
- *  commence avant ce changement garde ce texte : on le redecoupe en
- *  lignes plutot que de le perdre ou de le laisser invisible.
- */
-function objectifsInitiaux(b, page) {
-  const texte = b.textes?.['objectifs.objectifs']
-    ?? b.textes?.objectifs
-    ?? page?.blocs?.[0]?.texte
-    ?? ''
-  // Une ligne par objectif, ou a defaut une phrase : le paragraphe
-  // d'origine tenait souvent les deux formes.
-  const lignes = String(texte)
-    .split(SEPARATEUR_OBJECTIFS)
-    .map(l => l.replace(PUCE_INITIALE, '').trim())
-    .filter(Boolean)
-  if (!lignes.length) return null
-  return [...lignes.map(t => ({ code: '', intitule: '', texte: t })),
-    { code: '', intitule: '', texte: '' }]
 }
 
 /**

@@ -32,7 +32,7 @@ export function versAssistant(id, recherche = '') {
 }
 
 /** Les pages d'etape deja refaites ; les autres passent par l'assistant. */
-const PAGES_ETAPE = { 1: 'formation' }
+const PAGES_ETAPE = { 1: 'formation', 2: 'objectifs' }
 
 /**
  * L'adresse de l'etape `n` (1 a 5) d'un compte rendu : sa page quand elle
