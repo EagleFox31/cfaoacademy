@@ -49,6 +49,17 @@ export function useRefsPhotos(photosParRubrique) {
 }
 
 /**
+ * Vrai quand chaque photo transmissible (deja au serveur, ou lisible ici)
+ * a son identifiant dans la table : un PowerPoint produit avant lui
+ * garderait des cadres vides. Une photo sans source n'est pas attendue.
+ */
+export function photosTransmises(photosParRubrique, refs) {
+  return Object.values(photosParRubrique || {}).flat()
+    .filter(p => p?.id && (p.ref || p.apercu))
+    .every(p => refs?.[p.id])
+}
+
+/**
  * L'adresse d'une photo conservee par le serveur.
  *
  * `?v=2` : l'adresse sans version a pu etre gardee un an par le

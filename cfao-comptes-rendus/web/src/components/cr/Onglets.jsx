@@ -13,7 +13,12 @@ export default function Onglets({ libelle, onglets }) {
           aria-current={o.courant ? 'page' : undefined}>
           {o.libelle}
           {o.n === null && <span className="crm-compte crm-compte--attente" aria-hidden="true">0</span>}
-          {Number.isFinite(o.n) && <span className="crm-compte">{o.n}</span>}
+          {Number.isFinite(o.n) && (
+            <span className="crm-compte">
+              <span aria-hidden="true">{o.n}</span>
+              <span className="crm-vh">, {o.n} {o.n > 1 ? 'comptes rendus' : 'compte rendu'}</span>
+            </span>
+          )}
         </Link>
       ))}
     </nav>

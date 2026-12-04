@@ -47,7 +47,7 @@ export default function AppelQuotidien() {
     <main className="portal-page cr-assistant cr-appel">
       <header className="cr-home-header cr-home-header--slim">
         <div className="container cr-entete-assistant">
-          <button type="button" className="cr-retour" onClick={() => naviguer('/')}>← Accueil</button>
+          <button type="button" className="cr-retour" onClick={() => naviguer('/')}>← Tous les comptes rendus</button>
           <div>
             <h1 className="cr-home-title cr-home-title--sm">Appel</h1>
             <p className="cr-appel-session">{titre}{infos?.codeSession ? ` · ${infos.codeSession}` : ''}</p>

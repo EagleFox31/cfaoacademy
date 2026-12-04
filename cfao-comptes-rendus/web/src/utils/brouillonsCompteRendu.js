@@ -759,11 +759,13 @@ export function brouillonsEnregistres() {
         // titre presentable : mieux vaut dire que rien n'est encore saisi.
         session: b.intitule || (b.sessionId?.startsWith('manuel-') ? null : b.sessionId),
         code: b.codeFormation || '',
+        codeSession: b.numeroSession || '',
         manuel: !!b.manuel,
         debut: b.debut || '',
         fin: b.fin || '',
         marque: b.marque || '',
         lieu: b.lieu || '',
+        pays: b.pays || '',
         effectif: presents.length,
         notes: presents.filter(aDesNotes).length,
         certification: b.type === 'certification',
@@ -794,16 +796,3 @@ export function sessionDuBrouillon(b) {
 
 /** Un compte rendu termine quitte les saisies en cours pour l'archive. */
 export const estTermine = b => !!b?.termine
-
-/**
- * Les saisies en cours, sans les comptes rendus termines. Les brouillons
- * vides sont deja ecartes par `brouillonsEnregistres` : la liste recue est
- * un resume sans notes ni textes, `aDuContenu` n'y aurait aucun sens.
- */
-export const brouillonsEnCours = (liste = brouillonsEnregistres()) => liste
-  .filter(b => !estTermine(b))
-
-/** Les comptes rendus termines, du plus recent au plus ancien. */
-export const brouillonsTermines = (liste = brouillonsEnregistres()) => liste
-  .filter(estTermine)
-  .sort((a, b) => String(b.termineLe).localeCompare(String(a.termineLe)))

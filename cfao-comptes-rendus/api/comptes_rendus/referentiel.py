@@ -241,8 +241,12 @@ def completion(contenu, jours=None):
     return min(99, round(100 * fait / attendu))
 
 
-def statut(avancement, valide, fin, aujourdhui=None):
+def statut(avancement, valide, debut, aujourdhui=None):
     """a_venir, a_rediger, en_cours ou termine, d'apres le brouillon le plus avance.
+
+    Sans brouillon, le compte rendu est a rediger des le premier jour de la
+    session (D17 de la maquette basse fidelite v6, cf. docs/DECISIONS.md du
+    04/12/2026), et non plus a partir de sa fin.
 
     Termine des que le compte rendu a ete produit complet (`termineLe`, pose par
     l'ecran quand plus aucune page n'est a remplir) : l'ecran fait foi, le % reste
@@ -252,7 +256,7 @@ def statut(avancement, valide, fin, aujourdhui=None):
         return "termine"
     if avancement > 0:
         return "en_cours"
-    return "a_rediger" if fin < aujourdhui else "a_venir"
+    return "a_rediger" if debut <= aujourdhui else "a_venir"
 
 
 def _avancement_des_sessions(sessions):
@@ -306,7 +310,7 @@ def session_json(session, avancement=None, aujourdhui=None, assiduite=None):
         "formateur": ", ".join(a.nom_fichier for a in animations),
         "formateurs": [{"nom": a.nom_fichier, "id": a.formateur_id, "externe": a.externe} for a in animations],
         "seuil": formation.seuil if formation else 70,
-        "statut": statut(c, valide, session.fin, aujourdhui),
+        "statut": statut(c, valide, session.debut, aujourdhui),
         "completion": c,
         "participants": _participants(session, assiduite),
         # « planning » : formation, dates, lieu et animateurs viennent du planning.

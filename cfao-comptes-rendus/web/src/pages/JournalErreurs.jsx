@@ -91,7 +91,7 @@ export default function JournalErreurs() {
           <div className="container cr-entete-assistant">
             <button type="button" className="cr-retour"
               onClick={() => naviguer(administre(user) ? '/portail/administration' : '/')}>
-              ← {administre(user) ? 'Administration' : 'Accueil'}
+              ← {administre(user) ? 'Administration' : 'Tous les comptes rendus'}
             </button>
             <h1 className="cr-home-title cr-home-title--sm">Journal des erreurs des comptes rendus</h1>
           </div>

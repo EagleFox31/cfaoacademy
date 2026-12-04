@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { chargerSessions, FILTRES_VIDES, SOURCE_ESSAI } from '../data/sessionsReferentiel'
 import { fusionnerOptions, OPTIONS_VIDES } from '../utils/filtresSessions'
 
-// Le dernier resultat sans filtre, par compte : l'accueil, la barre du
+// Le dernier resultat sans filtre, par compte : la liste, la barre du
 // haut et l'assistant se montent l'un apres l'autre, aucun n'a a repartir
 // d'une liste vide.
 let memoire = null

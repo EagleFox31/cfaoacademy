@@ -16,7 +16,7 @@ import EditeurParticipants, { PhotoStagiaire } from './EditeurParticipants'
 import EditeurJournee, { MAX_PHOTOS_JOUR } from './EditeurJournee'
 import EditeurBilan from './EditeurBilan'
 import { avecIntercalaires, diapoDe, valeursDrapeaux } from '../../utils/diapositives'
-import { useRefsPhotos, ancrerPhotos, relancerPhoto, srcPhoto } from '../../utils/photosService'
+import { useRefsPhotos, ancrerPhotos, photosTransmises, relancerPhoto, srcPhoto } from '../../utils/photosService'
 import { participantPourMoteur, proposerTexte } from '../../utils/redaction'
 import { chiffresSession, satisfactionPresents, constatsParDefaut, donneesSession, formeBilan, paragrapheBilan,
   redigerRemarque, rubriquesBilan }
@@ -96,6 +96,20 @@ function objectifsInitiaux(b, page) {
     { code: '', intitule: '', texte: '' }]
 }
 
+/**
+ * Le telechargement demande depuis la liste peut partir : la page est prete
+ * (version du serveur et session), le compte rendu est termine, il a des
+ * pages et toutes ses photos sont connues du service.
+ */
+export const telechargementAutoPret = ({ demande, termine, pages, photosPretes }) =>
+  Boolean(demande && termine && pages > 0 && photosPretes)
+
+/**
+ * Le PowerPoint produit date la fin du compte rendu quand plus rien n'est
+ * a remplir ; un telechargement automatique (liste) ne modifie rien.
+ */
+export const dateLaFin = ({ resteAFaire, auto }) => resteAFaire === 0 && !auto
+
 /** Le formateur de la session, prerempli et modifiable — tel qu'il a
  *  choisi de se presenter, s'il l'a retenu apres un compte rendu.
  *
@@ -103,6 +117,7 @@ function objectifsInitiaux(b, page) {
  *  plusieurs, que le formateur ajoute lui-meme. On part donc de celui
  *  qui est connu plutot que d'une ligne vide.
  */
+
 function formateursInitiaux(session) {
   return [formateurInitial(session)]
 }
@@ -116,7 +131,7 @@ const SOUS_ENSEMBLES = {
 }
 
 export default function PhaseVerification({
-  brouillon, maj, session, synthese, onTerminer, seulement, onAppel, telechargerDesQuePret = false,
+  brouillon, maj, session, synthese, onTerminer, seulement, onAppel, telechargerDesQuePret = false, onTelechargementAuto,
 }) {
   // L'appel de chaque journee, pour un compte rendu lie au referentiel :
   // la page `jour-N` porte l'appel du N-ieme jour d'appel de la session.
@@ -444,7 +459,10 @@ export default function PhaseVerification({
   // apercus : meme diapositive, memes valeurs. Les pages repetees
   // (jours, fiches) y gardent chacune les leurs ; chaque section y est
   // annoncee par l'intercalaire du modele.
-  async function produire() {
+  // `auto` : ouvert depuis la liste pour un simple telechargement ; le
+  // compte rendu n'est pas touche (sa date de fin reste celle d'origine).
+  async function produire({ auto = false } = {}) {
+    setAuto(auto)
     setEtat('production')
     setEchec(false)
     const corps = {
@@ -464,7 +482,7 @@ export default function PhaseVerification({
       // Toutes les pages remplies, le compte rendu est deja a l'archive ;
       // on y date sa sortie. Sinon le PowerPoint n'est qu'une version de
       // travail, et la saisie reste en cours.
-      if (resteAFaire === 0) maj({ termineLe: new Date().toISOString() })
+      if (dateLaFin({ resteAFaire, auto })) maj({ termineLe: new Date().toISOString() })
       setEtat('fait')
     } catch (e) {
       console.error('Rapport non produit :', e)
@@ -498,25 +516,33 @@ export default function PhaseVerification({
   const resteAFaire = pages.filter(p => etatPage(p, brouillon, session) === 'afaire').length
 
   // Ouvert depuis la liste pour telecharger : le PowerPoint part de lui-meme,
-  // une fois le compte rendu termine charge (il porte alors sa date).
+  // une seule fois, quand tout est la. La page fournit la version du serveur
+  // et la session (`telechargerDesQuePret`) ; reste que chaque photo ait son
+  // identifiant aupres du service, sans quoi elle sortirait vide.
+  const [auto, setAuto] = useState(false)
   const autoTelecharge = useRef(false)
+  const photosPretes = photosTransmises(aTransmettre, refsPhotos)
   useEffect(() => {
-    if (!telechargerDesQuePret || autoTelecharge.current || !brouillon.termineLe || !pages.length) return
+    if (autoTelecharge.current || !telechargementAutoPret({
+      demande: telechargerDesQuePret, termine: Boolean(brouillon.termineLe), pages: pages.length, photosPretes,
+    })) return
     autoTelecharge.current = true
-    produire()
+    onTelechargementAuto?.()
+    produire({ auto: true })
   })
 
   // Apres le telechargement : ce qui s'est passe, ou est le fichier, et
-  // deux suites seulement — revenir a l'edition ou rentrer a l'accueil.
+  // deux suites seulement — revenir a l'edition ou a la liste.
   if (etat === 'fait') {
     const termine = resteAFaire === 0
     return (
       <div className="cr-panel cr-fin">
         <Consigne
-          faire={lecture ? 'Le compte rendu est téléchargé.'
+          faire={lecture || auto ? 'Le compte rendu est téléchargé.'
             : termine ? 'Votre compte rendu est terminé.' : 'Votre version de travail est téléchargée.'}
-          ensuite={lecture ? 'Vous le consultez en lecture : rien n’a été modifié.' : termine
-            ? 'Il est rangé dans « Mes comptes rendus » : vous pourrez le rouvrir et le modifier à tout moment.'
+          ensuite={lecture ? 'Vous le consultez en lecture : rien n’a été modifié.' : auto
+            ? 'Rien n’a été modifié : vous pouvez le rouvrir et le modifier à tout moment.' : termine
+            ? 'Il est rangé dans « Tous les comptes rendus » : vous pourrez le rouvrir et le modifier à tout moment.'
             : `${resteAFaire} page${resteAFaire > 1 ? 's restent' : ' reste'} à remplir : le compte rendu reste « en cours » tant que tout n’est pas rempli.`} />
 
         <p className="cr-fin-fichier">
@@ -550,7 +576,7 @@ export default function PhaseVerification({
           </button>
           <button type="button" className={`cr-btn ${termine ? 'cr-btn--primary' : 'cr-btn--ghost'}`}
             onClick={onTerminer}>
-            Retour à l’accueil
+            Retour à tous les comptes rendus
           </button>
         </div>
       </div>
@@ -731,7 +757,7 @@ export default function PhaseVerification({
             {!sous && (
             <button type="button"
               className={`cr-btn ${active < pages.length - 1 ? 'cr-btn--ghost' : 'cr-btn--primary'}`}
-              onClick={produire} disabled={etat === 'production'}>
+              onClick={() => produire()} disabled={etat === 'production'}>
               {etat === 'production' && <span className="cr-btn-roue" aria-hidden="true" />}
               {etat === 'production' ? 'Préparation du PowerPoint…' : libelleProduire}
             </button>

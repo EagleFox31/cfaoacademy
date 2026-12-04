@@ -7,18 +7,20 @@
  * comme pour les pages du compte rendu.
  */
 
+import { ETAPES } from './etapesCompteRendu'
 import { formateursDeSession, sansDoublon } from './filtresSessions'
 
-export const ETAPES_TOTAL = 5
+export const ETAPES_TOTAL = ETAPES.length
 
 /**
  * Le statut d'un compte rendu (D17) :
  * - `termine` : le brouillon est termine (toutes ses pages remplies) ;
- * - `en_cours` : un brouillon existe (au moins une etape enregistree) ;
+ * - `en_cours` : un brouillon existe (au moins une etape enregistree), ici
+ *   ou chez un co-formateur (le serveur dit la session « en cours ») ;
+ *   de meme `termine` quand le serveur le dit (compte rendu produit complet) ;
  * - `a_rediger` : pas de brouillon, la session a commence (debut <= jour)
  *   ou le planning la dit « a rediger » ;
- * - `null` : session pas encore commencee, ou close sans compte rendu ici :
- *   elle n'apparait pas.
+ * - `null` : session pas encore commencee : elle n'apparait pas.
  *
  * @param session   la session du planning (ou null)
  * @param brouillon le resume de `brouillonsEnregistres()` (ou null)
@@ -26,16 +28,17 @@ export const ETAPES_TOTAL = 5
  */
 export function statutCompteRendu(session, brouillon, jour) {
   if (brouillon) return brouillon.termine ? 'termine' : 'en_cours'
-  if (!session || session.statut === 'termine') return null
+  if (!session) return null
+  if (session.statut === 'en_cours' || session.statut === 'termine') return session.statut
   const commencee = Boolean(session.debut) && session.debut <= jour
   return commencee || session.statut === 'a_rediger' ? 'a_rediger' : null
 }
 
 /** Les onglets, dans l'ordre : cle d'URL, statut, libelles. */
 export const ONGLETS = [
-  { id: 'a-rediger', statut: 'a_rediger', libelle: 'À rédiger', singulier: 'à rédiger', action: 'Commencer' },
-  { id: 'en-cours', statut: 'en_cours', libelle: 'En cours', singulier: 'en cours', action: 'Continuer' },
-  { id: 'termines', statut: 'termine', libelle: 'Terminés', singulier: 'terminé', action: 'Consulter' },
+  { id: 'a-rediger', statut: 'a_rediger', libelle: 'À rédiger', singulier: 'à rédiger' },
+  { id: 'en-cours', statut: 'en_cours', libelle: 'En cours', singulier: 'en cours' },
+  { id: 'termines', statut: 'termine', libelle: 'Terminés', singulier: 'terminé' },
 ]
 export const ONGLET_DEFAUT = 'en-cours'
 export const ongletDe = id => ONGLETS.find(o => o.id === id) || ONGLETS.find(o => o.id === ONGLET_DEFAUT)
@@ -53,7 +56,7 @@ const avancement = (statut, brouillon) => {
  * Les lignes de la liste : un brouillon par ligne, puis les sessions qui
  * attendent leur compte rendu (sans brouillon). Une session n'apparait
  * jamais deux fois. `avecARediger` a faux (lecteur) ecarte les sessions
- * a commencer.
+ * a commencer ; les comptes rendus des co-formateurs restent, a consulter.
  */
 export function lignesComptesRendus({ sessions = [], brouillons = [], jour, avecARediger = true }) {
   const parId = new Map(sessions.map(s => [s.id, s]))
@@ -64,12 +67,12 @@ export function lignesComptesRendus({ sessions = [], brouillons = [], jour, avec
     return {
       id: b.id,
       statut,
-      code: s?.codeSession || b.code || (b.manuel ? 'Saisie libre' : '—'),
-      titre: b.session || s?.moduleFormation || '',
+      code: s?.codeSession || b.codeSession || s?.codeFormation || b.code || (b.manuel ? 'Saisie libre' : '—'),
+      titre: s?.moduleFormation || b.session || '',
       debut: b.debut || s?.debut || '',
       fin: b.fin || s?.fin || '',
       lieu: b.lieu || s?.lieu || '',
-      pays: s?.paysHote || '',
+      pays: b.pays || s?.paysHote || '',
       marque: b.marque || s?.marque || '',
       formateurs,
       modifieLe: b.modifieLe || '',
@@ -78,28 +81,30 @@ export function lignesComptesRendus({ sessions = [], brouillons = [], jour, avec
       ...avancement(statut, b),
     }
   })
-  if (avecARediger) {
-    const vus = new Set(brouillons.map(b => b.id))
-    sessions.forEach(s => {
-      if (vus.has(s.id) || statutCompteRendu(s, null, jour) !== 'a_rediger') return
-      lignes.push({
-        id: s.id,
-        statut: 'a_rediger',
-        code: s.codeSession || s.codeFormation || '—',
-        titre: s.moduleFormation || '',
-        debut: s.debut || '',
-        fin: s.fin || '',
-        lieu: s.lieu || '',
-        pays: s.paysHote || '',
-        marque: s.marque || '',
-        formateurs: formateursDeSession(s),
-        modifieLe: '',
-        termineLe: '',
-        consultation: false,
-        ...avancement('a_rediger'),
-      })
+  const vus = new Set(brouillons.map(b => b.id))
+  sessions.forEach(s => {
+    const statut = vus.has(s.id) ? null : statutCompteRendu(s, null, jour)
+    if (!statut || (statut === 'a_rediger' && !avecARediger)) return
+    lignes.push({
+      id: s.id,
+      statut,
+      code: s.codeSession || s.codeFormation || '—',
+      titre: s.moduleFormation || '',
+      debut: s.debut || '',
+      fin: s.fin || '',
+      lieu: s.lieu || '',
+      pays: s.paysHote || '',
+      marque: s.marque || '',
+      formateurs: formateursDeSession(s),
+      modifieLe: '',
+      termineLe: '',
+      consultation: false,
+      // Brouillon d'un co-formateur : son avancement n'est connu qu'en %.
+      ...(statut === 'en_cours'
+        ? { faites: Math.min(ETAPES_TOTAL - 1, Math.floor((Number(s.completion) || 0) / 100 * ETAPES_TOTAL)), entamee: true }
+        : avancement(statut)),
     })
-  }
+  })
   return lignes
 }
 
@@ -145,15 +150,28 @@ export function libelleMois(mois) {
   return nom ? `${nom[0].toUpperCase()}${nom.slice(1)} ${a}` : String(mois)
 }
 
+/** Les mois `AAAA-MM` touches par une periode, bornes comprises. */
+function moisDe(debut, fin) {
+  const d = String(debut || '').slice(0, 7)
+  const f = String(fin || debut || '').slice(0, 7)
+  if (!/^\d{4}-\d{2}$/.test(d)) return []
+  const tous = []
+  let [a, m] = d.split('-').map(Number)
+  // Une periode aberrante (fin avant debut, ou sur des annees) reste bornee.
+  for (let i = 0; i < 24; i += 1) {
+    const cle = `${a}-${String(m).padStart(2, '0')}`
+    tous.push(cle)
+    if (!/^\d{4}-\d{2}$/.test(f) || cle >= f) break
+    m += 1
+    if (m > 12) { m = 1; a += 1 }
+  }
+  return tous
+}
+
 /** Les choix des filtres, tires de toutes les lignes (tous onglets). */
 export function optionsFiltres(lignes) {
   const mois = new Set()
-  lignes.forEach(l => {
-    const d = String(l.debut || '').slice(0, 7)
-    const f = String(l.fin || l.debut || '').slice(0, 7)
-    if (d) mois.add(d)
-    if (f) mois.add(f)
-  })
+  lignes.forEach(l => moisDe(l.debut, l.fin).forEach(m => mois.add(m)))
   return {
     mois: [...mois].sort().reverse(),
     formateurs: sansDoublon(lignes.flatMap(l => l.formateurs)),
@@ -193,9 +211,10 @@ export function trierLignes(lignes, tri = TRI_DEFAUT, croissant = TRIS[tri]) {
   return [...lignes].sort((a, b) => {
     const x = cle(a)
     const y = cle(b)
-    if (x < y) return -sens
-    if (x > y) return sens
-    return String(a.code).localeCompare(String(b.code), 'fr')
+    const ecart = typeof x === 'number' && typeof y === 'number'
+      ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'fr', { numeric: true })
+    if (ecart) return ecart * sens
+    return String(a.code).localeCompare(String(b.code), 'fr', { numeric: true })
   })
 }
 
@@ -228,6 +247,49 @@ export function ecrireEtat({ onglet, filtres, tri, croissant }) {
 export const filtresOuTriActifs = ({ filtres, tri, croissant }) =>
   Object.values({ ...FILTRES_VIDES, ...filtres }).some(v => String(v).trim())
   || tri !== TRI_DEFAUT || croissant !== TRIS[TRI_DEFAUT]
+
+// ── Vue de la liste ──────────────────────────────────────────────────
+
+export const PAR_PAGE = 10
+
+/**
+ * Ce que la page affiche, d'apres les donnees et l'etat d'URL : onglets
+ * permis, onglet courant, lignes filtrees et paginees, contenu de la carte
+ * et texte de la zone d'annonce.
+ *
+ * `contenu` : `chargement` (squelette), `erreur` (rien a montrer),
+ * `vide` (aucun compte rendu dans l'onglet), `sans-resultat` (filtres trop
+ * etroits) ou `tableau`. `erreurPartielle` : le serveur ne repond pas mais
+ * des comptes rendus de ce navigateur restent affiches.
+ */
+export function vueListe({ lignes, etat, redacteur, chargement, erreur, affiches = PAR_PAGE }) {
+  const onglets = ONGLETS.filter(o => redacteur || o.statut !== 'a_rediger')
+  const onglet = onglets.find(o => o.id === etat.onglet) || ongletDe()
+  const filtres = { ...FILTRES_VIDES, ...etat.filtres }
+  const n = compteurs(lignes)
+  const erreurTotale = erreur && lignes.length === 0
+  const enCharge = chargement && !erreur
+  const filtrees = trierLignes(filtrerLignes(lignes.filter(l => l.statut === onglet.statut), filtres),
+    etat.tri, etat.croissant)
+  // « Afficher plus » : par 10, pour les termines seulement.
+  const pagine = onglet.statut === 'termine'
+  const affichees = pagine ? filtrees.slice(0, affiches) : filtrees
+  const nombre = filtrees.length
+  const contenu = enCharge ? 'chargement' : erreurTotale ? 'erreur'
+    : n[onglet.statut] === 0 ? 'vide' : nombre === 0 ? 'sans-resultat' : 'tableau'
+  const sansResultat = `Aucun compte rendu ${onglet.singulier} ne correspond à ces filtres.`
+  return {
+    onglets, onglet, filtres, n, filtrees, affichees, nombre, pagine, contenu, sansResultat,
+    erreurPartielle: erreur && !erreurTotale,
+    reste: nombre - affichees.length,
+    // Une seule zone annonce le resultat, « aucun resultat » compris.
+    annonce: contenu === 'chargement' ? 'Chargement des comptes rendus' : contenu === 'erreur' ? ''
+      : contenu === 'sans-resultat' ? sansResultat
+        : `${nombre} ${nombre > 1 ? 'comptes rendus' : 'compte rendu'}`,
+    // Compteurs des onglets : `null` en chargement (squelette), absents sans donnees.
+    compteOnglet: o => (enCharge ? null : erreurTotale ? undefined : n[o.statut]),
+  }
+}
 
 // ── Affichage ────────────────────────────────────────────────────────
 

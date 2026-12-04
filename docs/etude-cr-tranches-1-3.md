@@ -52,7 +52,7 @@ puis disparaît quand les 5 étapes ont leur page (fin de la tranche 5).
   `/mes-rapports` → `/?onglet=termines` ; `/nouveau?session=X` → compte rendu de la session X ;
   `/portail/appel/:session[/:jour]` → page du jour correspondant (D16 : l'appel n'a plus d'entrée séparée).
 - **Statuts** : fonctions pures, testées, seule source pour la liste, la page du compte rendu et la page Jour :
-  `statutCompteRendu(session, brouillon)` (À rédiger / En cours / Terminé), `statutEtapes(brouillon)` (5 étapes),
+  `statutCompteRendu(session, brouillon, jour)` (À rédiger / En cours / Terminé), `statutEtapes(brouillon)` (5 étapes),
   `statutJour(brouillon, appel, n)` (À faire / En cours / Terminé ; textes « À rédiger » / « Rédigé »).
 - **Composants communs** (nouveaux, dans `components/cr/`) : `CadreModule` (1200 px, barre collante),
   `FilAriane` (capsule 40 px), `BoutonFermer`, `BadgeStatut`, `CarteContexte` (collante 360 px, h1 en premier dans l'ordre de lecture),
@@ -69,7 +69,7 @@ Maquettes : **Liste**, **Etats** (partie « La liste »).
 - Liste : 3 onglets repères à compteur (À rédiger · En cours · Terminés) collés au défilement ;
   recherche + filtres Mois, Formateur, Pays, Marque (172 px, « … » + `title`), « Annuler filtres et tri » ;
   colonne « Modifié le » triée par défaut ▼ ; tri « Avancement » ; pied « Afficher plus » ;
-  actions selon l'onglet (Commencer / Reprendre / Consulter + Télécharger le PowerPoint), ligne entière cliquable.
+  actions selon l'onglet (Commencer / Continuer / Consulter + Télécharger le PowerPoint), ligne entière cliquable.
 - États : chargement (squelette), erreur + « Réessayer », vide, aucun résultat après filtre.
 - Accueil du module supprimé (`/` = la liste) ; redirections des anciennes adresses.
 - Ouvrir un compte rendu mène, pour l'instant, à l'assistant actuel (pont).
@@ -77,7 +77,7 @@ Maquettes : **Liste**, **Etats** (partie « La liste »).
 Critères d'acceptation :
 1. Les 3 onglets comptent exactement ce que `statutCompteRendu` renvoie (tests unitaires sur les 3 statuts et la session non commencée, absente).
 2. Filtres et tri conservés dans l'URL et d'un onglet à l'autre ; « Annuler filtres et tri » remet l'état par défaut.
-3. Les 5 anciennes adresses redirigent au bon endroit (tests de routes).
+3. Les anciennes adresses redirigent au bon endroit (tests de routes) : 4 en tranche 1 (voir « Choix faits »), les autres avec leurs pages.
 4. Téléchargement du PowerPoint depuis la liste identique à l'actuel (même nom de fichier).
 5. Rendu conforme à Liste v115 à 1200 / 900 / 390 px (captures Playwright comparées), cibles ≥ 44 px, clavier complet.
 
@@ -154,10 +154,16 @@ points ouverts 28, 30, 31, 35 (22 optionnel), E29 et E30.
 ### Choix faits pendant la tranche 1 (04/12/2026)
 
 - **Statut** : `utils/listeComptesRendus.js` (`statutCompteRendu`, D17) : « À rédiger » dès la date de début
-  (l'ancienne règle partait de la date de fin, écart E4). Une session close au planning sans brouillon n'apparaît pas.
+  (l'ancienne règle partait de la date de fin, écart E4), côté écran comme côté serveur (`referentiel.statut`).
+  Sans brouillon ici, le statut du serveur fait foi pour le compte rendu d'un co-formateur (« en cours » ou
+  « terminé », lecteur compris) ; une session pas encore commencée n'apparaît pas.
+- **Hors connexion** : les comptes rendus de ce navigateur restent affichés sous un bandeau d'erreur avec « Réessayer » ;
+  l'erreur pleine page ne sert que s'il n'y a rien à montrer.
 - **Lecteur** : pas d'onglet « À rédiger » (il ne commence pas de compte rendu) ; « Consulter » partout.
 - **Téléchargement depuis la liste** : pont `/compte-rendu/:id?etape=5&telecharger=1` → l'assistant ouvre l'étape 5
-  et lance le PowerPoint dès que le compte rendu terminé est chargé (même production, même nom de fichier).
+  et lance le PowerPoint une seule fois, quand la version du serveur, la session et toutes les photos sont prêtes
+  (même production, même nom de fichier). La demande quitte aussitôt l'adresse, et ce téléchargement ne modifie pas
+  le compte rendu (sa date de fin reste celle d'origine).
   Le téléchargement direct, sans quitter la liste, viendra avec le découpage de `PhaseVerification` (tranche 5).
 - **Redirections** : en-cours, a-documenter, mes-rapports et `/portail/compte-rendu` en tranche 1 ;
   `/nouveau?session=X` et `/portail/appel/...` restent tant que leurs pages n'existent pas (tranches 2 et 3).
@@ -165,4 +171,5 @@ points ouverts 28, 30, 31, 35 (22 optionnel), E29 et E30.
   Administration et Journal restent dans le menu du compte.
 - **Filtres** : un filtre sans aucun choix n'est pas affiché ; « Formateur » suit la règle existante
   (`filtreFormateurVisible`). Les compteurs des onglets ignorent les filtres.
-- Vérification : vitest (404 tests), build, Playwright 1200/900/390 sur une API simulée (données fictives).
+- Vérification : vitest, build, Playwright 1200/900/390 sur une API simulée (données fictives). Audit et corrections :
+  `docs/revues/t1-liste.md`.

@@ -3,6 +3,7 @@
  * liste vers « Tous les comptes rendus », et pont de la page d'un compte
  * rendu vers l'assistant tant que ses etapes ne sont pas refaites.
  */
+import { ETAPES } from './etapesCompteRendu'
 
 /** Anciennes adresses → onglet de la liste. */
 export const REDIRECTIONS = {
@@ -20,7 +21,7 @@ export function versAssistant(id, recherche = '') {
   const entree = new URLSearchParams(recherche)
   const p = new URLSearchParams({ session: id })
   const etape = Number.parseInt(entree.get('etape'), 10)
-  if (etape >= 1 && etape <= 5) p.set('etape', String(etape))
+  if (etape >= 1 && etape <= ETAPES.length) p.set('etape', String(etape))
   if (entree.get('telecharger') === '1') p.set('telecharger', '1')
   return `/portail/compte-rendu/nouveau?${p}`
 }

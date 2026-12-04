@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSessionsFormateur from '../hooks/useSessionsFormateur'
-import CadreModule from '../components/cr/CadreModule'
+import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import Onglets from '../components/cr/Onglets'
 import { EtatErreur, EtatVide } from '../components/cr/Etats'
@@ -12,17 +12,15 @@ import { aujourdhui } from '../utils/planningFormateur'
 import { filtreFormateurVisible } from '../utils/filtresSessions'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
 import {
-  ETAPES_TOTAL, FILTRES_VIDES, ONGLETS, TRIS, TRI_DEFAUT, avancementEnMots, compteurs,
-  dateModification, ecrireEtat, filtrerLignes, filtresOuTriActifs, libelleMois, lignesComptesRendus,
-  lireEtat, ongletDe, optionsFiltres, periodeCourte, resumeFiltres, trierLignes,
+  ETAPES_TOTAL, FILTRES_VIDES, PAR_PAGE, TRIS, TRI_DEFAUT, avancementEnMots,
+  dateModification, ecrireEtat, filtresOuTriActifs, libelleMois, lignesComptesRendus,
+  lireEtat, optionsFiltres, periodeCourte, resumeFiltres, vueListe,
 } from '../utils/listeComptesRendus'
-
-const PAR_PAGE = 10
 
 const VIDES = {
   a_rediger: ['Aucun compte rendu à rédiger.', 'Un compte rendu apparaît ici dès le premier jour de sa session.'],
   en_cours: ['Aucun compte rendu en cours.', 'Un compte rendu passe ici dès sa première étape enregistrée.'],
-  termine: ['Aucun compte rendu terminé.', 'Un compte rendu arrive ici dès que ses 5 étapes sont terminées.'],
+  termine: ['Aucun compte rendu terminé.', `Un compte rendu arrive ici dès que ses ${ETAPES_TOTAL} étapes sont terminées.`],
 }
 
 const COLONNES = [
@@ -114,39 +112,42 @@ export default function ListeComptesRendus() {
     }).catch(() => { if (actif) setSynchro('erreur') })
     return () => { actif = false }
   }, [essai])
-  const reessayer = useCallback(() => { setEssai(n => n + 1); recharger() }, [recharger])
+  // Le bouton « Réessayer » disparait : le focus revient au titre de la page.
+  const titre = useRef(null)
+  const reessayer = useCallback(() => {
+    setEssai(n => n + 1)
+    recharger()
+    titre.current?.focus()
+  }, [recharger])
 
   const erreur = synchro === 'erreur' || Boolean(erreurSessions)
-  const chargement = !erreur && (synchro === 'chargement' || (sessionsEnCours && !sessions.length))
+  const enAttente = synchro === 'chargement' || (sessionsEnCours && !sessions.length)
 
   const lignes = useMemo(() => lignesComptesRendus({
     sessions, brouillons, jour: aujourdhui(), avecARediger: redacteur,
   }), [sessions, brouillons, redacteur])
-  const n = compteurs(lignes)
   const options = useMemo(() => optionsFiltres(lignes), [lignes])
-
-  // Le lecteur ne commence pas de compte rendu : pas d'onglet « À rédiger ».
-  const onglets = ONGLETS.filter(o => redacteur || o.statut !== 'a_rediger')
-  const onglet = onglets.find(o => o.id === etat.onglet) || ongletDe()
-  const filtres = { ...FILTRES_VIDES, ...etat.filtres }
 
   const changer = useCallback(maj => {
     setParams(ecrireEtat({ ...lireEtat(params), ...maj }), { replace: true })
   }, [params, setParams])
   const filtrer = maj => changer({ filtres: { ...filtres, ...maj } })
 
-  const filtrees = trierLignes(filtrerLignes(lignes.filter(l => l.statut === onglet.statut), filtres),
-    etat.tri, etat.croissant)
-
-  // « Afficher plus » : par 10, pour les termines seulement ; repart a 10 a chaque changement de vue.
-  const pagine = onglet.statut === 'termine'
-  const cleVue = `${onglet.id}|${params.toString()}`
+  // « Afficher plus » repart a 10 a chaque changement de vue (onglet, filtres, tri).
+  const cleVue = params.toString()
   const [vue, setVue] = useState({ cle: cleVue, affiches: PAR_PAGE, avant: 0, annonce: '' })
   const courante = vue.cle === cleVue ? vue : { cle: cleVue, affiches: PAR_PAGE, avant: 0, annonce: '' }
-  const affichees = pagine ? filtrees.slice(0, courante.affiches) : filtrees
-  const reste = filtrees.length - affichees.length
+  // Hors connexion, les comptes rendus de ce navigateur restent affiches
+  // (brouillons pas encore envoyes compris) ; l'erreur ne prend toute la
+  // place que s'il n'y a rien a montrer. Le lecteur n'a pas d'onglet « À rédiger ».
+  const {
+    onglets, onglet, filtres, affichees, nombre, pagine, contenu, sansResultat, erreurPartielle,
+    reste, annonce, compteOnglet,
+  } = vueListe({ lignes, etat, redacteur, chargement: enAttente, erreur, affiches: courante.affiches })
+  const chargement = contenu === 'chargement'
   const ajout = Math.min(PAR_PAGE, reste)
   const corps = useRef(null)
+  const entete = useHauteurSurRacine('--crm-entete-tableau')
   const focaliser = useRef(null)
   function afficherPlus() {
     focaliser.current = affichees.length
@@ -181,17 +182,17 @@ export default function ListeComptesRendus() {
     return {
       id: o.id, libelle: o.libelle, courant: o.id === onglet.id,
       vers: `/${p.toString() ? `?${p}` : ''}`,
-      n: chargement ? null : erreur ? undefined : n[o.statut],
+      n: compteOnglet(o),
     }
   })
 
-  const nombre = filtrees.length
   const titreVide = VIDES[onglet.statut]
+  const messageErreur = <><strong>Les comptes rendus n'ont pas pu être chargés.</strong> Vérifiez la connexion, puis réessayez.</>
 
   return (
     <CadreModule className="crm-liste" fil={[{ libelle: 'Tous les comptes rendus' }]}
       collant={<>
-        <h1 className="crm-vh" tabIndex={-1}>Tous les comptes rendus</h1>
+        <h1 className="crm-vh" tabIndex={-1} ref={titre}>Tous les comptes rendus</h1>
         <Onglets libelle="Statut des comptes rendus" onglets={ongletsAffiches} />
       </>}>
 
@@ -227,19 +228,19 @@ export default function ListeComptesRendus() {
 
       <section className="crm-carte" aria-labelledby="crm-titre-resultats">
         <h2 id="crm-titre-resultats" className="crm-vh">{onglet.libelle}</h2>
-        <span className="crm-vh" role="status">
-          {chargement ? 'Chargement des comptes rendus' : erreur ? ''
-            : `${nombre} ${nombre > 1 ? 'comptes rendus' : 'compte rendu'}`}
-        </span>
+        <span className="crm-vh" role="status">{annonce}</span>
 
-        {erreur ? (
-          <EtatErreur onReessayer={reessayer}
-            message={<><strong>Les comptes rendus n'ont pas pu être chargés.</strong> Vérifiez la connexion, puis réessayez.</>} />
-        ) : !chargement && n[onglet.statut] === 0 ? (
+        {erreurPartielle && (
+          <EtatErreur onReessayer={reessayer} message={<>{messageErreur} {synchro === 'erreur'
+            ? 'En attendant, voici les comptes rendus enregistrés dans ce navigateur.'
+            : 'Les sessions du planning manquent : seuls les comptes rendus déjà commencés sont affichés.'}</>} />
+        )}
+        {contenu === 'erreur' ? (
+          <EtatErreur onReessayer={reessayer} message={messageErreur} />
+        ) : contenu === 'vide' ? (
           <EtatVide titre={titreVide[0]} texte={titreVide[1]} />
-        ) : !chargement && nombre === 0 ? (
-          <EtatVide role="status"
-            titre={`Aucun compte rendu ${onglet.singulier} ne correspond à ces filtres.`}
+        ) : contenu === 'sans-resultat' ? (
+          <EtatVide titre={sansResultat}
             texte={resumeFiltres(filtres) ? `Filtres actifs : ${resumeFiltres(filtres)}.` : null}>
             <button type="button" className="crm-annuler" onClick={annuler}>
               <IconeAnnuler />Annuler filtres et tri
@@ -248,7 +249,7 @@ export default function ListeComptesRendus() {
         ) : (
           <div className="crm-tableau-cadre">
             <table className="crm-tableau">
-              <thead>
+              <thead ref={entete}>
                 <tr>
                   {COLONNES.map(([cle, libelle]) => {
                     if (!(cle in TRIS)) return <th key={cle} scope="col">{libelle}</th>
@@ -318,7 +319,7 @@ export default function ListeComptesRendus() {
           </div>
         )}
 
-        {pagine && !chargement && !erreur && nombre > 0 && (
+        {pagine && contenu === 'tableau' && (
           <div className="crm-plus">
             <div className="crm-plus-compte">
               <span>{affichees.length} sur {nombre}{reste ? ' comptes rendus terminés' : ' · Tout est affiché'}</span>

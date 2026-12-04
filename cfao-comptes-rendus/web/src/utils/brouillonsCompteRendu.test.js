@@ -226,12 +226,12 @@ describe('une session du planning retouchee sans note', () => {
   })
 })
 
-describe('brouillonsEnCours', () => {
+describe('brouillonsEnregistres', () => {
   it('liste un brouillon de session commence, pas seulement les saisies libres', async () => {
     const m = await onglet()
     m.enregistrer('6', { sessionId: '6', type: 'formation', participants: [{ nom: 'A', entreeBrut: '11' }] })
     m.enregistrer('manuel-1', { sessionId: 'manuel-1', manuel: true, intitule: 'Atelier', lieu: 'Libreville' })
-    expect(m.brouillonsEnCours().map(b => b.id).sort()).toEqual(['6', 'manuel-1'])
+    expect(m.brouillonsEnregistres().map(b => b.id).sort()).toEqual(['6', 'manuel-1'])
   })
 })
 

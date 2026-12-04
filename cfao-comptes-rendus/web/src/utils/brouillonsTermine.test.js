@@ -43,7 +43,7 @@ describe('« Terminé » suit termineLe, comme le serveur', () => {
     reste = 0
     const m = await module()
     m.enregistrer('manuel-1', { ...SAISIE, termineLe: '2026-11-30T10:00:00Z' })
-    expect(m.brouillonsTermines().map(b => b.id)).toEqual(['manuel-1'])
+    expect(m.brouillonsEnregistres().filter(m.estTermine).map(b => b.id)).toEqual(['manuel-1'])
   })
 
   it('une page videe apres coup retire termineLe : le compte rendu redevient en cours', async () => {
@@ -53,6 +53,6 @@ describe('« Terminé » suit termineLe, comme le serveur', () => {
     reste = 1
     m.enregistrer('manuel-1', { ...SAISIE, textes: { a: '' , b: 'y' }, termineLe: '2026-11-30T10:00:00Z' })
     expect(m.recuperer('manuel-1').termineLe).toBeUndefined()
-    expect(m.brouillonsEnCours().map(b => b.id)).toEqual(['manuel-1'])
+    expect(m.brouillonsEnregistres().filter(b => !m.estTermine(b)).map(b => b.id)).toEqual(['manuel-1'])
   })
 })

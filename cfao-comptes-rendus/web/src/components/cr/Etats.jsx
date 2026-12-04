@@ -1,7 +1,7 @@
 /** Ce qu'une liste vide explique : quoi, et quand quelque chose apparaitra. */
-export function EtatVide({ titre, texte, role, children }) {
+export function EtatVide({ titre, texte, children }) {
   return (
-    <div className="crm-vide" role={role}>
+    <div className="crm-vide">
       <p className="crm-vide-titre">{titre}</p>
       {texte && <p>{texte}</p>}
       {children}

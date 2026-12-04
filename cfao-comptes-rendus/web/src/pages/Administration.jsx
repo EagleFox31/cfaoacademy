@@ -37,7 +37,7 @@ export default function Administration() {
       <header className="cr-home-header cr-home-header--slim">
         <div className="container cr-entete-assistant">
           <button type="button" className="cr-retour" onClick={() => naviguer('/')}>
-            ← Accueil
+            ← Tous les comptes rendus
           </button>
           <h1 className="cr-home-title cr-home-title--sm">Administration</h1>
         </div>

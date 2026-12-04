@@ -19,7 +19,7 @@ function Protege({ avecBarre = true }) {
     const retour = `${lieu.pathname}${lieu.search}${lieu.hash}`
     return <Navigate to="/connexion" replace state={{ retour }} />
   }
-  // L'accueil porte sa propre barre, comme l'accueil formateur du portail.
+  // La liste porte sa propre barre (cadre du module), comme l'accueil formateur du portail.
   if (!avecBarre) return <Outlet />
   return (
     <AppShell>
@@ -35,11 +35,23 @@ function AnnonceSelonRole() {
 }
 
 /** Pont (tranches 1 a 5) : la page d'un compte rendu ouvre l'assistant actuel. */
-function PontCompteRendu() {
+export function PontCompteRendu() {
   const { id } = useParams()
   const lieu = useLocation()
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
 }
+
+/** Les pages sous la barre du module, anciennes adresses comprises. */
+export const ROUTES_PROTEGEES = [
+  { path: '/portail/compte-rendu/nouveau', element: <TrainerReportNew /> },
+  { path: '/compte-rendu/:id', element: <PontCompteRendu /> },
+  { path: '/portail/journal-erreurs', element: <JournalErreurs /> },
+  { path: '/portail/administration', element: <Administration /> },
+  { path: '/portail/appel/:session', element: <AppelQuotidien /> },
+  { path: '/portail/appel/:session/:jour', element: <AppelQuotidien /> },
+  ...Object.entries(REDIRECTIONS).map(([ancienne, nouvelle]) => (
+    { path: ancienne, element: <Navigate to={nouvelle} replace /> })),
+]
 
 // Les chemins sont ceux de l'ancien portail (`/portail/compte-rendu/*`) :
 // les anciens liens et favoris redirigés vers ce module restent valables.
@@ -53,15 +65,7 @@ export default function App() {
           <Route path="/" element={<ListeComptesRendus />} />
         </Route>
         <Route element={<Protege />}>
-          <Route path="/portail/compte-rendu/nouveau" element={<TrainerReportNew />} />
-          <Route path="/compte-rendu/:id" element={<PontCompteRendu />} />
-          <Route path="/portail/journal-erreurs" element={<JournalErreurs />} />
-          <Route path="/portail/administration" element={<Administration />} />
-          <Route path="/portail/appel/:session" element={<AppelQuotidien />} />
-          <Route path="/portail/appel/:session/:jour" element={<AppelQuotidien />} />
-          {Object.entries(REDIRECTIONS).map(([ancienne, nouvelle]) => (
-            <Route key={ancienne} path={ancienne} element={<Navigate to={nouvelle} replace />} />
-          ))}
+          {ROUTES_PROTEGEES.map(r => <Route key={r.path} path={r.path} element={r.element} />)}
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

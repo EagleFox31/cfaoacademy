@@ -3,9 +3,15 @@
 
    Reprise exacte de la maquette haute fidelite v115 (DECISIONS du
    04/12/2026), sur les jetons du portail (`styles/portail/index.css`).
-   Les teintes de statut propres au module sont declarees une fois, ici,
-   sur `.crm`. Prefixe `crm-` : aucune collision avec l'assistant (`cr-`).
+   Les teintes propres au module sont declarees une fois, ici, sur `.crm`,
+   et documentees dans DESIGN_SYSTEM.md (§1, « Module des comptes rendus »). Prefixe `crm-` : aucune collision avec l'assistant (`cr-`).
    ══════════════════════════════════════════════════════════════════ */
+
+/* Hauteur de .crm-collant, mesuree par CadreModule ; posee sur la racine,
+   car `scroll-padding-top` se lit sur <html>. Valeur de depart :
+   12 + 44 (✕) + 16 + 45 (onglets). */
+html:has(.crm) { --crm-haut-collant: 117px; }
+/* Hauteur de l'en-tete collant du tableau, mesuree par `useHauteurSurRacine`. */
 
 .crm {
   --crm-texte-2: #5A5E70;
@@ -19,7 +25,7 @@
   --crm-cours-fond: #FFF1E0;
   --crm-cours-point: #e67e00;
   --crm-ko: #8A0010;
-  --crm-haut-collant: 113px; /* hauteur de .crm-collant : 12 + 40 + 16 + 45 */
+  --crm-reflet: #F7F7F9;
   min-height: 100vh;
   background: var(--paper-3);
   color: var(--ink);
@@ -207,7 +213,7 @@
 }
 @media (min-width: 991px) and (min-height: 600px) {
   .crm-tableau th { position: sticky; top: calc(var(--nav-h) + var(--crm-haut-collant)); z-index: 4; }
-  html:has(.crm-liste) { scroll-padding-top: calc(var(--nav-h) + var(--crm-haut-collant) + 50px); }
+  html:has(.crm-liste) { scroll-padding-top: calc(var(--nav-h) + var(--crm-haut-collant) + var(--crm-entete-tableau, 50px)); }
 }
 .crm-tableau th[aria-sort="ascending"], .crm-tableau th[aria-sort="descending"] { color: var(--navy); }
 .crm-tri {
@@ -249,6 +255,11 @@
   opacity: 0; pointer-events: none; transition: opacity .15s;
 }
 .crm-telecharger:hover::after, .crm-telecharger:focus-visible::after { opacity: 1; }
+/* Premiere ligne : l'info-bulle passerait sous l'en-tete collant, elle s'ouvre dessous. */
+.crm-tableau tbody tr:first-child .crm-telecharger::after {
+  bottom: auto; top: 100%; border-bottom: 0; border-top: 8px solid transparent;
+  border-radius: 6px 6px 6px 6px / 14px 14px 6px 6px;
+}
 
 .crm-avancement { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .crm-pastilles { display: flex; gap: 3px; }
@@ -271,7 +282,7 @@
 /* ── Etats : chargement, erreur, vide ────────────────────────────── */
 .crm-squelette {
   display: block; height: 10px; border-radius: 5px;
-  background: linear-gradient(90deg, var(--crm-fond-neutre), #F7F7F9, var(--crm-fond-neutre));
+  background: linear-gradient(90deg, var(--crm-fond-neutre), var(--crm-reflet), var(--crm-fond-neutre));
   background-size: 200% 100%; animation: crm-reflet 1.4s linear infinite;
 }
 .crm-squelette + .crm-squelette { margin-top: 8px; }
@@ -295,6 +306,7 @@
 
 .crm-evitement {
   position: absolute; left: 16px; top: 8px; z-index: 60; background: var(--navy); color: var(--paper);
+  min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center;
   padding: 10px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; transform: translateY(-200%);
 }
 .crm-evitement:focus { transform: none; }

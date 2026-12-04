@@ -53,16 +53,30 @@ const PHASES = ETAPES
 const heure = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
 
 /** Libelle du bouton qui mene a l'etape suivante : il dit ou l'on va. */
+/** Attente maximale d'un telechargement demande depuis la liste (ms). */
+const DELAI_TELECHARGEMENT = 30000
+
 const VERS_SUIVANTE = ['Passer aux objectifs →', 'Passer aux journées →', 'Passer aux évaluations →', 'Passer au rapport →']
 
 export default function TrainerReportNew() {
   useEnHautDePage('Nouveau compte rendu')
   useSiteEffects()
   const naviguer = useNavigate()
-  // Liste d'ou l'assistant a ete ouvert ; a defaut, l'accueil des comptes rendus.
-  const depuis = useLocation().state?.depuis || { chemin: '/', libelle: 'Tous les comptes rendus' }
-  const [params] = useSearchParams()
+  // Liste d'ou l'assistant a ete ouvert ; a defaut, « Tous les comptes rendus ».
+  const lieu = useLocation()
+  const depuis = lieu.state?.depuis || { chemin: '/', libelle: 'Tous les comptes rendus' }
+  const [params, setParams] = useSearchParams()
   const sessionDemandee = params.get('session')
+  // `?telecharger=1` (action de la liste) : le PowerPoint part une seule
+  // fois. La demande quitte aussitot l'adresse : ni un rechargement, ni un
+  // retour a l'etape 5, ni « Suivant » dans le navigateur ne la relancent.
+  const [aTelecharger, setATelecharger] = useState(() => params.get('telecharger') === '1')
+  useEffect(() => {
+    if (!params.has('telecharger')) return
+    const sans = new URLSearchParams(params)
+    sans.delete('telecharger')
+    setParams(sans, { replace: true, state: lieu.state })
+  }, [params, setParams, lieu.state])
   const { user } = useAuth()
   // Le lecteur ne commence pas de compte rendu : seul un compte rendu existant s'ouvre.
   useEffect(() => {
@@ -89,7 +103,7 @@ export default function TrainerReportNew() {
   const haut = useRef(null)
 
   // Sans formation a proposer, la saisie s'ouvre d'elle-meme : revenir
-  // au choix n'aurait plus de sens, le retour ramene donc au tableau de bord.
+  // au choix n'aurait plus de sens, le retour ramene donc a la liste des comptes rendus.
   const [sansListe, setSansListe] = useState(false)
   // `horsCatalogue` : la formation est saisie a la main alors que le
   // referentiel est rempli, le service l'accepte a cette condition.
@@ -111,6 +125,17 @@ export default function TrainerReportNew() {
   // navigateur, re-enregistree a l'ouverture, passerait pour la derniere.
   const [erreurOuverture, setErreurOuverture] = useState(null)
   const synchro = useRef(!sessionDemandee)
+  // Vrai quand la version du serveur a ete lue (ou qu'il n'y avait rien a lire).
+  const [ouvert, setOuvert] = useState(!sessionDemandee)
+  // Le telechargement demande attend ses donnees ; sans depart au bout de
+  // DELAI_TELECHARGEMENT (service des photos ou session injoignables), il
+  // est abandonne et le dit, plutot que d'attendre sans fin en silence.
+  const [echecAuto, setEchecAuto] = useState(false)
+  useEffect(() => {
+    if (!aTelecharger) return undefined
+    const minuteur = setTimeout(() => { setATelecharger(false); setEchecAuto(true) }, DELAI_TELECHARGEMENT)
+    return () => clearTimeout(minuteur)
+  }, [aTelecharger])
   useEffect(() => {
     if (!sessionDemandee) return undefined
     let actif = true
@@ -131,6 +156,7 @@ export default function TrainerReportNew() {
       if (!b && lecteurSeulement(user) && !dejaAffiche(affiche, sessionDemandee, ecartee)) {
         setErreurOuverture('Aucun compte rendu n’a encore été rédigé pour cette session.')
         synchro.current = true
+        setOuvert(true)
         return
       }
       // Ni brouillon ici ni sur le serveur : le compte rendu part de la
@@ -151,6 +177,7 @@ export default function TrainerReportNew() {
         setPhase(ouverture(b) ?? atteinteDe(b))
       }
       synchro.current = true
+      setOuvert(true)
     })
     return () => { actif = false }
   }, [sessionDemandee])
@@ -369,6 +396,10 @@ export default function TrainerReportNew() {
     return () => { actif = false }
   }, [lieeAuReferentiel, dansLaListe, brouillon.sessionId, relanceSession])
 
+  // La session du referentiel est arrivee (liste ou service) : le
+  // PowerPoint peut en reprendre le code et le formateur.
+  const sessionChargee = brouillon.manuel || !lieeAuReferentiel || dansLaListe
+    || sessionApi?.id === brouillon.sessionId
   const session = useMemo(() => {
     if (brouillon.manuel) return sessionDepuisBrouillon(brouillon)
     const connue = sessions.find(s => s.id === brouillon.sessionId)
@@ -476,7 +507,7 @@ export default function TrainerReportNew() {
 
   // Le retour suit la profondeur reelle : a la premiere phase, une
   // session engagee se quitte d'abord vers la liste, et seule la liste
-  // vide ramene au tableau de bord.
+  // vide ramene a « Tous les comptes rendus ».
   const engage = Boolean(brouillon.sessionId || brouillon.manuel) && !sansListe
   const libelleRetour = phase > 0 ? 'Retour'
     : engage ? 'Changer de formation' : 'Annuler'
@@ -656,6 +687,17 @@ export default function TrainerReportNew() {
                 </p>
               </div>
             )}
+            {aTelecharger && (
+              <p className="cr-alerte cr-alerte-texte" role="status">Préparation du téléchargement du PowerPoint…</p>
+            )}
+            {echecAuto && (
+              <div className="cr-alerte" role="alert">
+                <p className="cr-alerte-texte">
+                  Le PowerPoint n’a pas pu être préparé : le service ne répond pas. Réessayez avec le bouton
+                  de téléchargement ci-dessous.
+                </p>
+              </div>
+            )}
             {erreurOuverture && (
               <div className="cr-alerte" role="alert">
                 <p className="cr-alerte-texte">{erreurOuverture}</p>
@@ -707,8 +749,9 @@ export default function TrainerReportNew() {
                     brouillon={brouillon} maj={maj}
                     session={session} synthese={synthese}
                     onAppel={apresAppel}
-                    telechargerDesQuePret={params.get('telecharger') === '1'}
-                    onTerminer={() => naviguer('/')}
+                    telechargerDesQuePret={aTelecharger && ouvert && sessionChargee}
+                    onTelechargementAuto={() => setATelecharger(false)}
+                    onTerminer={() => naviguer(depuis.chemin)}
                   />
                 </>
               )}

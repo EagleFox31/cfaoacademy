@@ -55,7 +55,7 @@ export class ErreurSessions extends Error {
   }
 }
 
-// Un appel identique deja parti n'est pas relance : l'accueil, la barre du
+// Un appel identique deja parti n'est pas relance : la liste, la barre du
 // haut et l'assistant demandent la meme liste au meme instant.
 const enVol = new Map()
 function unSeulAppel(url, produire) {

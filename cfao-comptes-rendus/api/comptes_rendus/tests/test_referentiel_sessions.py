@@ -330,10 +330,11 @@ def test_un_bareme_douteux_cede_au_bareme_par_defaut():
 
 
 def test_le_statut_depend_de_la_validation_de_l_avancement_et_de_la_date():
+    # La date passee est celle du debut de la session (D17, maquette v6 ; docs/DECISIONS.md).
     hier, demain = date(2026, 5, 9), date(2026, 5, 11)
     jour = date(2026, 5, 10)
     assert ref.statut(0, False, demain, jour) == "a_venir"
-    assert ref.statut(0, False, jour, jour) == "a_venir"
+    assert ref.statut(0, False, jour, jour) == "a_rediger"
     assert ref.statut(0, False, hier, jour) == "a_rediger"
     assert ref.statut(40, False, hier, jour) == "en_cours"
     assert ref.statut(40, False, demain, jour) == "en_cours"

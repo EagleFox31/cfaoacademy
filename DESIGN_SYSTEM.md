@@ -33,7 +33,20 @@ Sources : `frontend/src/styles/`, `frontend/src/components/`, `frontend/src/page
 
 Definis dans `frontend/src/styles/index.css`. A utiliser via `var(--token)`, jamais en valeur brute.
 
-Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/styles/tokens.css`. Toute evolution des tokens se fait ici puis se reporte a la main dans cette copie.
+Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/styles/portail/index.css` (bloc `:root`). Toute evolution des tokens se fait ici puis se reporte a la main dans cette copie.
+
+**Module des comptes rendus — teintes propres** (`cfao-comptes-rendus/web/src/styles/cr.css`, sur `.crm`) :
+
+| Jeton | Valeur | Usage |
+|---|---|---|
+| `--crm-texte-2` | `#5A5E70` | Texte secondaire sur fond neutre (5,5:1 sur `--crm-fond-neutre`) |
+| `--crm-fond-neutre` | `#EEEEF1` | Badges « À rédiger », squelettes |
+| `--crm-survol` | `#FAFAFB` | Survol d'une ligne de tableau |
+| `--crm-bouton` / `--crm-bouton-survol` | `#E9E9EE` / `#DCDCE3` | Boutons secondaires |
+| `--crm-ok` / `--crm-ok-fond` | `#147a41` / `#E6F6EC` | « Terminé » : vert assombri, car `#1aab5b` de la colorimétrie du portail ne fait que 2,6:1 sur ce fond (4,8:1 ici) |
+| `--crm-cours` / `--crm-cours-fond` / `--crm-cours-point` | `#8A4700` / `#FFF1E0` / `#e67e00` | « En cours » (décision du 03/12/2026) |
+| `--crm-ko` | `#8A0010` | Texte d'erreur sur `--red-soft` (8,4:1) |
+| `--crm-reflet` | `#F7F7F9` | Reflet animé des squelettes |
 
 ```css
 :root {
