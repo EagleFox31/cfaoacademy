@@ -54,6 +54,7 @@ Point d'entrée pour la documentation du dépôt. Les fichiers listés ci-dessou
 | [etude-photo-individuelle.md](./etude-photo-individuelle.md) | Étude : photo facultative du stagiaire sur sa fiche individuelle |
 | [etude-fiche-anneau-jours.md](./etude-fiche-anneau-jours.md) | Étude : anneau seul et position de l’objet sur la fiche individuelle, jours ouvrés |
 | [etude-refonte-ux-comptes-rendus.md](./etude-refonte-ux-comptes-rendus.md) | Étude : refonte UX/UI du module des comptes rendus (navigation, liste à statuts, rédaction, sections vides) |
+| [etude-cr-tranches-1-3.md](./etude-cr-tranches-1-3.md) | Étude : implémentation du module /cr, tranches 1 à 3 (liste, page du compte rendu et étapes 1–2, journées) |
 | [etude-note-manquante-progression.md](./etude-note-manquante-progression.md) | Étude : note de sortie manquante (évaluation incomplète) et progression en écart sur le barème (D7, D8) |
 | [etude-thematiques.md](./etude-thematiques.md) | Étude : 4 à 5 thématiques par jour, rappel sans blocage (D6) |
 | [etude-fiches-en-lot.md](./etude-fiches-en-lot.md) | Étude : fiches individuelles PowerPoint par stagiaire, en .zip (D9) |
