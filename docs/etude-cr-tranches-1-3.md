@@ -173,3 +173,26 @@ points ouverts 28, 30, 31, 35 (22 optionnel), E29 et E30.
   (`filtreFormateurVisible`). Les compteurs des onglets ignorent les filtres.
 - Vérification : vitest, build, Playwright 1200/900/390 sur une API simulée (données fictives). Audit et corrections :
   `docs/revues/t1-liste.md`.
+
+### Choix pour la tranche 2 (04/12/2026, avant le code)
+
+- **Référence** : maquettes v115 régénérées en local (`build.py`) ; la basse fidélité v6 n'est pas lisible depuis ce
+  poste : les points ouverts 22, 28, 30, 31, 35, E29 et E30 restent **à confirmer** et ne bloquent pas la tranche.
+- **Une seule logique de brouillon** : la gestion du brouillon de l'assistant (lecture serveur puis locale,
+  enregistrement différé, conflit, verrou, adoption, refus, connexion, session, synthèse) sort de
+  `TrainerReportNew.jsx` dans un crochet `hooks/useCompteRendu.js`, et ses bandeaux dans
+  `components/cr/AlertesCompteRendu.jsx`. L'assistant et les nouvelles pages les partagent : une saisie faite d'un
+  côté se relit de l'autre (critère 2) sans code recopié.
+- **Statut des étapes** : `utils/statutEtapes.js`, fonction pure à partir de `etapeRemplie` (déjà utilisée par
+  l'assistant) et de l'étape atteinte : Terminé / En cours / Pas commencé / Pas encore disponible.
+- **Saisie manuelle** (brouillon sans session du référentiel) : l'étape 1 reste dans l'assistant (pont `?etape=1`) ;
+  la page du compte rendu et l'étape 2 sont communes.
+- **Objectifs** : un éditeur en lignes (survol/focus : décaler, monter, descendre, retirer). Le format du brouillon ne
+  change pas : un objectif ouvre un groupe, ses sous-points le suivent (groupes séparés par une ligne vide, règle
+  actuelle du rendu « Les deux »). Le décalage en sous-point n'est proposé qu'en « Les deux », seul marquage où le
+  PowerPoint distingue les sous-points : l'éditeur montre exactement ce qui sortira.
+- **« Repris de la fiche catalogue » / « Rétablir »** : aucune source d'objectifs catalogue dans l'API aujourd'hui ;
+  la mention et le bouton ne s'affichent que si le brouillon porte des objectifs d'origine (`objectifsOrigine`),
+  sinon rien (pas de faux texte). L'alimentation viendra avec le catalogue (hors tranche).
+- **Journées sur la page du compte rendu** : listées d'après les dates de la session ; elles mènent à l'assistant
+  (`?etape=3`) jusqu'à la tranche 3, qui apporte `statutJour`.
