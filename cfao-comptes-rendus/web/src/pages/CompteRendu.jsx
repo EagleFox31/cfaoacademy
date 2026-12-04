@@ -12,7 +12,7 @@ import { enConsultation, oublier } from '../utils/brouillonsCompteRendu'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
 import { formateursDeSession } from '../utils/filtresSessions'
 import { dateModification, periodeCourte } from '../utils/listeComptesRendus'
-import { versAssistant } from '../utils/adressesModule'
+import { versEtape } from '../utils/adressesModule'
 import {
   actionPrincipale, resumeBlocs, resumeJournees, resumeObjectifs,
 } from '../utils/pageCompteRendu'
@@ -73,7 +73,7 @@ export default function CompteRendu() {
 
   // L'assistant revient ici par son bouton de retour.
   const depuis = { chemin: `/compte-rendu/${encodeURIComponent(id)}`, libelle: code }
-  const vers = etape => versAssistant(id, `?etape=${etape}`)
+  const vers = etape => versEtape(id, etape)
 
   // A l'ouverture et au retour d'une etape, le lecteur d'ecran part du titre.
   const h1 = useRef(null)

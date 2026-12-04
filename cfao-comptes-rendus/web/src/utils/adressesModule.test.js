@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
-import { REDIRECTIONS, versAssistant, versPageCompteRendu } from './adressesModule'
+import { REDIRECTIONS, versAssistant, versEtape, versPageCompteRendu } from './adressesModule'
 import { lireEtat } from './listeComptesRendus'
 
 describe('anciennes adresses', () => {
@@ -40,5 +40,13 @@ describe('versPageCompteRendu', () => {
     expect(versPageCompteRendu('?session=1&etape=3')).toBeNull()
     expect(versPageCompteRendu('?session=1&telecharger=1')).toBeNull()
     expect(versPageCompteRendu('')).toBeNull()
+  })
+})
+
+describe('adresse d une etape', () => {
+  it('etape 1 : sa page ; les autres : l assistant a cette etape', () => {
+    expect(versEtape('S 1', 1)).toBe('/compte-rendu/S%201/formation')
+    expect(versEtape('42', 2)).toBe('/portail/compte-rendu/nouveau?session=42&etape=2')
+    expect(versEtape('42', 5)).toBe('/portail/compte-rendu/nouveau?session=42&etape=5')
   })
 })

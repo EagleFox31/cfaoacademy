@@ -31,6 +31,18 @@ export function versAssistant(id, recherche = '') {
   return `/portail/compte-rendu/nouveau?${p}`
 }
 
+/** Les pages d'etape deja refaites ; les autres passent par l'assistant. */
+const PAGES_ETAPE = { 1: 'formation' }
+
+/**
+ * L'adresse de l'etape `n` (1 a 5) d'un compte rendu : sa page quand elle
+ * existe, l'assistant a cette etape sinon.
+ */
+export function versEtape(id, n) {
+  const page = PAGES_ETAPE[n]
+  return page ? `/compte-rendu/${encodeURIComponent(id)}/${page}` : versAssistant(id, `?etape=${n}`)
+}
+
 /**
  * `/portail/compte-rendu/nouveau?session=X` sans etape ni telechargement →
  * `/compte-rendu/X` ; null quand l'assistant doit rester servi.
