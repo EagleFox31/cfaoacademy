@@ -179,6 +179,42 @@ export const STATUTS_SAISIS = STATUTS.filter(s => s.cle !== 'absent_excuse')
 export const choixDe = statut =>
   (statut === 'absent_excuse' ? [...STATUTS_SAISIS, { ...STATUTS[3], ancien: true }] : STATUTS_SAISIS)
 
+/** Les libelles courts des segments du bloc d'appel (maquette). */
+export const LIBELLE_SEGMENT = { present: 'Présent', retard: 'Retard', absent: 'Absent', absent_excuse: 'Absent excusé' }
+
+const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
+
+/**
+ * L'en-tete du bloc « L'appel » d'apres les lignes affichees (`vueAppel`) :
+ * `{ statut, libelle, compte, complet }` ; statut `a_rediger` / `en_cours` /
+ * `termine` (couleurs de `BadgeStatut`), libelle « Pas commencé » /
+ * « 3 sur 12 » / « Terminé », compte « 10 présents · 1 retard · 1 absent ·
+ * 2 à renseigner » (un absent excuse compte parmi les absents).
+ */
+export function resumeBlocAppel(inscrits) {
+  const total = (inscrits || []).length
+  const nb = cle => (inscrits || []).filter(i => (cle === 'absent'
+    ? i.statut === 'absent' || i.statut === 'absent_excuse' : i.statut === cle)).length
+  const faits = (inscrits || []).filter(i => i.statut).length
+  const statut = !total || faits === total ? 'termine' : faits ? 'en_cours' : 'a_rediger'
+  const compte = total ? [
+    pluriel(nb('present'), 'présent', 'présents'),
+    nb('retard') ? pluriel(nb('retard'), 'retard', 'retards') : '',
+    nb('absent') ? pluriel(nb('absent'), 'absent', 'absents') : '',
+    faits < total ? `${total - faits} à renseigner` : '',
+  ].filter(Boolean).join(' · ') : 'Aucun stagiaire inscrit'
+  return {
+    statut,
+    libelle: statut === 'termine' ? 'Terminé' : statut === 'a_rediger' ? 'Pas commencé' : `${faits} sur ${total}`,
+    compte,
+    complet: statut === 'termine',
+  }
+}
+
+/** Les initiales d'un nom (pastille de la ligne) : « Kouassi Ama » → « KA ». */
+export const initiales = nom => String(nom || '').split(/[\s-]+/).filter(Boolean)
+  .map(m => m[0]).join('').slice(0, 2).toUpperCase()
+
 /** Delai sans nouveau choix avant l'envoi automatique de l'appel. */
 export const DELAI_ENVOI_AUTO = 1000
 

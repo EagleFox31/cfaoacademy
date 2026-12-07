@@ -5,7 +5,7 @@ import {
   deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie, jourCourt, jourParDefaut,
   ETATS_APPEL, jourDAppel, jourLong, libelleEtatJour, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
-  choixDe, envoiAutoPossible, STATUTS_SAISIS,
+  choixDe, envoiAutoPossible, STATUTS_SAISIS, initiales, resumeBlocAppel,
 } from './appelQuotidien'
 
 const APPEL = {
@@ -335,5 +335,28 @@ describe('saisie de l’appel : trois choix et envoi automatique', () => {
   it('après un envoi, un choix fait pendant la requête reste en attente', () => {
     const serveur = { inscrits: [{ id: 'a', statut: 'present' }, { id: 'b', statut: null }] }
     expect(saisieUtile(serveur, { a: 'present', b: 'retard' })).toEqual({ b: 'retard' })
+  })
+})
+
+describe('resumeBlocAppel : en-tête du bloc « L’appel » de la page du jour', () => {
+  const l = (...st) => st.map((statut, n) => ({ id: String(n), statut }))
+  it('pas commencé, n sur N, terminé', () => {
+    expect(resumeBlocAppel(l(null, null))).toEqual({
+      statut: 'a_rediger', libelle: 'Pas commencé', compte: '0 présent · 2 à renseigner', complet: false,
+    })
+    expect(resumeBlocAppel(l('present', null, 'retard'))).toMatchObject({
+      statut: 'en_cours', libelle: '2 sur 3', compte: '1 présent · 1 retard · 1 à renseigner',
+    })
+    expect(resumeBlocAppel(l('present', 'present', 'absent', 'absent_excuse'))).toMatchObject({
+      statut: 'termine', libelle: 'Terminé', compte: '2 présents · 2 absents', complet: true,
+    })
+  })
+  it('sans stagiaire : terminé, et le dit', () => {
+    expect(resumeBlocAppel([])).toMatchObject({ complet: true, compte: 'Aucun stagiaire inscrit' })
+  })
+  it('initiales', () => {
+    expect(initiales('Kouassi Ama')).toBe('KA')
+    expect(initiales('Essomba Jean-Pierre')).toBe('EJ')
+    expect(initiales('')).toBe('')
   })
 })
