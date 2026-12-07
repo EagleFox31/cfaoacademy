@@ -15,7 +15,7 @@ export default function SommaireJournees({ id, jours, affiche, ouvert, depuis })
   return (
     <nav className="crj-som" aria-labelledby="crj-som-titre">
       <div className="crj-som-h">
-        <h2 id="crj-som-titre">Les journées</h2>
+        <h3 id="crj-som-titre">Les journées</h3>
         <p className="crj-som-c">{faits} sur {jours.length} terminée{faits > 1 ? 's' : ''}</p>
       </div>
       <ol className="crj-som-l">

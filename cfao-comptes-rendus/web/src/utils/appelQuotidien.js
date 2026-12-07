@@ -144,6 +144,31 @@ export function garderSaisie(session, jour, saisie) {
 
 export const oublierSaisie = (session, jour) => garderSaisie(session, jour, {})
 
+// Envois partis au depart d'une page (`keepalive`) encore en vol, par jour :
+// a un retour rapide, l'appel se relit apres eux (sinon leurs choix seraient
+// « retrouves sur l'appareil » et l'envoi suivant buterait sur la revision).
+const envoisEnVol = new Map()
+
+/** Enregistre un envoi de l'appel `session/jour` en vol ; rend la promesse. */
+export function suivreEnvoi(session, jour, promesse) {
+  const k = cle(session, jour)
+  const lot = envoisEnVol.get(k) || new Set()
+  envoisEnVol.set(k, lot)
+  const suivie = Promise.resolve(promesse).finally(() => {
+    lot.delete(suivie)
+    if (!lot.size && envoisEnVol.get(k) === lot) envoisEnVol.delete(k)
+  })
+  lot.add(suivie)
+  return suivie
+}
+
+/** Se resout quand plus aucun envoi de `session/jour` n'est en vol (succes ou echec). */
+export async function attendreEnvois(session, jour) {
+  for (let lot = envoisEnVol.get(cle(session, jour)); lot?.size; lot = envoisEnVol.get(cle(session, jour))) {
+    await Promise.allSettled([...lot])
+  }
+}
+
 // ── Calculs de l'ecran ──────────────────────────────────────────────────
 
 /**
@@ -302,6 +327,11 @@ export function libelleHistorique(entree) {
     .join(', ')
   return `Correction : ${corps}${entree?.motif ? ` — ${entree.motif}` : ''}`
 }
+
+/** Textes de confirmation des gestes de l'appel (dialogue du module, `window.confirm` de l'assistant). */
+export const confirmationValider = jour =>
+  `L’appel du ${jourLong(jour)} sera figé : il ne se modifiera plus qu’en correction, avec un motif.`
+export const confirmationRetirer = nom => `Le justificatif de ${nom} sera retiré de l’appel.`
 
 /** « lundi 9 mars 2026 ». */
 export function jourLong(iso) {

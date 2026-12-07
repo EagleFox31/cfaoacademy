@@ -1,6 +1,6 @@
 import useAppelDuJour from '../../hooks/useAppelDuJour'
 import {
-  adresseJustificatif, choixDe, correctionValide, ETATS_APPEL, jourLong, LIBELLE_STATUT, libelleHistorique, peutJustifier,
+  adresseJustificatif, choixDe, confirmationRetirer, confirmationValider, correctionValide, ETATS_APPEL, jourLong, LIBELLE_STATUT, libelleHistorique, peutJustifier,
 } from '../../utils/appelQuotidien'
 import '../../styles/appel.css'
 
@@ -125,7 +125,7 @@ export default function AppelDuJour({ session, jour, onEnregistre, integre = fal
                           </label>
                           {justif && (
                             <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit"
-                              disabled={occupe || envoi} onClick={() => retirerJustif(i.id, nom)}>
+                              disabled={occupe || envoi} onClick={() => { if (window.confirm(`Retirer le justificatif ? ${confirmationRetirer(nom)}`)) retirerJustif(i.id) }}>
                               Retirer
                             </button>
                           )}
@@ -199,7 +199,7 @@ export default function AppelDuJour({ session, jour, onEnregistre, integre = fal
               </button>
               <button type="button" className="cr-btn cr-btn--primary"
                 disabled={!peutValider}
-                onClick={valider}>
+                onClick={() => { if (window.confirm(`Valider l’appel ? ${confirmationValider(jour)}`)) valider() }}>
                 Valider l’appel
               </button>
             </div>

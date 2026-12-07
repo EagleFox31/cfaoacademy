@@ -123,6 +123,9 @@ export default function ListeComptesRendus() {
   }, [essai])
   // Le bouton « Réessayer » disparait : le focus revient au titre de la page.
   const titre = useRef(null)
+  // Arrivee par un lien (pas un chargement direct) : le lecteur d'ecran part du titre.
+  const arriveeParLien = useRef(lieu.key !== 'default')
+  useEffect(() => { if (arriveeParLien.current) titre.current?.focus() }, [])
   const reessayer = useCallback(() => {
     setEssai(n => n + 1)
     recharger()

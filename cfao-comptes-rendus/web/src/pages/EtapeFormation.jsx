@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
+import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
+import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
 import AlertesCompteRendu from '../components/cr/AlertesCompteRendu'
 import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
@@ -81,6 +83,7 @@ export default function EtapeFormation() {
 
   const h1 = useRef(null)
   useEffect(() => { if (ouvert) h1.current?.focus() }, [ouvert])
+  useFocusDeRepli(h1)
 
   // « Étape suivante » : l'etape 2 est atteinte (enregistree au changement
   // d'etape par le crochet), puis on y va. En consultation, le lien suffit.
@@ -125,20 +128,20 @@ export default function EtapeFormation() {
 
   return (
     <CadreModule fil={fil} className="cre">
-      <AlertesCompteRendu cr={cr} />
+      <AlertesCompteRendu cr={cr} module />
       <LectureSeule.Provider value={lectureSeule}>
         <div className="cre-cols">
-          <section className="crm-carte cre-carte" aria-labelledby="cre-titre" aria-busy={!ouvert}>
+          <section className="crm-carte cre-carte" aria-labelledby="cre-titre">
+            <AnnonceChargement enCours={!ouvert} texte="Chargement du compte rendu…" />
             <div className="cre-entete">
-              <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 1 sur 5 · La formation</h1>
+              <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 1 sur {etapes.length} · {etape.titre}</h1>
               {ouvert && <BadgeStatut statut={BADGE_ETAPE[etape.statut] || 'a_rediger'}>{etape.libelle}</BadgeStatut>}
               <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>
               <AnnonceEnregistrement saisieA={saisieA} enregistreA={enregistreA} />
             </div>
 
             {!ouvert ? (
-              <div className="crp-attente" role="status">
-                <span className="crm-vh">Chargement du compte rendu…</span>
+              <div className="crp-attente">
                 {[0, 1, 2].map(i => <span key={i} className="crm-squelette" />)}
               </div>
             ) : (
@@ -274,7 +277,7 @@ export default function EtapeFormation() {
               <Link className="crm-btn crm-btn--p" to={pageCr}>Revenir à {code}</Link>
               {ouvert && (!lectureSeule || etapes[1].disponible) && (
                 <Link className="crm-btn crm-btn--s cre-suivante" to={versEtape(id, 2)} state={{ depuis }}
-                  onClick={allerALaSuivante} aria-label="Étape suivante : les objectifs">
+                  onClick={allerALaSuivante} aria-label={`Étape suivante : ${etapes[1].court}`}>
                   Étape suivante <span aria-hidden="true">›</span></Link>
               )}
             </div>

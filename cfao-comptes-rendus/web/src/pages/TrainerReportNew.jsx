@@ -18,6 +18,7 @@ import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { peutRediger } from '../utils/roles'
 import { ETAPES, atteinteDe, normaliser } from '../utils/etapesCompteRendu'
 import { etapeAOuvrir } from '../utils/statutEtapes'
+import { versEtape } from '../utils/adressesModule'
 import '../styles/compte-rendu.css'
 
 
@@ -139,6 +140,12 @@ export default function TrainerReportNew() {
 
   function aller(i) {
     const cible = Math.max(0, Math.min(i, PHASES.length - 1))
+    // Venu d'une page du module (`?etape=`) : les etapes 1 a 3 ont leur page,
+    // l'assistant n'y revient pas (sauf la 1re d'une saisie libre, qu'il porte).
+    if (sessionDemandee && params.has('etape') && cible < 3 && !(cible === 0 && brouillon.manuel)) {
+      naviguer(versEtape(sessionDemandee, cible + 1), { state: { depuis, atteinte: cible > phase ? cible : undefined } })
+      return
+    }
     setAlerteNotes(false)
     setPhase(cible)
     if (!enLecture.current && cible > atteinteDe(brouillon)) {

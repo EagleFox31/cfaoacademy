@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
+import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import useJoursAppel, { sessionDAppel } from '../hooks/useJoursAppel'
-import CadreModule from '../components/cr/CadreModule'
+import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
+import AnnonceChargement from '../components/cr/AnnonceChargement'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
 import ConfirmerSuppression from '../components/cr/ConfirmerSuppression'
@@ -84,6 +86,9 @@ export default function CompteRendu() {
   // A l'ouverture et au retour d'une etape, le lecteur d'ecran part du titre.
   const h1 = useRef(null)
   useEffect(() => { if (ouvert && !erreurOuverture) h1.current?.focus() }, [ouvert, erreurOuverture])
+  useFocusDeRepli(h1)
+  // L'en-tete collant : sa hauteur decale le defilement vers un focus (cr.css).
+  const entete = useHauteurSurRacine('--crp-entete-h')
 
   const [confirmer, setConfirmer] = useState(false)
   const [suppression, setSuppression] = useState({ enCours: false, refus: null })
@@ -118,12 +123,13 @@ export default function CompteRendu() {
 
   return (
     <CadreModule fil={fil} className="crp">
-      <section className="crm-carte crp-carte" aria-labelledby="crp-titre" aria-busy={!ouvert}>
-        <header className="crp-entete">
-          <p className="crp-surtitre">Compte rendu · {code}</p>
+      <section className="crm-carte crp-carte" aria-labelledby="crp-titre">
+        <AnnonceChargement enCours={!ouvert} texte="Chargement du compte rendu…" />
+        <header className="crp-entete" ref={entete}>
+          <p className="crp-surtitre">{ouvert ? `Compte rendu · ${code}` : 'Compte rendu'}</p>
           <div className="crp-ligne">
             <h1 id="crp-titre" ref={h1} tabIndex={-1}>{titre}</h1>
-            <BadgeStatut statut={statut} />
+            {ouvert && <BadgeStatut statut={statut} />}
             {ouvert && (
               <Link className="crm-btn crm-btn--p crp-action" to={vers(action.etape)} state={{ depuis }}>
                 {action.libelle}
@@ -141,8 +147,7 @@ export default function CompteRendu() {
         {suppression.refus && <p className="crm-erreur crp-refus" role="alert">{suppression.refus}</p>}
 
         {!ouvert && (
-          <div className="crp-attente" role="status">
-            <span className="crm-vh">Chargement du compte rendu…</span>
+          <div className="crp-attente">
             {[0, 1, 2].map(i => <span key={i} className="crm-squelette" />)}
           </div>
         )}
@@ -180,6 +185,7 @@ export default function CompteRendu() {
                             <span className="crp-resume">{sousTitreJour(j)}</span>
                           </span>
                           {j.statut === 'fait' && <span className="crp-etat crp-etat--ok">Terminé</span>}
+                          {j.statut === 'en-cours' && !ici && <span className="crp-etat crp-etat--cours">En cours</span>}
                           {ici && <span className="crp-etat crp-etat--ici">À reprendre ici</span>}
                         </>
                       )

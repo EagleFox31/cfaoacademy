@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   changementsCorrection, correctionValide, corrigerAppel, deposerJustificatif, DELAI_ENVOI_AUTO,
-  enregistrerAppel, envoiAutoPossible, envoiImmediatPossible, garderSaisie, jourLong, lireAppel, lireSaisie,
-  messageApresEnvoiAuto, oublierSaisie, ouvertureAppel, retirerJustificatif, saisieUtile, SUSPENSION, suspensionApresEchec,
+  enregistrerAppel, envoiAutoPossible, envoiImmediatPossible, garderSaisie, lireAppel, lireSaisie,
+  messageApresEnvoiAuto, oublierSaisie, attendreEnvois, suivreEnvoi, ouvertureAppel, retirerJustificatif, saisieUtile, SUSPENSION, suspensionApresEchec,
   tousPresents, validerAppel, vueAppel,
 } from '../utils/appelQuotidien'
 
@@ -32,6 +32,8 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   const [message, setMessage] = useState(null)
   const [envoi, setEnvoi] = useState(false)
   const [envoiAuto, setEnvoiAuto] = useState(false)
+  // Envoi automatique retenu (confirmation ouverte : les choix partent avec la validation).
+  const [pause, setPause] = useState(false)
   const [suspendu, setSuspendu] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [edition, setEdition] = useState(false)
@@ -73,7 +75,9 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     setCorrection({})
     setMotif('')
     setSuspendu(false)
-    lireAppel(session, jour)
+    // Un envoi parti au depart de ce jour (retour rapide) passe d'abord.
+    attendreEnvois(session, jour)
+      .then(() => lireAppel(session, jour))
       .then(a => {
         if (!actif) return
         setAppel(a)
@@ -183,8 +187,8 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     }
   }
 
-  const retirerJustif = async (id, nom) => {
-    if (!window.confirm(`Retirer le justificatif de ${nom} ?`)) return
+  // Sans confirmation : l'ecran qui appelle la demande (dialogue ou `window.confirm`).
+  const retirerJustif = async id => {
     setJustifEnCours(id)
     setMessage(null)
     const ici = surCeJour()
@@ -204,7 +208,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   // pendant la requete restent en attente (sur l'ecran et sur l'appareil).
   const envoyer = async ici => {
     if (!nbEnAttente) return appel
-    const a = await enregistrerAppel(session, jour, appel.revision, enAttente)
+    const a = await suivreEnvoi(session, jour, enregistrerAppel(session, jour, appel.revision, enAttente))
     if (ici()) {
       setAppel(a)
       changerSaisie(s => saisieUtile(a, s))
@@ -213,11 +217,11 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
       const reste = saisieUtile(a, lireSaisie(session, jour))
       garderSaisie(session, jour, reste)
       if (Object.keys(reste).length) {
-        enregistrerAppel(session, jour, a.revision, reste, { keepalive: true })
+        suivreEnvoi(session, jour, enregistrerAppel(session, jour, a.revision, reste, { keepalive: true })
           .then(b => {
             garderSaisie(session, jour, saisieUtile(b, lireSaisie(session, jour)))
             prevenir()
-          })
+          }))
           .catch(() => {})
       }
     } else {
@@ -260,7 +264,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   const auto = useRef(null)
   auto.current = enregistrerSeul
   const conditions = {
-    enAttente: nbEnAttente, envoi: envoi || envoiAuto, justif: justifEnCours !== null, lecture, edition, suspendu,
+    enAttente: nbEnAttente, envoi: envoi || envoiAuto || pause, justif: justifEnCours !== null, lecture, edition, suspendu,
   }
   const autoPossible = envoiAutoPossible(conditions)
   useEffect(() => {
@@ -287,11 +291,11 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   const depart = useRef(null)
   depart.current = immediat && appel ? keepalive => {
     depart.current = null
-    enregistrerAppel(session, jour, appel.revision, enAttente, { keepalive })
+    suivreEnvoi(session, jour, enregistrerAppel(session, jour, appel.revision, enAttente, { keepalive })
       .then(a => {
         garderSaisie(session, jour, saisieUtile(a, lireSaisie(session, jour)))
         prevenir()
-      })
+      }))
       .catch(() => {})
   } : null
   useEffect(() => {
@@ -307,8 +311,8 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     }
   }, [])
 
+  // Sans confirmation, comme `retirerJustif` : l'ecran la demande (texte : `confirmationValider`).
   const valider = async () => {
-    if (!window.confirm(`Valider l’appel du ${jourLong(jour)} ? Il ne pourra plus être modifié.`)) return
     setEnvoi(true)
     const ici = surCeJour()
     try {
@@ -348,5 +352,9 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     choisir, marquerTousPresents, enregistrer, valider,
     ouvrirCorrection, fermerCorrection, setMotif, enregistrerCorrection,
     justifier, retirerJustif,
+    // Apres un echec de lecture : « Reessayer ».
+    relire: () => setRelu(r => r + 1),
+    // Pendant une confirmation : pas d'envoi automatique concurrent.
+    suspendreEnvoiAuto: setPause,
   }
 }

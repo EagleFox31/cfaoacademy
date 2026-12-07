@@ -5,6 +5,7 @@ import {
   deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie,
   ETATS_APPEL, jourDAppel, jourLong, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
+  attendreEnvois, suivreEnvoi, confirmationRetirer, confirmationValider,
   choixDe, envoiAutoPossible, STATUTS_SAISIS, initiales, resumeBlocAppel,
   envoiImmediatPossible, messageApresEnvoiAuto, ouvertureAppel, SUSPENSION, suspensionApresEchec,
 } from './appelQuotidien'
@@ -384,5 +385,40 @@ describe('resumeBlocAppel : en-tête du bloc « L’appel » de la page du jour'
     expect(initiales('Kouassi Ama')).toBe('KA')
     expect(initiales('Essomba Jean-Pierre')).toBe('EJ')
     expect(initiales('')).toBe('')
+  })
+})
+
+describe('envois partis au depart d’une page : la relecture les attend', () => {
+  it('attend tous les envois du jour, reussis ou non, et seulement ceux-la', async () => {
+    const ordre = []
+    let finir, echouer
+    suivreEnvoi('7', '2026-11-24', new Promise(r => { finir = r })).catch(() => {})
+    suivreEnvoi('7', '2026-11-24', new Promise((_, r) => { echouer = r })).catch(() => {})
+    const attente = attendreEnvois('7', '2026-11-24').then(() => ordre.push('relu'))
+    await attendreEnvois('7', '2026-11-25').then(() => ordre.push('autre jour'))
+    finir()
+    await Promise.resolve()
+    expect(ordre).toEqual(['autre jour'])
+    echouer(new Error('reseau'))
+    await attente
+    expect(ordre).toEqual(['autre jour', 'relu'])
+    await attendreEnvois('7', '2026-11-24')
+  })
+  it('un envoi suivi pendant l’attente est attendu lui aussi', async () => {
+    let premier, second
+    suivreEnvoi('8', '2026-11-24', new Promise(r => { premier = r }))
+    let fini = false
+    const attente = attendreEnvois('8', '2026-11-24').then(() => { fini = true })
+    suivreEnvoi('8', '2026-11-24', new Promise(r => { second = r }))
+    premier()
+    await new Promise(r => setTimeout(r, 0))
+    expect(fini).toBe(false)
+    second()
+    await attente
+    expect(fini).toBe(true)
+  })
+  it('textes de confirmation', () => {
+    expect(confirmationRetirer('Diallo Ibou')).toBe('Le justificatif de Diallo Ibou sera retiré de l’appel.')
+    expect(confirmationValider('2026-11-24')).toBe('L’appel du mardi 24 novembre 2026 sera figé : il ne se modifiera plus qu’en correction, avec un motif.')
   })
 })

@@ -46,7 +46,19 @@ Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/s
 | `--crm-ok` / `--crm-ok-fond` | `#147a41` / `#E6F6EC` | « Terminé » : vert assombri, car `#1aab5b` de la colorimétrie du portail ne fait que 2,6:1 sur ce fond (4,8:1 ici) |
 | `--crm-cours` / `--crm-cours-fond` / `--crm-cours-point` | `#8A4700` / `#FFF1E0` / `#e67e00` | « En cours » (décision du 03/12/2026) |
 | `--crm-ko` | `#8A0010` | Texte d'erreur sur `--red-soft` (8,4:1) |
-| `--crm-reflet` | `#F7F7F9` | Reflet animé des squelettes |
+| `--crm-ko-fond` / `--crm-ko-bord` | `#FDECEE` / `#F2C4C9` | Fond d'un « Absent » de l'appel, survol d'une suppression ; bord de la pastille d'erreur |
+| `--crm-reflet` | `#F7F7F9` | Reflet animé des squelettes ; fond des bandeaux et messages d'information |
+| `--crm-segment` | `#F1F2F6` | Fond des choix segmentés (appel, échelles), des initiales, des icônes au survol |
+| `--crm-filet` | `#F0F0F2` | Filet des lignes de l'appel et des bandeaux d'information |
+| `--crm-ici` / `--crm-ici-fort` | `#F4F5F9` / `#ECEDF3` | Ligne courante (étape, jour, sommaire) ; la même au survol et au focus, sur toutes les pages |
+| `--crm-trait` | `#E6E7EC` | Traits de séparation (carte de contexte, frise des étapes, sommaire) |
+| `--crm-icone` | `#4A4F63` | Contour des pastilles d'icône |
+| `--crm-tirets` / `--crm-tirets-fort` | `#C9CCD8` / `#9A9EB0` | Cadres en tirets (zones d'ajout) ; leur survol |
+| `--crm-bord-fort` | `#8A8E9C` | Bords qui doivent se voir (≥ 3:1) : pastilles d'étape, champs d'objectif, poignées |
+| `--crm-inactif` | `#B4B7C2` | Icône d'un bouton indisponible |
+| `--crm-voile` / `--crm-voile-sombre` | `rgba(255,255,255,.88)` / `rgba(26,31,60,.78)` | Étiquettes posées sur une photo, clair ou sombre |
+| `--crm-haut-collant` (sur `<html>`) | mesurée | Hauteur de la bande collante du module : décale l'en-tête du tableau et le défilement vers un focus |
+| `--crp-entete-h`, `--crm-entete-tableau` (sur `<html>`) | mesurées | En-tête collant d'un compte rendu, du tableau de la liste : ajoutés au `scroll-padding-top` |
 
 ```css
 :root {

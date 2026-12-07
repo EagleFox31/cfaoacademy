@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
+import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import useJoursAppel, { sessionDAppel } from '../hooks/useJoursAppel'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
+import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
 import SommaireJournees from '../components/cr/SommaireJournees'
 import BlocAppel from '../components/cr/BlocAppel'
@@ -96,6 +98,7 @@ export default function EtapeJour() {
 
   const h1 = useRef(null)
   useEffect(() => { if (pret && jour) h1.current?.focus() }, [pret, n])
+  useFocusDeRepli(h1)
 
   // Dernier jour, « Étape suivante » : l'etape 4 est atteinte, puis on y va.
   const [suivante, setSuivante] = useState(false)
@@ -160,10 +163,11 @@ export default function EtapeJour() {
 
   return (
     <CadreModule fil={fil} className="cre crj">
-      <AlertesCompteRendu cr={cr} />
+      <AlertesCompteRendu cr={cr} module />
       <LectureSeule.Provider value={lectureSeule}>
         <div className="cre-cols">
-          <section className="crm-carte cre-carte" aria-labelledby="crj-titre" aria-busy={!charge}>
+          <section className="crm-carte cre-carte" aria-labelledby="crj-titre">
+            <AnnonceChargement enCours={!charge} texte="Chargement de la journée…" />
             <div className="cre-entete">
               <h1 id="crj-titre" ref={h1} tabIndex={-1}>{charge ? titreJour(n, total, jour.date) : nomJour}</h1>
               {charge && <BadgeStatut statut={BADGE_JOUR[jour.statut]}>{LIBELLE_JOUR[jour.statut]}</BadgeStatut>}
@@ -172,8 +176,7 @@ export default function EtapeJour() {
             </div>
 
             {!charge ? (
-              <div className="crp-attente" role="status">
-                <span className="crm-vh">Chargement de la journée…</span>
+              <div className="crp-attente">
                 {[0, 1, 2].map(i => <span key={i} className="crm-squelette" />)}
               </div>
             ) : (
@@ -190,7 +193,7 @@ export default function EtapeJour() {
                     </button>
                   </div>
                 ) : (
-                  <p className="cre-texte" role="status">
+                  <p className="cre-texte">
                     {joursAppel === undefined ? 'Chargement de l’appel…' : 'Pas d’appel prévu ce jour pour cette session.'}
                   </p>
                 ))}

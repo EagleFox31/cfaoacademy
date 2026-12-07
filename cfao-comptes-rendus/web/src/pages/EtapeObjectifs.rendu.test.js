@@ -87,7 +87,7 @@ describe('etape 2 · les objectifs : rendu', () => {
 
   it('en chargement : squelette, pas de lignes', () => {
     const html = rendre({ ouvert: false })
-    expect(html).toContain('Chargement du compte rendu')
+    expect(html).toContain('class="crp-attente"')
     expect(html).not.toContain('cro-saisie')
   })
 

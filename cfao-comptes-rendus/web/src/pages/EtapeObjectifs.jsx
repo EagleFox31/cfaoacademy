@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
+import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
+import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
 import AlertesCompteRendu from '../components/cr/AlertesCompteRendu'
 import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
@@ -84,6 +86,7 @@ export default function EtapeObjectifs() {
 
   const h1 = useRef(null)
   useEffect(() => { if (ouvert) h1.current?.focus() }, [ouvert])
+  useFocusDeRepli(h1)
 
   // L'editeur garde ses lignes vides le temps de la saisie ; le brouillon
   // ne recoit que les lignes remplies, dans son format.
@@ -177,20 +180,20 @@ export default function EtapeObjectifs() {
 
   return (
     <CadreModule fil={fil} className="cre">
-      <AlertesCompteRendu cr={cr} />
+      <AlertesCompteRendu cr={cr} module />
       <LectureSeule.Provider value={lectureSeule}>
         <div className="cre-cols">
-          <section className="crm-carte cre-carte" aria-labelledby="cre-titre" aria-busy={!ouvert}>
+          <section className="crm-carte cre-carte" aria-labelledby="cre-titre">
+            <AnnonceChargement enCours={!ouvert} texte="Chargement du compte rendu…" />
             <div className="cre-entete">
-              <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 2 sur 5 · Les objectifs</h1>
+              <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 2 sur {etapes.length} · {etape.titre}</h1>
               {ouvert && <BadgeStatut statut={BADGE_ETAPE[etape.statut] || 'a_rediger'}>{etape.libelle}</BadgeStatut>}
               <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>
               <AnnonceEnregistrement saisieA={saisieA} enregistreA={enregistreA} />
             </div>
 
             {!ouvert || !elements ? (
-              <div className="crp-attente" role="status">
-                <span className="crm-vh">Chargement du compte rendu…</span>
+              <div className="crp-attente">
                 {[0, 1, 2].map(i => <span key={i} className="crm-squelette" />)}
               </div>
             ) : (
@@ -323,7 +326,7 @@ export default function EtapeObjectifs() {
               <Link className="crm-btn crm-btn--p" to={pageCr}>Revenir à {code}</Link>
               {ouvert && (!lectureSeule || etapes[2].disponible) && (
                 <Link className="crm-btn crm-btn--s cre-suivante" to={versEtape(id, 3)} state={{ depuis }}
-                  onClick={allerALaSuivante} aria-label="Étape suivante : les journées">
+                  onClick={allerALaSuivante} aria-label={`Étape suivante : ${etapes[2].court}`}>
                   Étape suivante <span aria-hidden="true">›</span></Link>
               )}
             </div>

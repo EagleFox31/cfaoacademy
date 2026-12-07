@@ -29,7 +29,8 @@ function etat({ appel = { etat: 'en_cours', peutFaire: true, revision: 1, inscri
   }
 }
 const rendu = a => renderToStaticMarkup(h(VueBlocAppel, { a, session: '7', jour: '2026-11-24' }))
-const texte = a => rendu(a).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+// La confirmation fermee (`<dialog>` sans `open`) ne s'affiche pas : son texte est ecarte.
+const texte = a => rendu(a).replace(/<dialog[^>]*>[\s\S]*?<\/dialog>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('bloc « L’appel » de la page du jour', () => {
   it('en chargement : le titre et un message d’attente', () => {
@@ -105,5 +106,21 @@ describe('bloc « L’appel » de la page du jour', () => {
   it('l’indication d’envoi reste hors de la zone annoncée', () => {
     const html = rendu(etat({ saisie: { 2: 'absent' } }))
     expect(html).toMatch(/<span aria-live="polite">[^<]*<\/span><span class="cra-envoi">/)
+  })
+  it('echec de lecture : « Réessayer » dans l’alerte', () => {
+    const html = rendu(etat({ appel: null, erreur: 'Le service ne répond pas.' }))
+    expect(html).toMatch(/class="cra-message cra-message--erreur" role="alert">Le service ne répond pas\.<button[^>]*>Réessayer</)
+  })
+  it('pendant un envoi : choix inactifs sans perdre le focus (aria-disabled), un seul ancien choix desactive', () => {
+    const html = rendu(etat({ envoi: true }))
+    expect(html).toContain('aria-disabled="true"')
+    expect(html).not.toMatch(/type="radio"[^>]*disabled=""[^>]*value="present"/)
+  })
+  it('classes du module, sans bouton rouge ni styles de l’assistant', () => {
+    const html = rendu(etat({ saisie: { 2: 'absent' } }))
+    expect(html).not.toContain('cr-appel')
+    // Le rouge reste au pied de la page (et a l'action du dialogue de confirmation).
+    expect(html.replace(/<dialog[\s\S]*<\/dialog>/, '')).not.toContain('crm-btn--p')
+    expect(html).toContain('role="alertdialog"')
   })
 })

@@ -130,13 +130,13 @@ describe('etape 3 · la page d’un jour : rendu', () => {
 
   it('sans rang, l’appel pas encore lu : on attend (squelette)', () => {
     const html = rendre({ n: null, appelLu: false })
-    expect(html).toContain('Chargement de la journée')
+    expect(html).toContain('class="crp-attente"')
     expect(html).not.toContain('crj-ta')
   })
 
   it('en chargement : squelette, pas de textes', () => {
     const html = rendre({ ouvert: false })
-    expect(html).toContain('Chargement de la journée')
+    expect(html).toContain('class="crp-attente"')
     expect(html).not.toContain('crj-ta')
   })
 

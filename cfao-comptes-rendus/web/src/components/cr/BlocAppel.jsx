@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import useAppelDuJour from '../../hooks/useAppelDuJour'
 import BadgeStatut from './BadgeStatut'
+import Confirmer from './Confirmer'
 import {
-  adresseJustificatif, choixDe, correctionValide, initiales, LIBELLE_SEGMENT, libelleHistorique,
+  adresseJustificatif, choixDe, confirmationRetirer, confirmationValider, correctionValide, initiales, LIBELLE_SEGMENT, libelleHistorique,
   peutJustifier, resumeBlocAppel,
 } from '../../utils/appelQuotidien'
-import '../../styles/appel.css'
 
 const heure = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 const SEGMENT = { present: 'p', retard: 'r', absent: 'a', absent_excuse: 'a' }
@@ -16,7 +16,9 @@ const SEGMENT = { present: 'p', retard: 'r', absent: 'a', absent_excuse: 'a' }
  * stagiaire avec trois segments. Replie a l'ouverture quand l'appel est
  * complet (« Modifier l'appel »). Les choix partent seuls ; « Valider
  * l'appel », la correction d'un appel valide et les justificatifs restent
- * des gestes du formateur. En consultation, les statuts se lisent.
+ * des gestes du formateur (valider et retirer un justificatif passent par une
+ * confirmation). En consultation, les statuts se lisent. Le focus d'un bouton
+ * qui disparait est rendu par `useFocusDeRepli` (page).
  */
 export default function BlocAppel({ session, jour, onEnregistre }) {
   const a = useAppelDuJour({ session, jour, onEnregistre })
@@ -29,18 +31,33 @@ export function VueBlocAppel({ a, session, jour }) {
     appel, erreur, message, envoi, envoiAuto, suspendu, valide, lecture, edition, choixOuverts, peutCorriger,
     vue, enregistres, nbEnAttente, changements, lignesChangees, motif, justifEnCours, occupe, peutValider,
     choisir, marquerTousPresents, valider, ouvrirCorrection, fermerCorrection, setMotif,
-    enregistrerCorrection, justifier, retirerJustif, enregistrer,
+    enregistrerCorrection, justifier, retirerJustif, enregistrer, relire, suspendreEnvoiAuto,
   } = a
   // Le compte suit les choix a l'ecran ; le badge, l'appel enregistre (comme celui du jour).
   const resume = resumeBlocAppel(vue.inscrits)
   const badge = resumeBlocAppel(appel?.inscrits)
-  // Un bouton qui disparait apres son geste (une fois l'envoi fini et l'ecran
-  // redessine) rend le focus au titre du bloc ; s'il reste, le focus y reste.
-  const titre = useRef(null)
-  const puisTitre = geste => async e => {
-    const bouton = e.currentTarget
-    await geste()
-    setTimeout(() => { if (!bouton.isConnected) titre.current?.focus() }, 0)
+  // Geste a confirmer : { geste: 'valider' } ou { geste: 'retirer', id, nom } ;
+  // `retour` : le bouton qui a ouvert la confirmation (il reprend le focus).
+  const [demande, setDemande] = useState(null)
+  const retour = useRef(null)
+  const demander = d => e => { retour.current = e.currentTarget; setDemande(d) }
+  // Confirmation ouverte : l'envoi automatique attend (sinon il croiserait la validation).
+  useEffect(() => { suspendreEnvoiAuto?.(Boolean(demande)) }, [demande, suspendreEnvoiAuto])
+  // Justificatif retire : le focus va au champ « Joindre » de la meme ligne, une fois actif.
+  const [focusFichier, setFocusFichier] = useState(null)
+  useEffect(() => {
+    if (focusFichier === null || justifEnCours !== null) return
+    document.getElementById(`cra-fichier-${jour}-${focusFichier}`)?.focus()
+    setFocusFichier(null)
+  }, [focusFichier, justifEnCours, jour])
+  const confirmer = () => {
+    const d = demande
+    setDemande(null)
+    // Apres la fermeture (le focus revenu au bouton), le geste part.
+    setTimeout(() => {
+      if (d.geste === 'valider') valider()
+      else retirerJustif(d.id).then(() => setFocusFichier(d.id))
+    }, 0)
   }
   // Replie ou non : decide a l'arrivee de l'appel (complet = replie), puis laisse au formateur.
   const [replie, setReplie] = useState(appel ? resume.complet : null)
@@ -53,13 +70,13 @@ export function VueBlocAppel({ a, session, jour }) {
   return (
     <section className="cre-bloc cra" aria-labelledby="cra-titre">
       <div className="cre-bh">
-        <h2 id="cra-titre" ref={titre} tabIndex={-1}>L’appel</h2>
+        <h2 id="cra-titre" tabIndex={-1}>L’appel</h2>
         {appel && <BadgeStatut statut={badge.statut}>{badge.libelle}</BadgeStatut>}
         {appel && vue.inscrits.length > 0 && (
           <span className="cre-pousse cra-actions">
             {!ferme && !lecture && vue.restants > 0 && (
               <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi}
-                onClick={puisTitre(marquerTousPresents)}>
+                onClick={marquerTousPresents}>
                 Tous présents
               </button>
             )}
@@ -73,8 +90,15 @@ export function VueBlocAppel({ a, session, jour }) {
         )}
       </div>
 
-      {erreur && <p className="cr-appel-message cr-appel-message--erreur" role="alert">{erreur}</p>}
-      {!erreur && !appel && <p className="cre-texte" role="status">Chargement de l’appel…</p>}
+      {erreur && (
+        <p className="cra-message cra-message--erreur" role="alert">
+          {erreur}
+          <button type="button" className="crm-btn crm-btn--s crm-btn--sm cra-reessayer" onClick={relire}>
+            Réessayer
+          </button>
+        </p>
+      )}
+      {!erreur && !appel && <p className="cre-texte">Chargement de l’appel…</p>}
 
       {appel && (
         <p className="cre-texte cra-compte">
@@ -94,12 +118,12 @@ export function VueBlocAppel({ a, session, jour }) {
         </p>
       )}
       {message && (
-        <p className={`cr-appel-message cr-appel-message--${message.ton}`}
+        <p className={`cra-message cra-message--${message.ton}`}
           role={message.ton === 'erreur' ? 'alert' : 'status'}>
           {message.texte}
           {(message.ton === 'erreur' || suspendu) && nbEnAttente > 0 && !lecture && !edition && (
             <button type="button" className="crm-btn crm-btn--s crm-btn--sm cra-reessayer" disabled={occupe}
-              onClick={puisTitre(enregistrer)}>
+              onClick={enregistrer}>
               Enregistrer maintenant
             </button>
           )}
@@ -127,7 +151,7 @@ export function VueBlocAppel({ a, session, jour }) {
                       {choixDe(i.statut).map(s => (
                         <label key={s.cle} className={`cra-o-${SEGMENT[s.cle]}`}>
                           <input type="radio" name={`cra-${jour}-${i.id}`} value={s.cle}
-                            checked={i.statut === s.cle} disabled={envoi || s.ancien}
+                            checked={i.statut === s.cle} disabled={s.ancien} aria-disabled={envoi || undefined}
                             onChange={() => choisir(i.id, s.cle)} />
                           <span>{LIBELLE_SEGMENT[s.cle]}</span>
                         </label>
@@ -140,10 +164,10 @@ export function VueBlocAppel({ a, session, jour }) {
                   )}
                 </fieldset>
                 {justifiable && (justif || appel.peutFaire) && (
-                  <div className="cr-appel-justif cra-justif">
+                  <div className="cra-justif">
                     {justif ? (
                       <>
-                        <a className="cr-appel-justif-lien" target="_blank" rel="noreferrer"
+                        <a className="cra-justif-lien" target="_blank" rel="noreferrer"
                           href={adresseJustificatif(session, jour, i.id, justif.le)}>
                           Voir le justificatif
                         </a>
@@ -151,10 +175,10 @@ export function VueBlocAppel({ a, session, jour }) {
                       </>
                     ) : <small>Aucun justificatif</small>}
                     {appel.peutFaire && (
-                      <span className="cr-appel-justif-actions">
+                      <span className="cra-justif-actions">
                         <label className={`crm-btn crm-btn--s crm-btn--sm${charge ? ' cra-inactif' : ''}`}>
                           {charge ? 'Envoi…' : justif ? 'Remplacer' : 'Joindre un justificatif'}
-                          <input type="file" accept="image/*" className="cr-appel-fichier"
+                          <input type="file" accept="image/*" className="cra-fichier" id={`cra-fichier-${jour}-${i.id}`}
                             disabled={charge || envoi}
                             aria-label={`${justif ? 'Remplacer' : 'Joindre'} le justificatif de ${nom}`}
                             onChange={e => {
@@ -165,7 +189,7 @@ export function VueBlocAppel({ a, session, jour }) {
                         </label>
                         {justif && (
                           <button type="button" className="crm-btn crm-btn--s crm-btn--sm"
-                            disabled={charge || envoi} onClick={() => retirerJustif(i.id, nom)}>
+                            disabled={charge || envoi} onClick={demander({ geste: 'retirer', id: i.id, nom })}>
                             Retirer
                           </button>
                         )}
@@ -180,7 +204,7 @@ export function VueBlocAppel({ a, session, jour }) {
       )}
 
       {appel && edition && (
-        <div className="cr-appel-correction cra-correction">
+        <div className="cra-correction">
           <label htmlFor={`cra-motif-${jour}`}><strong>Motif de la correction</strong></label>
           <textarea id={`cra-motif-${jour}`} rows={2} maxLength={500} value={motif}
             placeholder="Pourquoi corriger cet appel ? (obligatoire)"
@@ -191,11 +215,11 @@ export function VueBlocAppel({ a, session, jour }) {
               : 'Choisissez le nouveau statut des stagiaires concernés.'}
           </small>
           <div className="cra-pied">
-            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={puisTitre(fermerCorrection)}>
+            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={fermerCorrection}>
               Annuler
             </button>
-            <button type="button" className="crm-btn crm-btn--p crm-btn--sm"
-              disabled={envoi || !correctionValide(changements, motif)} onClick={puisTitre(enregistrerCorrection)}>
+            <button type="button" className="crm-btn crm-btn--s crm-btn--sm"
+              disabled={envoi || !correctionValide(changements, motif)} onClick={enregistrerCorrection}>
               Enregistrer la correction
             </button>
           </div>
@@ -205,7 +229,7 @@ export function VueBlocAppel({ a, session, jour }) {
       {appel && !ferme && !edition && (peutCorriger || !lecture) && vue.inscrits.length > 0 && (
         <div className="cra-pied">
           {peutCorriger ? (
-            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={puisTitre(ouvrirCorrection)}>
+            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={ouvrirCorrection}>
               Corriger l’appel
             </button>
           ) : (
@@ -215,7 +239,8 @@ export function VueBlocAppel({ a, session, jour }) {
                   : vue.restants ? 'Chaque stagiaire doit avoir un statut pour valider.'
                     : 'Valider fige l’appel ; il se corrige ensuite avec un motif.'}
               </small>
-              <button type="button" className="crm-btn crm-btn--p crm-btn--sm" disabled={!peutValider} onClick={puisTitre(valider)}>
+              <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={!peutValider}
+                onClick={demander({ geste: 'valider' })}>
                 Valider l’appel
               </button>
             </>
@@ -224,7 +249,7 @@ export function VueBlocAppel({ a, session, jour }) {
       )}
 
       {appel?.historique?.length > 0 && (
-        <details className="cr-appel-historique cra-historique">
+        <details className="cra-historique">
           <summary>Historique ({appel.historique.length})</summary>
           <ul>
             {appel.historique.map((h, n) => (
@@ -236,6 +261,16 @@ export function VueBlocAppel({ a, session, jour }) {
           </ul>
         </details>
       )}
+
+      <Confirmer ouvert={Boolean(demande)} retour={retour} onAnnuler={() => setDemande(null)} onConfirmer={confirmer}
+        enCours={envoiAuto} actionEnCours="Enregistrement des choix…"
+        {...(demande?.geste === 'retirer' ? {
+          titre: 'Retirer le justificatif ?', action: 'Retirer',
+          texte: confirmationRetirer(demande.nom),
+        } : {
+          titre: 'Valider l’appel ?', action: 'Valider l’appel',
+          texte: confirmationValider(jour),
+        })} />
     </section>
   )
 }
