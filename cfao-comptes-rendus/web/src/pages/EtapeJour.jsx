@@ -182,6 +182,18 @@ export default function EtapeJour() {
                   <BlocAppel key={appel.jour} session={sessionDAppel(b)} jour={appel.jour}
                     onEnregistre={() => setRelance(r => r + 1)} />
                 )}
+                {charge && referentiel && !appel && (joursAppel === null ? (
+                  <div className="cre-bloc crj-veille" role="alert">
+                    <p className="cre-texte">L’appel n’a pas pu être lu. Les textes et les photos restent modifiables.</p>
+                    <button type="button" className="crm-btn crm-btn--s crm-btn--sm" onClick={() => setRelance(r => r + 1)}>
+                      Réessayer
+                    </button>
+                  </div>
+                ) : (
+                  <p className="cre-texte" role="status">
+                    {joursAppel === undefined ? 'Chargement de l’appel…' : 'Pas d’appel prévu ce jour pour cette session.'}
+                  </p>
+                ))}
 
                 {reprendre && (
                   <div className="cre-bloc crj-veille">

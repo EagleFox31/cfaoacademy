@@ -140,6 +140,33 @@ describe('etape 3 · la page d’un jour : rendu', () => {
     expect(html).not.toContain('crj-ta')
   })
 
+  it('appel en cours de lecture : un message d’attente, les textes restent là', () => {
+    const html = rendre({ appelLu: false })
+    expect(html).toContain('Chargement de l’appel…')
+    expect(html).not.toContain('data-appel')
+    expect(zones(html)).toHaveLength(3)
+  })
+
+  it('lecture de l’appel en échec : le motif et « Réessayer », les textes restent modifiables', () => {
+    const html = rendre({ joursAppel: null })
+    expect(html).toMatch(/role="alert"[^>]*>.*L’appel n’a pas pu être lu/s)
+    expect(html).toContain('Réessayer')
+    expect(html).not.toContain('data-appel')
+    expect(zones(html)).toHaveLength(3)
+  })
+
+  it('jour absent de l’appel de la session : dit qu’aucun appel n’est prévu', () => {
+    const html = rendre({ joursAppel: APPELS.slice(0, 1) })
+    expect(html).toContain('Pas d’appel prévu ce jour')
+    expect(html).not.toContain('data-appel')
+  })
+
+  it('saisie libre : aucun message d’appel', () => {
+    const html = rendre({ brouillon: { manuel: true }, joursAppel: null })
+    expect(html).not.toContain('L’appel n’a pas pu être lu')
+    expect(html).not.toContain('Chargement de l’appel')
+  })
+
   it('compte rendu introuvable : le motif et le retour, pas de squelette sans fin', () => {
     const html = rendre({ ouvert: false, erreurOuverture: 'Compte rendu introuvable.' })
     expect(html).toContain('Compte rendu introuvable.')
