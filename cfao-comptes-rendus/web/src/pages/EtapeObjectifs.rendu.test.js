@@ -44,7 +44,7 @@ describe('etape 2 · les objectifs : rendu', () => {
     expect(html).toContain('Décaler en sous-point : Mesurer')
     expect(html).toContain('Ajouter un objectif')
     expect(html).toContain(`Ajouter des photos (${MAX_PHOTOS} encore possibles)`)
-    expect(html).toContain('href="/portail/compte-rendu/nouveau?session=42&amp;etape=3"')
+    expect(html).toContain('href="/compte-rendu/42/jour"')
     expect(html).toContain('Revenir à SES-01')
   })
 

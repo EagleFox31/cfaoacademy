@@ -667,3 +667,35 @@ a.cre-pastille--fait:hover { border-color: var(--crm-ok); color: var(--paper); }
   .cra-seg { justify-self: start; }
   .cra-justif { margin-left: 0; }
 }
+
+/* Page d'un jour (etape 3, maquette Jour) */
+.crj-ta { width: 100%; min-height: 110px; box-sizing: border-box; border: 1px solid #6B6F82; border-radius: 10px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--paper); resize: vertical; }
+.crj-ta:hover { border-color: var(--navy); }
+.crj-ta:focus { border-color: var(--navy); outline: 0; box-shadow: 0 0 0 1px var(--navy); }
+.crj-ta[readonly] { background: var(--crm-reflet); resize: none; }
+.crj-compte { font-variant-numeric: tabular-nums; }
+.crj-compte--hors { color: var(--crm-cours); font-weight: 600; }
+.crj-alerte { margin: 0; font-size: 13px; color: var(--crm-cours); }
+.crm .crj-veille { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; }
+.crj-veille .cre-texte { flex: 1 1 240px; }
+.crj-som { border-top: 1px solid var(--rule); }
+.crj-som-h { padding: 16px 20px 10px; border-bottom: 1px solid var(--rule); }
+.crj-som-h h2 { font-size: 18px; margin: 0; color: var(--navy); }
+.crj-som-c { margin: 4px 0 0; font-size: 13px; color: var(--crm-texte-2); }
+.crj-som-l { position: relative; list-style: none; margin: 0; padding: 8px 12px; }
+.crj-som-l::before { content: ""; position: absolute; left: 31px; top: 26px; bottom: 26px; width: 2px; border-radius: 1px; background: #E2E3E8; }
+.crj-som-l li { position: relative; }
+.crj-som-i { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 38px; padding: 4px 10px 4px 8px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--navy); text-decoration: none; }
+a.crj-som-i:hover { background: var(--crm-survol); }
+.crj-som-i[aria-current="page"] { background: var(--crm-ici); }
+a.crj-som-i[aria-current="page"]:hover { background: var(--crm-ici-fort); }
+.crj-som-i:focus-visible { outline: 3px solid var(--navy); outline-offset: -3px; }
+.crj-som-i--a-faire, .crj-som-i--off { color: #6B6F82; font-weight: 500; }
+.crj-som-n { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 7px; box-sizing: border-box; background: var(--paper); font: 600 12px/1 "Space Grotesk", sans-serif; }
+.crj-som-n--ok { background: var(--crm-ok-fond); color: var(--crm-ok); }
+.crj-som-n--cours { border: 1.5px dashed var(--crm-cours-point); color: var(--crm-cours); }
+.crj-som-n--vide { border: 1.5px dashed #8A8E9C; color: var(--crm-texte-2); }
+.crj-som-i[aria-current="page"] .crj-som-n { box-shadow: 0 0 0 2px var(--crm-ici), 0 0 0 4px var(--navy); }
+.crj-som-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crj-som-e { font: 500 12px/1 "Space Grotesk", sans-serif; color: var(--crm-texte-2); white-space: nowrap; }
+.crj-som-i--en-cours .crj-som-e { color: var(--crm-cours); font-weight: 600; }

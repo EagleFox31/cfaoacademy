@@ -124,14 +124,15 @@ export function modifiesDepuisOrigine(b) {
  * plus `MAX_PHOTOS` ; `ecartees` sont les neuves qui n'ont plus de place,
  * dont l'apercu est a liberer.
  */
-export function fusionPhotos(actuelles = [], neuves = []) {
-  const places = Math.max(0, MAX_PHOTOS - actuelles.length)
+export function fusionPhotos(actuelles = [], neuves = [], max = MAX_PHOTOS) {
+  const places = Math.max(0, max - actuelles.length)
   return { photos: [...actuelles, ...neuves.slice(0, places)], ecartees: neuves.slice(places) }
 }
 
-/** Les photos des objectifs apres un ajout, au plus `MAX_PHOTOS`. */
-export function photosApresAjout(actuelles = [], fichiers, creerApercu = f => URL.createObjectURL(f), maintenant = Date.now()) {
-  const places = MAX_PHOTOS - actuelles.length
+/** Les photos apres un ajout, au plus `max` (objectifs : `MAX_PHOTOS`). */
+export function photosApresAjout(actuelles = [], fichiers, creerApercu = f => URL.createObjectURL(f), maintenant = Date.now(),
+  max = MAX_PHOTOS) {
+  const places = max - actuelles.length
   if (places <= 0) return actuelles
   const neuves = Array.from(fichiers || []).filter(f => f?.type?.startsWith('image/')).slice(0, places)
     .map((f, i) => ({ id: `${maintenant}-${i}`, nom: f.name, apercu: creerApercu(f), legende: '' }))

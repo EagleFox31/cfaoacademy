@@ -29,11 +29,46 @@ export function libelleJour(n, iso) {
  */
 export function journeesDe(b, session, joursAppel = null) {
   const jours = joursDeSession(session).map(({ index: n, date }) => ({
-    n, libelle: libelleJour(n, date), ...statutJour(b, jourDAppel(joursAppel, n) || null, n), courant: false,
+    n, date, libelle: libelleJour(n, date), ...statutJour(b, jourDAppel(joursAppel, n) || null, n), courant: false,
   }))
   const i = jours.findIndex(j => j.statut !== 'fait')
   if (i !== -1) jours[i].courant = true
   return jours
+}
+
+/**
+ * La page d'un jour s'ouvre quand l'etape 3 est atteinte, ou, pour une
+ * session du referentiel, des que ce jour a commence (decision du 07/12) :
+ * l'appel se fait le jour meme, avant que l'etape 2 soit finie.
+ * `aujourdhui` : date ISO (`aujourdhuiIso`).
+ */
+export const jourAccessible = (j, { etapeDisponible = false, referentiel = false, aujourdhui = '' } = {}) =>
+  etapeDisponible || (referentiel && !!j?.date && !!aujourdhui && j.date <= aujourdhui)
+
+/**
+ * Le jour a ouvrir quand on arrive aux journees sans jour precis : le jour
+ * courant (premier non termine) s'il s'ouvre, sinon le dernier qui s'ouvre
+ * (tout termine : le dernier jour) ; null si aucun.
+ */
+export function jourParDefautDe(jours, ouvert = () => true) {
+  const courant = jours.find(j => j.courant)
+  if (courant && ouvert(courant)) return courant.n
+  const ouverts = jours.filter(ouvert)
+  return ouverts.length ? ouverts[ouverts.length - 1].n : null
+}
+
+/** « Jour 2 sur 5 · mardi 24/11 » : le titre de la page d'un jour. */
+export function titreJour(n, total, iso) {
+  const l = libelleJour(n, iso)
+  return `Jour ${n} sur ${total}${l.slice(`Jour ${n}`.length)}`
+}
+
+/** « Jour 2 · 24/11 » et « mardi » a part : une ligne du sommaire des journees. */
+export function libelleCourtJour(n, iso) {
+  const [, suite] = libelleJour(n, iso).split(' · ')
+  if (!suite) return { court: `Jour ${n}`, jourSemaine: '' }
+  const [jourSemaine, date] = suite.split(' ')
+  return { court: `Jour ${n} · ${date}`, jourSemaine }
 }
 
 /** « 1 journée sur 5 terminée » */

@@ -126,7 +126,7 @@ export default function EtapeObjectifs() {
   // d'etape par le crochet), puis on y va. En consultation, le lien suffit.
   const [suivante, setSuivante] = useState(false)
   useEffect(() => {
-    if (suivante && cr.phase >= 2) naviguer(versEtape(id, 3), { state: { depuis } })
+    if (suivante && cr.phase >= 2) naviguer(versEtape(id, 3), { state: { depuis, atteinte: 2 } })
   }, [suivante, cr.phase])
   function allerALaSuivante(e) {
     if (lectureSeule || !clicSimple(e)) return

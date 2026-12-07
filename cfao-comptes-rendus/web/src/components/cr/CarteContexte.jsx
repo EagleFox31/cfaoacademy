@@ -8,9 +8,10 @@ const ETATS = { fait: 'terminée', 'en-cours': 'en cours', 'a-faire': 'pas comme
 /**
  * La carte laterale des pages d'etape : le compte rendu (repere, statut,
  * titre) et ses cinq etapes en pastilles. Une etape disponible est un lien,
- * une etape indisponible ne l'est pas.
+ * une etape indisponible ne l'est pas. `children` : ce qui suit les etapes
+ * (page d'un jour : le sommaire des journees).
  */
-export default function CarteContexte({ id, code, titre, statut, etapes, courante, depuis }) {
+export default function CarteContexte({ id, code, titre, statut, etapes, courante, depuis, children }) {
   const ici = etapes[courante]
   return (
     <aside className="crm-carte cre-ctx" aria-labelledby="cre-ctx-titre">
@@ -41,6 +42,7 @@ export default function CarteContexte({ id, code, titre, statut, etapes, courant
           })}
         </ol>
       </nav>
+      {children}
     </aside>
   )
 }

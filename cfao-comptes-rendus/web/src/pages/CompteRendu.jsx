@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
-import useJoursAppel from '../hooks/useJoursAppel'
+import useJoursAppel, { sessionDAppel } from '../hooks/useJoursAppel'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
@@ -14,8 +14,9 @@ import { lecteurSeulement, peutRediger } from '../utils/roles'
 import { formateursDeSession } from '../utils/filtresSessions'
 import { dateModification, periodeCourte } from '../utils/listeComptesRendus'
 import { versEtape } from '../utils/adressesModule'
+import { aujourdhuiIso } from '../utils/appelQuotidien'
 import {
-  actionPrincipale, resumeBlocs, resumeJournees, resumeObjectifs,
+  actionPrincipale, jourAccessible, resumeBlocs, resumeJournees, resumeObjectifs,
 } from '../utils/pageCompteRendu'
 
 const Coche = () => (
@@ -76,6 +77,9 @@ export default function CompteRendu() {
   // L'assistant revient ici par son bouton de retour.
   const depuis = { chemin: `/compte-rendu/${encodeURIComponent(id)}`, libelle: code }
   const vers = etape => versEtape(id, etape)
+  // Un jour commence s'ouvre avant que l'etape 3 soit atteinte (appel du jour).
+  const referentiel = Boolean(sessionDAppel(b))
+  const aujourdhui = aujourdhuiIso()
 
   // A l'ouverture et au retour d'une etape, le lecteur d'ecran part du titre.
   const h1 = useRef(null)
@@ -179,11 +183,12 @@ export default function CompteRendu() {
                           {ici && <span className="crp-etat crp-etat--ici">À reprendre ici</span>}
                         </>
                       )
+                      const ouvre = jourAccessible(j, { etapeDisponible: e.disponible, referentiel, aujourdhui })
                       return (
                         <li key={j.n} className={`crp-jour${ici ? ' crp-jour--courant' : ''}`}
                           aria-current={ici ? 'true' : undefined}>
-                          {e.disponible
-                            ? <Link className="crp-lien crp-lien--jour" to={vers(3)} state={{ depuis }}>{corps}</Link>
+                          {ouvre
+                            ? <Link className="crp-lien crp-lien--jour" to={versEtape(id, 3, j.n)} state={{ depuis }}>{corps}</Link>
                             : <div className="crp-lien crp-lien--jour crp-lien--off">{corps}</div>}
                         </li>
                       )

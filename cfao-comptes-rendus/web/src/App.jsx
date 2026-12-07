@@ -12,6 +12,7 @@ import TrainerReportNew from './pages/TrainerReportNew'
 import CompteRendu from './pages/CompteRendu'
 import EtapeFormation from './pages/EtapeFormation'
 import EtapeObjectifs from './pages/EtapeObjectifs'
+import EtapeJour from './pages/EtapeJour'
 import { REDIRECTIONS, versAssistant, versPageCompteRendu } from './utils/adressesModule'
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
@@ -67,6 +68,8 @@ export const ROUTES_MODULE = [
   { path: '/compte-rendu/:id', element: <PontCompteRendu /> },
   { path: '/compte-rendu/:id/formation', element: <EtapeFormation /> },
   { path: '/compte-rendu/:id/objectifs', element: <EtapeObjectifs /> },
+  { path: '/compte-rendu/:id/jour', element: <EtapeJour /> },
+  { path: '/compte-rendu/:id/jour/:n', element: <EtapeJour /> },
 ]
 
 /** Les pages sous la barre du module, anciennes adresses comprises. */

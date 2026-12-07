@@ -7,8 +7,8 @@ export const sessionDAppel = b => (!b?.manuel && estSessionReferentiel(b?.sessio
 
 /**
  * Les jours d'appel d'un compte rendu (`lireJours`), pour l'etat des
- * journees. null tant qu'ils ne sont pas lus, en cas d'echec et pour une
- * saisie libre : les journees se calculent alors sans l'appel.
+ * journees. undefined tant qu'ils ne sont pas lus ; null en cas d'echec et
+ * pour une saisie libre : les journees se calculent alors sans l'appel.
  * `relance` : changer sa valeur relit les jours (apres un enregistrement).
  */
 export default function useJoursAppel(b, relance = 0) {
@@ -20,8 +20,9 @@ export default function useJoursAppel(b, relance = 0) {
     lireJours(session)
       .then(jours => { if (actif) setLus({ session, jours }) })
       // Une relecture qui echoue garde les jours deja connus.
-      .catch(() => { if (actif) setLus(p => (p?.session === session ? p : null)) })
+      .catch(() => { if (actif) setLus(p => (p?.session === session ? p : { session, jours: null })) })
     return () => { actif = false }
   }, [session, relance])
-  return lus?.session === session ? lus.jours : null
+  if (!session) return null
+  return lus?.session === session ? lus.jours : undefined
 }
