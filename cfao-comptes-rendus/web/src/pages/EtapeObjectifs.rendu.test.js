@@ -19,14 +19,14 @@ const SESSION = { codeSession: 'SES-01', codeFormation: 'FOR-X1', moduleFormatio
 const L = t => ({ code: '', intitule: '', texte: t })
 const OBJECTIFS = [L('Lire un schéma'), L(''), L('Mesurer'), L('Multimètre'), L(''), L('Diagnostiquer')]
 
-const rendre = ({ brouillon = {}, ouvert = true, lectureSeule = false } = {}) => {
+const rendre = ({ brouillon = {}, ouvert = true, lectureSeule = false, erreurOuverture = null, basename, session = SESSION, arrivee } = {}) => {
   etat.user = { firstName: 'Marie', lastName: 'Fictive', roles: ['trainer'] }
   etat.cr = {
-    brouillon: { participants: [], objectifs: OBJECTIFS, ...brouillon },
-    session: SESSION, synthese: { complet: false, saisis: 0 }, ouvert, erreurOuverture: null,
-    lectureSeule, maj: () => {}, setPhase: () => {}, phase: 1, enregistreA: null,
+    brouillon: { participants: [], objectifs: OBJECTIFS, atteinte: 1, ...brouillon },
+    session, synthese: { complet: false, saisis: 0 }, ouvert, erreurOuverture,
+    lectureSeule, maj: () => {}, setPhase: () => {}, phase: Math.min(1, brouillon.atteinte ?? 1), enregistreA: null,
   }
-  return renderToStaticMarkup(h(MemoryRouter, { initialEntries: ['/compte-rendu/42/objectifs'] },
+  return renderToStaticMarkup(h(MemoryRouter, { basename, initialEntries: [{ pathname: `${basename || ''}/compte-rendu/42/objectifs`, state: arrivee }] },
     h(Routes, null, h(Route, { path: '/compte-rendu/:id/objectifs', element: h(EtapeObjectifs) }))))
 }
 
@@ -89,5 +89,49 @@ describe('etape 2 · les objectifs : rendu', () => {
     const html = rendre({ ouvert: false })
     expect(html).toContain('Chargement du compte rendu')
     expect(html).not.toContain('cro-saisie')
+  })
+
+  it('pas encore disponible (ouverte par son adresse) : renvoyee ailleurs, rien de modifiable', () => {
+    const html = rendre({ brouillon: { atteinte: 0, phase: 0 } })
+    expect(html).not.toContain('Étape 2 sur 5')
+    expect(html).not.toContain('cro-saisie')
+  })
+
+  it('compte rendu introuvable : le motif et le retour, pas de squelette sans fin', () => {
+    const html = rendre({ ouvert: false, erreurOuverture: 'Compte rendu introuvable.' })
+    expect(html).toContain('Compte rendu introuvable.')
+    expect(html).not.toContain('aria-busy')
+    expect(html).not.toContain('crm-squelette')
+  })
+
+  it('le compteur d objectifs reste neutre : ce n est pas un statut', () => {
+    expect(rendre()).toMatch(/crm-badge--neutre">\d objectifs</)
+  })
+
+  it('saisie libre : jamais l identifiant brut', () => {
+    const html = rendre({ brouillon: { manuel: true }, session: null })
+    expect(html).toContain('Revenir à Saisie libre')
+  })
+
+  it('brouillon anterieur (paragraphe libre) : repris en lignes', () => {
+    const html = rendre({ brouillon: { objectifs: undefined, textes: { objectifs: '- Lire.\n- Mesurer' } } })
+    expect(saisies(html)).toEqual(['Lire.', 'Mesurer'])
+  })
+
+  it('marquage : un seul groupe nomme, le fieldset', () => {
+    const html = rendre()
+    expect(html).not.toContain('role="radiogroup"')
+    expect(html).toContain('aria-labelledby="cro-marquage"')
+  })
+
+  it('arrivee par « Étape suivante » sur un brouillon vide : la page s ouvre (rien n est encore enregistre)', () => {
+    const html = rendre({ brouillon: { atteinte: 0, phase: 0 }, arrivee: { atteinte: 1 } })
+    expect(html).toContain('Étape 2 sur 5')
+    expect(html).toContain('cro-saisie')
+  })
+
+  it('en consultation, l arrivee ne vaut pas etape atteinte', () => {
+    const html = rendre({ brouillon: { atteinte: 0, phase: 0 }, arrivee: { atteinte: 1 }, lectureSeule: true })
+    expect(html).not.toContain('Étape 2 sur 5')
   })
 })

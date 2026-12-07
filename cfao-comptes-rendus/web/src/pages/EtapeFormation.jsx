@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
@@ -8,10 +8,13 @@ import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import CarteContexte from '../components/cr/CarteContexte'
 import AlertesCompteRendu from '../components/cr/AlertesCompteRendu'
+import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
+import ErreurOuverture from '../components/cr/ErreurOuverture'
 import { LectureSeule } from '../components/compte-rendu/lectureSeule'
+import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { versAssistant, versEtape } from '../utils/adressesModule'
+import { clicSimple, versAssistant, versEtape } from '../utils/adressesModule'
 import {
   TYPES, avecPortrait, changementDeType, compteurPortraits, ficheSession, initiales, nomStagiaire,
   nouvellePhoto, typeDe,
@@ -50,47 +53,55 @@ export default function EtapeFormation() {
   const { user } = useAuth()
   const naviguer = useNavigate()
   const cr = useCompteRendu({ sessionDemandee: id, user, etapeDemandee: 1 })
-  const { brouillon: b, session, synthese, ouvert, erreurOuverture, lectureSeule, maj, setPhase, enregistreA } = cr
-  usePhotosDuBrouillon(b, maj)
+  const { brouillon: b, session, synthese, ouvert, erreurOuverture, lectureSeule, setPhase, enregistreA } = cr
+  usePhotosDuBrouillon(b, cr.maj)
+  // L'instant de la premiere saisie faite ici (annonce de l'enregistrement).
+  const [saisieA, setSaisieA] = useState(null)
+  const maj = patch => { setSaisieA(t => t || new Date()); cr.maj(patch) }
 
   const code = !ouvert ? 'Compte rendu'
-    : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation || id
+    : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
+      || (b.manuel ? 'Saisie libre' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · La formation` : 'La formation')
 
-  const { etapes, commence } = useEtapesCompteRendu(b, session, synthese)
+  // Les statuts tiennent compte de l'etape atteinte dans cette page, meme
+  // si le brouillon, encore vide, n'est pas enregistre.
+  const parcouru = useMemo(() => avecEtape(b, cr.phase), [b, cr.phase])
+  const { etapes, commence } = useEtapesCompteRendu(parcouru, session, synthese)
   const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   const etape = etapes[0]
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/formation`, libelle: 'La formation' }
+  const fil = [
+    { libelle: 'Tous les comptes rendus', vers: '/' },
+    { libelle: code, vers: pageCr },
+    { libelle: 'La formation' },
+  ]
 
   const h1 = useRef(null)
   useEffect(() => { if (ouvert) h1.current?.focus() }, [ouvert])
 
   // « Étape suivante » : l'etape 2 est atteinte (enregistree au changement
-  // d'etape par le crochet), puis on y va.
+  // d'etape par le crochet), puis on y va. En consultation, le lien suffit.
   const [suivante, setSuivante] = useState(false)
   useEffect(() => {
-    if (suivante && cr.phase >= 1) naviguer(versEtape(id, 2), { state: { depuis } })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (suivante && cr.phase >= 1) naviguer(versEtape(id, 2), { state: { depuis, atteinte: 1 } })
   }, [suivante, cr.phase])
   function allerALaSuivante(e) {
+    if (lectureSeule || !clicSimple(e)) return
     e.preventDefault()
-    if (lectureSeule) { naviguer(versEtape(id, 2), { state: { depuis } }); return }
     setPhase(p => Math.max(p, 1))
     setSuivante(true)
   }
 
   const [deplie, setDeplie] = useState(false)
 
+  if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
+  // L'etape 1 est toujours disponible : pas de renvoi comme aux suivantes.
   // Une saisie libre n'a pas de session : l'assistant garde son etape 1.
   if (ouvert && b.manuel) return <Navigate to={versAssistant(id, '?etape=1')} replace />
 
-  const fil = [
-    { libelle: 'Tous les comptes rendus', vers: '/' },
-    { libelle: code, vers: pageCr },
-    { libelle: 'La formation' },
-  ]
   const fiche = ficheSession(b, session)
   const participants = b.participants || []
   const portraits = compteurPortraits(participants)
@@ -121,7 +132,8 @@ export default function EtapeFormation() {
             <div className="cre-entete">
               <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 1 sur 5 · La formation</h1>
               {ouvert && <BadgeStatut statut={BADGE_ETAPE[etape.statut] || 'a_rediger'}>{etape.libelle}</BadgeStatut>}
-              <p className="cre-enregistre" role="status">{enregistre && <><Coche /> {enregistre}</>}</p>
+              <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>
+              <AnnonceEnregistrement saisieA={saisieA} enregistreA={enregistreA} />
             </div>
 
             {!ouvert ? (
@@ -134,8 +146,9 @@ export default function EtapeFormation() {
                 <section className="cre-bloc" aria-labelledby="cre-type">
                   <div className="cre-bh">
                     <h2 id="cre-type">Type de compte rendu</h2>
-                    <fieldset className="cre-champs" disabled={lectureSeule}>
-                      <div className="cre-seg" role="radiogroup" aria-labelledby="cre-type" aria-describedby="cre-type-note">
+                    <fieldset className="cre-champs" disabled={lectureSeule}
+                      aria-labelledby="cre-type" aria-describedby="cre-type-note">
+                      <div className="cre-seg">
                         {TYPES.map(t => (
                           <label key={t.valeur}>
                             <input type="radio" name="cre-type" value={t.valeur} checked={type === t.valeur}
@@ -181,7 +194,7 @@ export default function EtapeFormation() {
                 <section className="cre-bloc" aria-labelledby="cre-stagiaires">
                   <div className="cre-bh">
                     <h2 id="cre-stagiaires">Les stagiaires</h2>
-                    <BadgeStatut statut={portraits.total && portraits.poses === portraits.total ? 'termine' : 'a_rediger'}>
+                    <BadgeStatut statut={!portraits.poses ? 'a_rediger' : portraits.poses === portraits.total ? 'termine' : 'en_cours'}>
                       {portraits.libelle}
                     </BadgeStatut>
                     <span className="cre-note cre-pousse">
@@ -259,9 +272,10 @@ export default function EtapeFormation() {
 
             <div className="cre-pied">
               <Link className="crm-btn crm-btn--p" to={pageCr}>Revenir à {code}</Link>
-              {ouvert && (
-                <a className="crm-btn crm-btn--s cre-suivante" href={versEtape(id, 2)} onClick={allerALaSuivante}
-                  aria-label="Étape suivante : les objectifs">Étape suivante <span aria-hidden="true">›</span></a>
+              {ouvert && (!lectureSeule || etapes[1].disponible) && (
+                <Link className="crm-btn crm-btn--s cre-suivante" to={versEtape(id, 2)} state={{ depuis }}
+                  onClick={allerALaSuivante} aria-label="Étape suivante : les objectifs">
+                  Étape suivante <span aria-hidden="true">›</span></Link>
               )}
             </div>
           </section>

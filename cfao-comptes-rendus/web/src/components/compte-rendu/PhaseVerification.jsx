@@ -636,7 +636,7 @@ export default function PhaseVerification({
             page={page}
             textes={brouillon.textes || {}}
             onTexte={majTexte}
-            objectifs={brouillon.objectifs ?? objectifsInitiaux(brouillon, page)}
+            objectifs={brouillon.objectifs ?? objectifsInitiaux(brouillon)}
             marquage={brouillon.marquageObjectifs}
             onObjectifs={v => maj({ objectifs: v })}
             onMarquage={v => maj({ marquageObjectifs: v })}
@@ -839,7 +839,7 @@ function manquesDe(page, b, session) {
     exiger(rempli(champ('periode', page.periode)), 'les dates')
     exiger(rempli(champ('lieu', page.lieu)), 'le lieu')
   } else if (cle === 'objectifs') {
-    const objectifs = b.objectifs ?? objectifsInitiaux(b, page) ?? []
+    const objectifs = b.objectifs ?? objectifsInitiaux(b) ?? []
     exiger(objectifs.some(o => rempli(o?.texte)), 'les objectifs')
   } else if (cle === 'participants') {
     // Le formateur et la photo de groupe ne sont pas des photos de

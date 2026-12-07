@@ -53,3 +53,10 @@ export function versPageCompteRendu(recherche = '') {
   if (!id || p.has('etape') || p.get('telecharger') === '1') return null
   return `/compte-rendu/${encodeURIComponent(id)}`
 }
+
+/**
+ * Un clic gauche sans touche de modification : seul celui-la est pris en
+ * charge par la page ; les autres (nouvel onglet, nouvelle fenetre) restent
+ * au navigateur.
+ */
+export const clicSimple = e => (e.button ?? 0) === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey

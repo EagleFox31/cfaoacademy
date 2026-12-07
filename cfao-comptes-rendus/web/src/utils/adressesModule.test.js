@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
-import { REDIRECTIONS, versAssistant, versEtape, versPageCompteRendu } from './adressesModule'
+import { REDIRECTIONS, clicSimple, versAssistant, versEtape, versPageCompteRendu } from './adressesModule'
 import { lireEtat } from './listeComptesRendus'
 
 describe('anciennes adresses', () => {
@@ -49,5 +49,14 @@ describe('adresse d une etape', () => {
     expect(versEtape('42', 2)).toBe('/compte-rendu/42/objectifs')
     expect(versEtape('42', 3)).toBe('/portail/compte-rendu/nouveau?session=42&etape=3')
     expect(versEtape('42', 5)).toBe('/portail/compte-rendu/nouveau?session=42&etape=5')
+  })
+})
+
+describe('clicSimple', () => {
+  it('clic gauche nu : pris en charge par la page', () => expect(clicSimple({ button: 0 })).toBe(true))
+  it('nouvel onglet ou fenetre : laisse au navigateur', () => {
+    for (const e of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }, { button: 0, altKey: true }]) {
+      expect(clicSimple(e)).toBe(false)
+    }
   })
 })

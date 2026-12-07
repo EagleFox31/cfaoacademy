@@ -119,6 +119,16 @@ export function modifiesDepuisOrigine(b) {
   return texte(origine) !== texte(b.objectifs)
 }
 
+/**
+ * Les photos posees apres un ajout differe (mise a jour du brouillon) : au
+ * plus `MAX_PHOTOS` ; `ecartees` sont les neuves qui n'ont plus de place,
+ * dont l'apercu est a liberer.
+ */
+export function fusionPhotos(actuelles = [], neuves = []) {
+  const places = Math.max(0, MAX_PHOTOS - actuelles.length)
+  return { photos: [...actuelles, ...neuves.slice(0, places)], ecartees: neuves.slice(places) }
+}
+
 /** Les photos des objectifs apres un ajout, au plus `MAX_PHOTOS`. */
 export function photosApresAjout(actuelles = [], fichiers, creerApercu = f => URL.createObjectURL(f), maintenant = Date.now()) {
   const places = MAX_PHOTOS - actuelles.length
@@ -137,10 +147,11 @@ const PUCE_INITIALE = /^[-\u2022*\u2013]\s*/
  *  commence avant ce changement garde ce texte : on le redecoupe en
  *  lignes plutot que de le perdre ou de le laisser invisible.
  */
-export function objectifsInitiaux(b, page) {
+export function objectifsInitiaux(b) {
+  // Le rapport ne connait pas d'autre source : sa page « objectifs » reprend
+  // elle-meme `textes.objectifs`.
   const texte = b.textes?.['objectifs.objectifs']
     ?? b.textes?.objectifs
-    ?? page?.blocs?.[0]?.texte
     ?? ''
   // Une ligne par objectif, ou a defaut une phrase : le paragraphe
   // d'origine tenait souvent les deux formes.

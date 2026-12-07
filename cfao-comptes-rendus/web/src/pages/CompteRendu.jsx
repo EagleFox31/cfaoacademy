@@ -6,7 +6,7 @@ import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
-import { EtatErreur } from '../components/cr/Etats'
+import ErreurOuverture from '../components/cr/ErreurOuverture'
 import ConfirmerSuppression from '../components/cr/ConfirmerSuppression'
 import { enConsultation, oublier } from '../utils/brouillonsCompteRendu'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
@@ -99,17 +99,7 @@ export default function CompteRendu() {
 
   const fil = [{ libelle: 'Tous les comptes rendus', vers: '/' }, { libelle: code }]
 
-  if (erreurOuverture) {
-    return (
-      <CadreModule fil={fil}>
-        <section className="crm-carte" aria-labelledby="crp-erreur">
-          <h1 id="crp-erreur" className="crm-vh">Compte rendu introuvable</h1>
-          <EtatErreur message={erreurOuverture} />
-          <p className="crp-retour"><Link className="crm-btn crm-btn--s crm-btn--sm" to="/">Tous les comptes rendus</Link></p>
-        </section>
-      </CadreModule>
-    )
-  }
+  if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
 
   const formateurs = b.formateurs?.length ? b.formateurs.map(f => f.nom).filter(Boolean) : formateursDeSession(session)
   const nbStagiaires = b.participants?.length || 0

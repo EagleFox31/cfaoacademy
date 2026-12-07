@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ajoute, avecTexte, decale, deplace, elementsDe, lignesDe, marquageDe, marques, modifiesDepuisOrigine,
-  nombreObjectifs, objectifsInitiaux, photosApresAjout, retire, romain, MAX_PHOTOS,
+  fusionPhotos, nombreObjectifs, objectifsInitiaux, photosApresAjout, retire, romain, MAX_PHOTOS,
 } from './etapeObjectifs'
 
 const L = t => ({ code: '', intitule: '', texte: t })
@@ -124,4 +124,15 @@ describe('etape 2 · les objectifs : photos', () => {
     const pleines = [...actuelles, { id: 'z' }]
     expect(photosApresAjout(pleines, [img('c')], apercu)).toBe(pleines)
   })
+})
+
+describe('fusionPhotos', () => {
+  const ph = n => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, apercu: `blob:${i}` }))
+  it('ajoute dans la limite et rend les ecartees', () => {
+    const { photos, ecartees } = fusionPhotos(ph(MAX_PHOTOS - 1), [{ id: 'a' }, { id: 'b' }])
+    expect(photos).toHaveLength(MAX_PHOTOS)
+    expect(ecartees.map(p => p.id)).toEqual(['b'])
+  })
+  it('liste pleine : tout est ecarte', () => expect(fusionPhotos(ph(MAX_PHOTOS), [{ id: 'a' }]).ecartees).toHaveLength(1))
+  it('sans photos posees', () => expect(fusionPhotos(undefined, [{ id: 'a' }]).photos).toHaveLength(1))
 })

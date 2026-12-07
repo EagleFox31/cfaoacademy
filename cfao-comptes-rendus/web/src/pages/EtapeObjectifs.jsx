@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useCompteRendu from '../hooks/useCompteRendu'
@@ -8,12 +8,16 @@ import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import CarteContexte from '../components/cr/CarteContexte'
 import AlertesCompteRendu from '../components/cr/AlertesCompteRendu'
+import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
+import ErreurOuverture from '../components/cr/ErreurOuverture'
 import { LectureSeule } from '../components/compte-rendu/lectureSeule'
+import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { versEtape } from '../utils/adressesModule'
+import { clicSimple, versEtape } from '../utils/adressesModule'
+import { etapeAReprendre } from '../utils/statutEtapes'
 import {
-  MARQUAGES, MAX_PHOTOS, ajoute, avecTexte, decale, deplace, elementsDe, lignesDe, marquageDe, marques,
+  MARQUAGES, MAX_PHOTOS, ajoute, avecTexte, decale, deplace, elementsDe, fusionPhotos, lignesDe, marquageDe, marques,
   modifiesDepuisOrigine, nombreObjectifs, objectifsInitiaux, photosApresAjout, retire,
 } from '../utils/etapeObjectifs'
 
@@ -46,19 +50,37 @@ export default function EtapeObjectifs() {
   const { user } = useAuth()
   const naviguer = useNavigate()
   const cr = useCompteRendu({ sessionDemandee: id, user, etapeDemandee: 2 })
-  const { brouillon: b, session, synthese, ouvert, lectureSeule, maj, setPhase, enregistreA } = cr
-  usePhotosDuBrouillon(b, maj)
+  const { brouillon: b, session, synthese, ouvert, erreurOuverture, lectureSeule, setPhase, enregistreA } = cr
+  usePhotosDuBrouillon(b, cr.maj)
+  // L'instant de la premiere saisie faite ici (annonce de l'enregistrement).
+  const [saisieA, setSaisieA] = useState(null)
+  const maj = patch => { setSaisieA(t => t || new Date()); cr.maj(patch) }
 
   const code = !ouvert ? 'Compte rendu'
-    : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation || id
+    : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
+      || (b.manuel ? 'Saisie libre' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · Les objectifs` : 'Les objectifs')
 
-  const { etapes, commence } = useEtapesCompteRendu(b, session, synthese)
+  // Arrivee par « Étape suivante » : l'etape 1 est depassee, meme si le
+  // brouillon, encore vide, n'a rien enregistre (il le sera a la premiere
+  // saisie). Les statuts tiennent compte de l'etape atteinte ici.
+  const arrivee = useLocation().state?.atteinte
+  const atteinte = Math.max(cr.phase, lectureSeule || !Number.isInteger(arrivee) ? 0 : Math.min(arrivee, 1))
+  const parcouru = useMemo(() => avecEtape(b, atteinte), [b, atteinte])
+  const { etapes, commence } = useEtapesCompteRendu(parcouru, session, synthese)
+  useEffect(() => {
+    if (ouvert && atteinte > cr.phase) setPhase(p => Math.max(p, atteinte))
+  }, [ouvert, atteinte, cr.phase])
   const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   const etape = etapes[1]
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/objectifs`, libelle: 'Les objectifs' }
+  const fil = [
+    { libelle: 'Tous les comptes rendus', vers: '/' },
+    { libelle: code, vers: pageCr },
+    { libelle: 'Les objectifs' },
+  ]
 
   const h1 = useRef(null)
   useEffect(() => { if (ouvert) h1.current?.focus() }, [ouvert])
@@ -71,16 +93,14 @@ export default function EtapeObjectifs() {
   // l'editeur se recale sur lui.
   const source = b.objectifs ?? objectifsInitiaux(b)
   const signature = l => JSON.stringify(lignesDe(elementsDe(l)).map(x => x.texte))
+  const signatureSource = ouvert ? signature(source) : null
   const [elements, setElements] = useState(() => (ouvert ? elementsDe(source) : null))
-  const ecrit = useRef(ouvert ? signature(source) : null)
+  const ecrit = useRef(signatureSource)
   useEffect(() => {
-    if (!ouvert) return
-    const s = signature(source)
-    if (s === ecrit.current) return
-    ecrit.current = s
+    if (signatureSource === null || signatureSource === ecrit.current) return
+    ecrit.current = signatureSource
     setElements(elementsDe(source))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ouvert, b.objectifs, id])
+  }, [signatureSource, id])
   const liste = elements || []
   const changer = suite => {
     const lignes = lignesDe(suite)
@@ -102,25 +122,25 @@ export default function EtapeObjectifs() {
     setFocus(null)
   }, [focus])
 
+  // « Étape suivante » : l'etape 3 est atteinte (enregistree au changement
+  // d'etape par le crochet), puis on y va. En consultation, le lien suffit.
   const [suivante, setSuivante] = useState(false)
   useEffect(() => {
     if (suivante && cr.phase >= 2) naviguer(versEtape(id, 3), { state: { depuis } })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suivante, cr.phase])
   function allerALaSuivante(e) {
+    if (lectureSeule || !clicSimple(e)) return
     e.preventDefault()
-    if (lectureSeule) { naviguer(versEtape(id, 3), { state: { depuis } }); return }
     setPhase(p => Math.max(p, 2))
     setSuivante(true)
   }
 
   const [prise, setPrise] = useState(null)
 
-  const fil = [
-    { libelle: 'Tous les comptes rendus', vers: '/' },
-    { libelle: code, vers: pageCr },
-    { libelle: 'Les objectifs' },
-  ]
+  if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
+  // Ouverte par son adresse avant d'etre atteinte : on reprend ou il faut.
+  if (ouvert && !etape.disponible) return <Navigate to={versEtape(id, etapeAReprendre(etapes) + 1)} replace />
+
   const marquage = marquageDe(b)
   const mq = marques(liste, marquage)
   const nombre = nombreObjectifs(liste, marquage)
@@ -137,13 +157,16 @@ export default function EtapeObjectifs() {
   const action = (fait, i, cible) => { if (fait && fait !== liste) { changer(fait); setFocus({ i, cible }) } }
 
   // Les apercus sont crees une seule fois, hors de la mise a jour (rejouee
-  // en mode strict).
+  // en mode strict) ; ceux qui n'ont plus de place sont liberes (le
+  // rejouer est sans effet).
   const ajouterPhotos = fichiers => {
     const neuves = photosApresAjout(photos, fichiers).slice(photos.length)
     if (!neuves.length) return
-    maj(v => ({
-      photos: { ...(v.photos || {}), objectifs: [...(v.photos?.objectifs || []), ...neuves].slice(0, MAX_PHOTOS) },
-    }))
+    maj(v => {
+      const { photos: suite, ecartees } = fusionPhotos(v.photos?.objectifs, neuves)
+      ecartees.forEach(p => URL.revokeObjectURL(p.apercu))
+      return { photos: { ...(v.photos || {}), objectifs: suite } }
+    })
   }
   const retirerPhoto = idPhoto => {
     const cible = photos.find(p => p.id === idPhoto)
@@ -161,7 +184,8 @@ export default function EtapeObjectifs() {
             <div className="cre-entete">
               <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 2 sur 5 · Les objectifs</h1>
               {ouvert && <BadgeStatut statut={BADGE_ETAPE[etape.statut] || 'a_rediger'}>{etape.libelle}</BadgeStatut>}
-              <p className="cre-enregistre" role="status">{enregistre && <><Coche /> {enregistre}</>}</p>
+              <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>
+              <AnnonceEnregistrement saisieA={saisieA} enregistreA={enregistreA} />
             </div>
 
             {!ouvert || !elements ? (
@@ -174,7 +198,7 @@ export default function EtapeObjectifs() {
                 <section className="cre-bloc" aria-labelledby="cro-objectifs">
                   <div className="cre-bh">
                     <h2 id="cro-objectifs">Les objectifs pédagogiques</h2>
-                    <BadgeStatut statut={nombre ? 'termine' : 'a_rediger'}>
+                    <BadgeStatut statut="a_rediger">
                       {nombre ? `${nombre} objectif${nombre > 1 ? 's' : ''}` : 'Aucun objectif'}
                     </BadgeStatut>
                     {modifies !== null && (
@@ -189,9 +213,10 @@ export default function EtapeObjectifs() {
                     )}
                   </div>
 
-                  <fieldset className="cre-champs cro-barre" disabled={lectureSeule}>
+                  <fieldset className="cre-champs cro-barre" disabled={lectureSeule}
+                    aria-labelledby="cro-marquage" aria-describedby="cro-marquage-note">
                     <span className="cro-barre-l" id="cro-marquage">Présentation dans le rapport</span>
-                    <div className="cre-seg" role="radiogroup" aria-labelledby="cro-marquage" aria-describedby="cro-marquage-note">
+                    <div className="cre-seg">
                       {MARQUAGES.map(m => (
                         <label key={m.valeur}>
                           <input type="radio" name="cro-marquage" value={m.valeur} checked={marquage === m.valeur}
@@ -296,9 +321,10 @@ export default function EtapeObjectifs() {
 
             <div className="cre-pied">
               <Link className="crm-btn crm-btn--p" to={pageCr}>Revenir à {code}</Link>
-              {ouvert && (
-                <a className="crm-btn crm-btn--s cre-suivante" href={versEtape(id, 3)} onClick={allerALaSuivante}
-                  aria-label="Étape suivante : les journées">Étape suivante <span aria-hidden="true">›</span></a>
+              {ouvert && (!lectureSeule || etapes[2].disponible) && (
+                <Link className="crm-btn crm-btn--s cre-suivante" to={versEtape(id, 3)} state={{ depuis }}
+                  onClick={allerALaSuivante} aria-label="Étape suivante : les journées">
+                  Étape suivante <span aria-hidden="true">›</span></Link>
               )}
             </div>
           </section>
