@@ -251,7 +251,7 @@ export default function EditeurJournee({
           )}
           {resume.explication && <p className="cr-panel-hint">{resume.explication}</p>}
           {appel.jour && (
-            <AppelDuJour integre session={appel.session} jour={appel.jour.jour}
+            <AppelDuJour key={appel.jour.jour} integre session={appel.session} jour={appel.jour.jour}
               onEnregistre={appel.onEnregistre} />
           )}
         </Bloc>

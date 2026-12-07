@@ -89,8 +89,11 @@ export async function lireJours(session) {
 
 export const lireAppel = (session, jour) => requete(`${racine(session)}/${jour}`)
 
-export const enregistrerAppel = (session, jour, revision, statuts) =>
-  requete(`${racine(session)}/${jour}`, { method: 'PUT', body: JSON.stringify({ revision, statuts }) })
+/** `keepalive` : la requete survit a la fermeture de la page (envoi au depart). */
+export const enregistrerAppel = (session, jour, revision, statuts, { keepalive = false } = {}) =>
+  requete(`${racine(session)}/${jour}`, {
+    method: 'PUT', body: JSON.stringify({ revision, statuts }), ...(keepalive ? { keepalive } : {}),
+  })
 
 export const validerAppel = (session, jour, revision) =>
   requete(`${racine(session)}/${jour}/validation`, { method: 'POST', body: JSON.stringify({ revision }) })
@@ -219,13 +222,55 @@ export const initiales = nom => String(nom || '').split(/[\s-]+/).filter(Boolean
 export const DELAI_ENVOI_AUTO = 1000
 
 /**
- * L'appel part seul quand des choix attendent, que rien n'est en cours
- * d'envoi, que l'appel se saisit (ni lecture, ni correction) et que l'envoi
- * automatique n'est pas suspendu (refus ou reseau coupe : le formateur
- * reprend la main).
+ * Pourquoi l'envoi automatique est suspendu (`false` : il ne l'est pas).
+ * `retrouves` : choix retrouves sur l'appareil a l'ouverture (un collegue a pu
+ * faire l'appel entre-temps) ; `reseau` : pas de reseau ; `refus` : le
+ * serveur a refuse. Le formateur reprend la main par un nouveau choix ou
+ * « Enregistrer maintenant » ; seul `reseau` repart aussi au retour du reseau.
  */
-export const envoiAutoPossible = ({ enAttente, envoi, lecture, edition, suspendu }) =>
-  enAttente > 0 && !envoi && !lecture && !edition && !suspendu
+export const SUSPENSION = { retrouves: 'retrouves', reseau: 'reseau', refus: 'refus' }
+
+/** La suspension apres un envoi qui echoue. */
+export const suspensionApresEchec = e => (e?.statut === 0 ? SUSPENSION.reseau : SUSPENSION.refus)
+
+/**
+ * L'etat a l'arrivee de l'appel du serveur, d'apres les choix gardes sur
+ * l'appareil : `{ saisie, oublier, suspendu, message }`. Un appel valide ou
+ * en lecture seule oublie ces choix ; des choix utiles retrouves attendent
+ * le formateur (pas d'envoi seul).
+ */
+export function ouvertureAppel(appel, saisieAppareil) {
+  if (appel?.etat === 'valide' || !appel?.peutFaire) {
+    return { saisie: {}, oublier: true, suspendu: false, message: null }
+  }
+  const saisie = saisieUtile(appel, saisieAppareil)
+  return Object.keys(saisie).length
+    ? {
+      saisie, oublier: false, suspendu: SUSPENSION.retrouves,
+      message: { ton: 'info', texte: 'Des choix non envoyés ont été retrouvés sur cet appareil : vérifiez, puis enregistrez-les.' },
+    }
+    : { saisie, oublier: false, suspendu: false, message: null }
+}
+
+/** Apres un envoi automatique accepte : l'erreur et l'avis des choix retrouves s'effacent, un autre message reste. */
+export const messageApresEnvoiAuto = m => (m?.ton === 'erreur' || m?.ton === 'info' ? null : m)
+
+/**
+ * L'appel part seul quand des choix attendent, que rien n'est en cours
+ * d'envoi (appel ni justificatif), que l'appel se saisit (ni lecture, ni
+ * correction) et que l'envoi automatique n'est pas suspendu (`SUSPENSION`).
+ */
+export const envoiAutoPossible = ({ enAttente, envoi, lecture, edition, suspendu, justif = false }) =>
+  enAttente > 0 && !envoi && !justif && !lecture && !edition && !suspendu
+
+/**
+ * Envoi sans attendre la minuterie : au retour du reseau et au depart de la
+ * page (jour suivant, sommaire, onglet ferme). Memes conditions que l'envoi
+ * automatique, mais une suspension pour `reseau` ne le retient pas ; des
+ * choix retrouves ou refuses attendent toujours le formateur.
+ */
+export const envoiImmediatPossible = ({ suspendu, ...reste }) =>
+  envoiAutoPossible({ ...reste, suspendu: suspendu === SUSPENSION.reseau ? false : suspendu })
 
 /** Les statuts qui changent vraiment par rapport a l'appel du serveur : `[{ id, avant, apres }]`. Un statut vide n'est pas une correction. */
 export function changementsCorrection(inscrits, saisie) {

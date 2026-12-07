@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useAppelDuJour from '../../hooks/useAppelDuJour'
 import BadgeStatut from './BadgeStatut'
 import {
@@ -26,12 +26,22 @@ export default function BlocAppel({ session, jour, onEnregistre }) {
 /** La vue seule, d'apres l'etat de `useAppelDuJour` (`a`) : rendue telle quelle dans les tests. */
 export function VueBlocAppel({ a, session, jour }) {
   const {
-    appel, erreur, message, envoi, envoiAuto, valide, lecture, edition, choixOuverts, peutCorriger,
+    appel, erreur, message, envoi, envoiAuto, suspendu, valide, lecture, edition, choixOuverts, peutCorriger,
     vue, enregistres, nbEnAttente, changements, lignesChangees, motif, justifEnCours, occupe, peutValider,
     choisir, marquerTousPresents, valider, ouvrirCorrection, fermerCorrection, setMotif,
     enregistrerCorrection, justifier, retirerJustif, enregistrer,
   } = a
+  // Le compte suit les choix a l'ecran ; le badge, l'appel enregistre (comme celui du jour).
   const resume = resumeBlocAppel(vue.inscrits)
+  const badge = resumeBlocAppel(appel?.inscrits)
+  // Un bouton qui disparait apres son geste (une fois l'envoi fini et l'ecran
+  // redessine) rend le focus au titre du bloc ; s'il reste, le focus y reste.
+  const titre = useRef(null)
+  const puisTitre = geste => async e => {
+    const bouton = e.currentTarget
+    await geste()
+    setTimeout(() => { if (!bouton.isConnected) titre.current?.focus() }, 0)
+  }
   // Replie ou non : decide a l'arrivee de l'appel (complet = replie), puis laisse au formateur.
   const [replie, setReplie] = useState(appel ? resume.complet : null)
   useEffect(() => {
@@ -43,13 +53,13 @@ export function VueBlocAppel({ a, session, jour }) {
   return (
     <section className="cre-bloc cra" aria-labelledby="cra-titre">
       <div className="cre-bh">
-        <h2 id="cra-titre">L’appel</h2>
-        {appel && <BadgeStatut statut={resume.statut}>{resume.libelle}</BadgeStatut>}
+        <h2 id="cra-titre" ref={titre} tabIndex={-1}>L’appel</h2>
+        {appel && <BadgeStatut statut={badge.statut}>{badge.libelle}</BadgeStatut>}
         {appel && vue.inscrits.length > 0 && (
           <span className="cre-pousse cra-actions">
             {!ferme && !lecture && vue.restants > 0 && (
               <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi}
-                onClick={marquerTousPresents}>
+                onClick={puisTitre(marquerTousPresents)}>
                 Tous présents
               </button>
             )}
@@ -67,8 +77,8 @@ export function VueBlocAppel({ a, session, jour }) {
       {!erreur && !appel && <p className="cre-texte" role="status">Chargement de l’appel…</p>}
 
       {appel && (
-        <p className="cre-texte cra-compte" aria-live="polite">
-          {resume.compte}
+        <p className="cre-texte cra-compte">
+          <span aria-live="polite">{resume.compte}</span>
           {envoiAuto && <span className="cra-envoi"> · enregistrement…</span>}
           {!envoiAuto && nbEnAttente > 0 && !lecture && (
             <span className="cra-envoi"> · {nbEnAttente} non envoyé{nbEnAttente > 1 ? 's' : ''}</span>
@@ -80,16 +90,16 @@ export function VueBlocAppel({ a, session, jour }) {
           {valide ? `Validé par ${appel.validePar || '—'} le ${heure(appel.valideLe)}.`
             : !appel.peutFaire ? 'Lecture seule : l’appel est fait par les formateurs de la session.'
               : appel.aVenir ? 'Jour à venir : l’appel peut être préparé ; il se valide le jour même.'
-                : 'Chaque choix est enregistré aussitôt.'}
+                : 'Chaque choix s’enregistre seul.'}
         </p>
       )}
       {message && (
         <p className={`cr-appel-message cr-appel-message--${message.ton}`}
           role={message.ton === 'erreur' ? 'alert' : 'status'}>
           {message.texte}
-          {message.ton === 'erreur' && nbEnAttente > 0 && !lecture && !edition && (
+          {(message.ton === 'erreur' || suspendu) && nbEnAttente > 0 && !lecture && !edition && (
             <button type="button" className="crm-btn crm-btn--s crm-btn--sm cra-reessayer" disabled={occupe}
-              onClick={enregistrer}>
+              onClick={puisTitre(enregistrer)}>
               Enregistrer maintenant
             </button>
           )}
@@ -181,11 +191,11 @@ export function VueBlocAppel({ a, session, jour }) {
               : 'Choisissez le nouveau statut des stagiaires concernés.'}
           </small>
           <div className="cra-pied">
-            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={fermerCorrection}>
+            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={puisTitre(fermerCorrection)}>
               Annuler
             </button>
             <button type="button" className="crm-btn crm-btn--p crm-btn--sm"
-              disabled={envoi || !correctionValide(changements, motif)} onClick={enregistrerCorrection}>
+              disabled={envoi || !correctionValide(changements, motif)} onClick={puisTitre(enregistrerCorrection)}>
               Enregistrer la correction
             </button>
           </div>
@@ -195,7 +205,7 @@ export function VueBlocAppel({ a, session, jour }) {
       {appel && !ferme && !edition && (peutCorriger || !lecture) && vue.inscrits.length > 0 && (
         <div className="cra-pied">
           {peutCorriger ? (
-            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={ouvrirCorrection}>
+            <button type="button" className="crm-btn crm-btn--s crm-btn--sm" disabled={envoi} onClick={puisTitre(ouvrirCorrection)}>
               Corriger l’appel
             </button>
           ) : (
@@ -205,7 +215,7 @@ export function VueBlocAppel({ a, session, jour }) {
                   : vue.restants ? 'Chaque stagiaire doit avoir un statut pour valider.'
                     : 'Valider fige l’appel ; il se corrige ensuite avec un motif.'}
               </small>
-              <button type="button" className="crm-btn crm-btn--p crm-btn--sm" disabled={!peutValider} onClick={valider}>
+              <button type="button" className="crm-btn crm-btn--p crm-btn--sm" disabled={!peutValider} onClick={puisTitre(valider)}>
                 Valider l’appel
               </button>
             </>

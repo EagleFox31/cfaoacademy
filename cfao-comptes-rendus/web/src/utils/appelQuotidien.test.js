@@ -6,6 +6,7 @@ import {
   ETATS_APPEL, jourDAppel, jourLong, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
   choixDe, envoiAutoPossible, STATUTS_SAISIS, initiales, resumeBlocAppel,
+  envoiImmediatPossible, messageApresEnvoiAuto, ouvertureAppel, SUSPENSION, suspensionApresEchec,
 } from './appelQuotidien'
 
 const APPEL = {
@@ -64,6 +65,12 @@ describe('appels a l’API', () => {
     expect(appels[2].url).toMatch(/appels\/2026-03-10\/validation$/)
     expect(appels[2].method).toBe('POST')
     expect(JSON.parse(appels[2].body)).toEqual({ revision: 3 })
+    expect(appels[1].keepalive).toBeUndefined()
+  })
+
+  it('au départ de la page, l’envoi survit à sa fermeture (keepalive)', async () => {
+    await enregistrerAppel('7', '2026-03-10', 2, { 2: 'absent' }, { keepalive: true })
+    expect(appels[0]).toMatchObject({ method: 'PUT', keepalive: true })
   })
 
   it('un conflit rend le code et la copie du serveur', async () => {
@@ -311,7 +318,45 @@ describe('saisie de l’appel : trois choix et envoi automatique', () => {
     expect(envoiAutoPossible({ ...ok, envoi: true })).toBe(false)
     expect(envoiAutoPossible({ ...ok, lecture: true })).toBe(false)
     expect(envoiAutoPossible({ ...ok, edition: true })).toBe(false)
-    expect(envoiAutoPossible({ ...ok, suspendu: true })).toBe(false)
+    expect(envoiAutoPossible({ ...ok, justif: true })).toBe(false)
+    Object.values(SUSPENSION).forEach(suspendu => expect(envoiAutoPossible({ ...ok, suspendu })).toBe(false))
+  })
+  it('au retour du réseau et au départ de la page : part malgré une suspension réseau, jamais après un refus ni des choix retrouvés', () => {
+    const ok = { enAttente: 2, envoi: false, justif: false, lecture: false, edition: false, suspendu: false }
+    expect(envoiImmediatPossible(ok)).toBe(true)
+    expect(envoiImmediatPossible({ ...ok, suspendu: SUSPENSION.reseau })).toBe(true)
+    expect(envoiImmediatPossible({ ...ok, suspendu: SUSPENSION.refus })).toBe(false)
+    expect(envoiImmediatPossible({ ...ok, suspendu: SUSPENSION.retrouves })).toBe(false)
+    expect(envoiImmediatPossible({ ...ok, enAttente: 0, suspendu: SUSPENSION.reseau })).toBe(false)
+    expect(envoiImmediatPossible({ ...ok, envoi: true })).toBe(false)
+    expect(envoiImmediatPossible({ ...ok, justif: true })).toBe(false)
+    expect(envoiImmediatPossible({ ...ok, edition: true })).toBe(false)
+  })
+  it('un échec suspend l’envoi automatique : réseau coupé (statut 0) ou refus du serveur', () => {
+    expect(suspensionApresEchec(new ErreurAppel(0))).toBe(SUSPENSION.reseau)
+    expect(suspensionApresEchec(new ErreurAppel(409, 'revision'))).toBe(SUSPENSION.refus)
+    expect(suspensionApresEchec(new ErreurAppel(500))).toBe(SUSPENSION.refus)
+    expect(suspensionApresEchec(new Error('x'))).toBe(SUSPENSION.refus)
+  })
+  it('à l’ouverture : les choix retrouvés attendent le formateur, avec un avis', () => {
+    const appel = { etat: 'en_cours', peutFaire: true, inscrits: [{ id: 'a', statut: 'present' }, { id: 'b', statut: null }] }
+    const o = ouvertureAppel(appel, { a: 'present', b: 'absent', z: 'retard' })
+    expect(o).toMatchObject({ saisie: { b: 'absent' }, oublier: false, suspendu: SUSPENSION.retrouves })
+    expect(o.message).toMatchObject({ ton: 'info' })
+    expect(ouvertureAppel(appel, { a: 'present' })).toEqual({ saisie: {}, oublier: false, suspendu: false, message: null })
+  })
+  it('à l’ouverture : un appel validé ou en lecture seule oublie les choix de l’appareil', () => {
+    const inscrits = [{ id: 'b', statut: null }]
+    const vide = { saisie: {}, oublier: true, suspendu: false, message: null }
+    expect(ouvertureAppel({ etat: 'valide', peutFaire: true, inscrits }, { b: 'absent' })).toEqual(vide)
+    expect(ouvertureAppel({ etat: 'en_cours', peutFaire: false, inscrits }, { b: 'absent' })).toEqual(vide)
+  })
+  it('après un envoi automatique accepté : l’erreur et l’avis des choix retrouvés s’effacent', () => {
+    expect(messageApresEnvoiAuto({ ton: 'erreur', texte: 'x' })).toBeNull()
+    expect(messageApresEnvoiAuto({ ton: 'info', texte: 'x' })).toBeNull()
+    const ok = { ton: 'ok', texte: 'Justificatif enregistré.' }
+    expect(messageApresEnvoiAuto(ok)).toBe(ok)
+    expect(messageApresEnvoiAuto(null)).toBeNull()
   })
   it('après un envoi, un choix fait pendant la requête reste en attente', () => {
     const serveur = { inscrits: [{ id: 'a', statut: 'present' }, { id: 'b', statut: null }] }

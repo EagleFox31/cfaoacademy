@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import { versEtape } from '../../utils/adressesModule'
 import { libelleCourtJour } from '../../utils/pageCompteRendu'
+import { LIBELLE_JOUR } from '../../utils/etapeJour'
 
-const ETAT = { fait: 'Terminé', 'en-cours': 'En cours', 'a-faire': 'Pas commencé' }
 const PASTILLE = { fait: 'ok', 'en-cours': 'cours', 'a-faire': 'vide' }
 
 /**
@@ -26,7 +26,7 @@ export default function SommaireJournees({ id, jours, affiche, ouvert, depuis })
             <>
               <span className={`crj-som-n crj-som-n--${PASTILLE[j.statut]}`} aria-hidden="true">{j.n}</span>
               <span className="crj-som-t">{court}</span>
-              <span className="crj-som-e">{ETAT[j.statut]}</span>
+              <span className="crj-som-e">{LIBELLE_JOUR[j.statut]}</span>
               <span className="crm-vh">{jourSemaine ? `, ${jourSemaine}` : ''}{ici ? ', jour affiché' : ''}</span>
             </>
           )

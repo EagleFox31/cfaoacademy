@@ -185,7 +185,7 @@ export default function EtapeJour() {
                 {charge && referentiel && !appel && (joursAppel === null ? (
                   <div className="cre-bloc crj-veille" role="alert">
                     <p className="cre-texte">L’appel n’a pas pu être lu. Les textes et les photos restent modifiables.</p>
-                    <button type="button" className="crm-btn crm-btn--s crm-btn--sm" onClick={() => setRelance(r => r + 1)}>
+                    <button type="button" className="crm-btn crm-btn--s crm-btn--sm" onClick={() => { setRelance(r => r + 1); h1.current?.focus() }}>
                       Réessayer
                     </button>
                   </div>
@@ -231,7 +231,7 @@ export default function EtapeJour() {
                 <section className="cre-bloc" aria-labelledby="crj-photos">
                   <div className="cre-bh">
                     <h2 id="crj-photos">Photos</h2>
-                    <span className="cre-note">Facultatif · {MAX_PHOTOS_JOUR} au plus</span>
+                    <span className="cre-note">Ne bloquent pas la journée · exigées pour le rapport · {MAX_PHOTOS_JOUR} au plus</span>
                   </div>
                   <p className="cre-texte">Disposition, légendes et recadrage : à l’étape 5 · Rapport.</p>
                   <fieldset className="cre-champs" disabled={lectureSeule}>

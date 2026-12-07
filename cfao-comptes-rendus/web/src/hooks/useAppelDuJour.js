@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   changementsCorrection, correctionValide, corrigerAppel, deposerJustificatif, DELAI_ENVOI_AUTO,
-  enregistrerAppel, envoiAutoPossible, garderSaisie, jourLong, lireAppel, lireSaisie, oublierSaisie,
-  retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
+  enregistrerAppel, envoiAutoPossible, envoiImmediatPossible, garderSaisie, jourLong, lireAppel, lireSaisie,
+  messageApresEnvoiAuto, oublierSaisie, ouvertureAppel, retirerJustificatif, saisieUtile, SUSPENSION, suspensionApresEchec,
+  tousPresents, validerAppel, vueAppel,
 } from '../utils/appelQuotidien'
 
 /**
@@ -13,11 +14,14 @@ import {
  * Envoi automatique (decision du 07/12) : les choix partent ~1 s apres le
  * dernier, sans bloquer la saisie ; un choix fait pendant l'envoi reste en
  * attente et part au tour suivant. Un refus ou un reseau coupe suspend
- * l'envoi automatique : le message s'affiche, le formateur reprend la main
- * (nouveau choix ou « Enregistrer ») ; au retour du reseau les choix partent.
- * Des choix retrouves sur l'appareil a l'ouverture ne partent pas seuls :
- * un collegue a pu faire l'appel entre-temps. La validation reste un geste
- * du formateur.
+ * l'envoi automatique (`SUSPENSION`) : le message s'affiche, le formateur
+ * reprend la main (nouveau choix ou « Enregistrer maintenant ») ; au retour
+ * du reseau les choix partent. Au depart de la page (autre jour, onglet
+ * ferme), les choix en attente partent sans attendre la minuterie ; si un
+ * envoi est en cours, ceux faits entre-temps partent a sa reponse. Pendant
+ * le depot d'un justificatif, ils restent sur l'appareil. Des choix
+ * retrouves sur l'appareil a l'ouverture ne partent pas seuls : un collegue
+ * a pu faire l'appel entre-temps. La validation reste un geste du formateur.
  *
  * `onEnregistre` : appele apres chaque envoi accepte, et apres un refus qui
  * renvoie l'appel du serveur, pour que le parent relise ce qui en depend.
@@ -34,16 +38,24 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   const [correction, setCorrection] = useState({})
   const [motif, setMotif] = useState('')
   const [justifEnCours, setJustifEnCours] = useState(null)
+  // Relecture forcee au retour depuis le cache arriere du navigateur.
+  const [relu, setRelu] = useState(0)
 
   // Jour affiche : une reponse arrivee apres un changement de jour est ignoree.
   // La generation change a chaque chargement : un aller-retour vers le meme jour ne la reprend pas.
   const courant = useRef('')
   courant.current = `${session}/${jour}`
   const generation = useRef(0)
+  // Faux apres le demontage : une reponse tardive ne touche plus que l'appareil.
+  const monte = useRef(true)
+  useEffect(() => {
+    monte.current = true
+    return () => { monte.current = false }
+  }, [])
   const surCeJour = () => {
     const cle = courant.current
     const g = generation.current
-    return () => courant.current === cle && generation.current === g
+    return () => monte.current && courant.current === cle && generation.current === g
   }
   const apres = useRef(onEnregistre)
   apres.current = onEnregistre
@@ -65,21 +77,15 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
       .then(a => {
         if (!actif) return
         setAppel(a)
-        if (a.etat === 'valide' || !a.peutFaire) {
-          oublierSaisie(session, jour)
-          setSaisie({})
-          return
-        }
-        const retrouvee = saisieUtile(a, lireSaisie(session, jour))
-        setSaisie(retrouvee)
-        if (Object.keys(retrouvee).length) {
-          setSuspendu(true)
-          setMessage({ ton: 'info', texte: 'Des choix non envoyés ont été retrouvés sur cet appareil : vérifiez, puis enregistrez-les.' })
-        }
+        const o = ouvertureAppel(a, lireSaisie(session, jour))
+        if (o.oublier) oublierSaisie(session, jour)
+        setSaisie(o.saisie)
+        setSuspendu(o.suspendu)
+        setMessage(o.message)
       })
       .catch(e => { if (actif) setErreur(e.message) })
     return () => { actif = false }
-  }, [session, jour])
+  }, [session, jour, relu])
 
   const valide = appel?.etat === 'valide'
   // Lecture seule : appel valide, ou compte qui lit sans faire l'appel (lecteur, superadmin).
@@ -202,6 +208,18 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     if (ici()) {
       setAppel(a)
       changerSaisie(s => saisieUtile(a, s))
+    } else if (!monte.current) {
+      // Page quittee pendant l'envoi : les choix faits entre-temps partent avec la revision recue.
+      const reste = saisieUtile(a, lireSaisie(session, jour))
+      garderSaisie(session, jour, reste)
+      if (Object.keys(reste).length) {
+        enregistrerAppel(session, jour, a.revision, reste, { keepalive: true })
+          .then(b => {
+            garderSaisie(session, jour, saisieUtile(b, lireSaisie(session, jour)))
+            prevenir()
+          })
+          .catch(() => {})
+      }
     } else {
       garderSaisie(session, jour, saisieUtile(a, lireSaisie(session, jour)))
     }
@@ -217,6 +235,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
       prevenir()
       if (ici()) setMessage({ ton: 'ok', texte: 'Appel enregistré.' })
     } catch (e) {
+      if (ici()) setSuspendu(suspensionApresEchec(e))
       refus(e, ici)
     } finally {
       setEnvoi(false)
@@ -230,9 +249,9 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     try {
       await envoyer(ici)
       prevenir()
-      if (ici()) setMessage(m => (m?.ton === 'erreur' ? null : m))
+      if (ici()) setMessage(messageApresEnvoiAuto)
     } catch (e) {
-      if (ici()) setSuspendu(true)
+      if (ici()) setSuspendu(suspensionApresEchec(e))
       refus(e, ici)
     } finally {
       setEnvoiAuto(false)
@@ -240,9 +259,10 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   }
   const auto = useRef(null)
   auto.current = enregistrerSeul
-  const autoPossible = envoiAutoPossible({
-    enAttente: nbEnAttente, envoi: envoi || envoiAuto, lecture, edition, suspendu,
-  })
+  const conditions = {
+    enAttente: nbEnAttente, envoi: envoi || envoiAuto, justif: justifEnCours !== null, lecture, edition, suspendu,
+  }
+  const autoPossible = envoiAutoPossible(conditions)
   useEffect(() => {
     if (!autoPossible) return undefined
     const minuterie = setTimeout(() => auto.current?.(), DELAI_ENVOI_AUTO)
@@ -251,12 +271,40 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
 
   // Retour du reseau : les choix restes sur l'appareil partent d'eux-memes
   // (jamais la validation, qui reste un geste du formateur).
+  const immediat = envoiImmediatPossible(conditions)
   const relance = useRef(null)
-  relance.current = nbEnAttente && !envoi && !envoiAuto && !lecture && !edition ? enregistrer : null
+  // Apres une coupure, l'envoi annonce son succes ; sinon il reste discret (envoi automatique).
+  relance.current = !immediat ? null : suspendu === SUSPENSION.reseau ? enregistrer : enregistrerSeul
   useEffect(() => {
     const auRetour = () => relance.current?.()
     window.addEventListener('online', auRetour)
     return () => window.removeEventListener('online', auRetour)
+  }, [])
+
+  // Depart de la page (autre jour, sommaire, onglet ferme) avant la fin de
+  // la minuterie : les choix en attente partent aussitot. La reponse ne
+  // touche que l'appareil (l'ecran n'est plus la) ; un echec les y laisse.
+  const depart = useRef(null)
+  depart.current = immediat && appel ? keepalive => {
+    depart.current = null
+    enregistrerAppel(session, jour, appel.revision, enAttente, { keepalive })
+      .then(a => {
+        garderSaisie(session, jour, saisieUtile(a, lireSaisie(session, jour)))
+        prevenir()
+      })
+      .catch(() => {})
+  } : null
+  useEffect(() => {
+    const auDepart = () => depart.current?.(true)
+    // Retour par le cache arriere : l'ecran restaure peut etre perime, on relit.
+    const auRetourCache = e => { if (e.persisted) setRelu(r => r + 1) }
+    window.addEventListener('pagehide', auDepart)
+    window.addEventListener('pageshow', auRetourCache)
+    return () => {
+      window.removeEventListener('pagehide', auDepart)
+      window.removeEventListener('pageshow', auRetourCache)
+      depart.current?.(false)
+    }
   }, [])
 
   const valider = async () => {

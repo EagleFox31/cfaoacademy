@@ -16,11 +16,13 @@ function etat({ appel = { etat: 'en_cours', peutFaire: true, revision: 1, inscri
   const valide = appel?.etat === 'valide'
   const lecture = valide || appel?.peutFaire === false
   return {
-    appel, erreur: null, message: null, envoi: false, envoiAuto: false, valide, lecture, edition: false,
+    appel, erreur: null, message: null, envoi: false, envoiAuto: false, suspendu: false, valide, lecture, edition: false,
     choixOuverts: !lecture, peutCorriger: valide && appel?.peutFaire === true, vue,
     enregistres: Object.fromEntries((appel?.inscrits || []).map(i => [i.id, i])),
     nbEnAttente: Object.keys(saisie).length, changements: [], lignesChangees: new Set(), motif: '',
-    justifEnCours: null, occupe: false, peutValider: !lecture && vue.restants === 0,
+    justifEnCours: null, occupe: false,
+    // Comme le crochet : ni a venir, ni sans inscrit.
+    peutValider: Boolean(appel) && !lecture && vue.restants === 0 && !appel?.aVenir && vue.inscrits.length > 0,
     choisir: rien, marquerTousPresents: rien, valider: rien, ouvrirCorrection: rien, fermerCorrection: rien,
     setMotif: rien, enregistrerCorrection: rien, justifier: rien, retirerJustif: rien, enregistrer: rien,
     ...reste,
@@ -52,7 +54,8 @@ describe('bloc « L’appel » de la page du jour', () => {
     expect(html).toContain('aria-live="polite"')
   })
   it('appel complet : replié à l’ouverture, « Modifier l’appel », pas de Tous présents', () => {
-    const a = etat({ saisie: { 2: 'retard' } })
+    const appel = { etat: 'en_cours', peutFaire: true, revision: 2, inscrits: [INSCRITS[0], { ...INSCRITS[1], statut: 'retard' }] }
+    const a = etat({ appel })
     const html = rendu(a)
     expect(texte(a)).toContain('Terminé')
     expect(texte(a)).toContain('1 présent · 1 retard')
@@ -85,5 +88,22 @@ describe('bloc « L’appel » de la page du jour', () => {
   it('un refus avec des choix en attente propose « Enregistrer maintenant »', () => {
     const a = etat({ saisie: { 2: 'absent' }, message: { ton: 'erreur', texte: 'Pas de réseau.' } })
     expect(texte(a)).toContain('Enregistrer maintenant')
+  })
+  it('des choix retrouvés (avis, suspendu) proposent aussi « Enregistrer maintenant »', () => {
+    const avis = { ton: 'info', texte: 'Des choix non envoyés ont été retrouvés.' }
+    expect(texte(etat({ saisie: { 2: 'absent' }, suspendu: 'retrouves', message: avis }))).toContain('Enregistrer maintenant')
+    expect(texte(etat({ saisie: { 2: 'absent' }, message: { ton: 'ok', texte: 'Justificatif enregistré.' } })))
+      .not.toContain('Enregistrer maintenant')
+  })
+  it('le badge suit l’appel enregistré, le compte suit l’écran', () => {
+    const a = etat({ saisie: { 2: 'absent' } })
+    const t = texte(a)
+    expect(t).toContain('1 sur 2')
+    expect(t).toContain('1 présent · 1 absent')
+    expect(t).toContain('Chaque choix s’enregistre seul.')
+  })
+  it('l’indication d’envoi reste hors de la zone annoncée', () => {
+    const html = rendu(etat({ saisie: { 2: 'absent' } }))
+    expect(html).toMatch(/<span aria-live="polite">[^<]*<\/span><span class="cra-envoi">/)
   })
 })

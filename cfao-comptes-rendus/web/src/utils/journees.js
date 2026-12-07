@@ -36,6 +36,7 @@ export function statutJour(b, appel, n) {
     libelle: rediges === TEXTES.length ? 'Rédigé' : 'À rédiger',
   }
   let etatAppel = null
+  // Un appel sans inscrit compte fait (rien a renseigner), comme le badge du bloc (`resumeBlocAppel`).
   if (appel) {
     const inscrits = Math.max(0, Number(appel.inscrits) || 0)
     const renseignes = Math.min(inscrits, Math.max(0, Number(appel.renseignes) || 0))
