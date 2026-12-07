@@ -6,7 +6,7 @@ import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import useJoursAppel, { sessionDAppel } from '../hooks/useJoursAppel'
-import CadreModule from '../components/cr/CadreModule'
+import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
@@ -97,6 +97,7 @@ export default function EtapeJour() {
   ]
 
   const h1 = useRef(null)
+  const entete = useHauteurSurRacine('--crp-entete-h')
   useEffect(() => { if (pret && jour) h1.current?.focus() }, [pret, n])
   useFocusDeRepli(h1)
 
@@ -168,7 +169,7 @@ export default function EtapeJour() {
         <div className="cre-cols">
           <section className="crm-carte cre-carte" aria-labelledby="crj-titre">
             <AnnonceChargement enCours={!charge} texte="Chargement de la journée…" />
-            <div className="cre-entete">
+            <div className="cre-entete" ref={entete}>
               <h1 id="crj-titre" ref={h1} tabIndex={-1}>{charge ? titreJour(n, total, jour.date) : nomJour}</h1>
               {charge && <BadgeStatut statut={BADGE_JOUR[jour.statut]}>{LIBELLE_JOUR[jour.statut]}</BadgeStatut>}
               <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>

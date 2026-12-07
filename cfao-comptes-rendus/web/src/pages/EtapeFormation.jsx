@@ -5,7 +5,7 @@ import useEnHautDePage from '../hooks/useEnHautDePage'
 import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
-import CadreModule from '../components/cr/CadreModule'
+import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
@@ -82,6 +82,7 @@ export default function EtapeFormation() {
   ]
 
   const h1 = useRef(null)
+  const entete = useHauteurSurRacine('--crp-entete-h')
   useEffect(() => { if (ouvert) h1.current?.focus() }, [ouvert])
   useFocusDeRepli(h1)
 
@@ -133,7 +134,7 @@ export default function EtapeFormation() {
         <div className="cre-cols">
           <section className="crm-carte cre-carte" aria-labelledby="cre-titre">
             <AnnonceChargement enCours={!ouvert} texte="Chargement du compte rendu…" />
-            <div className="cre-entete">
+            <div className="cre-entete" ref={entete}>
               <h1 id="cre-titre" ref={h1} tabIndex={-1}>Étape 1 sur {etapes.length} · {etape.titre}</h1>
               {ouvert && <BadgeStatut statut={BADGE_ETAPE[etape.statut] || 'a_rediger'}>{etape.libelle}</BadgeStatut>}
               <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>
