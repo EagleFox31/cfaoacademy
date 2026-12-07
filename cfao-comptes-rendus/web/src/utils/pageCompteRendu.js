@@ -5,7 +5,8 @@
  */
 import { joursDeSession } from './compteRendu'
 import { etapeAReprendre } from './statutEtapes'
-import { blocsDuJour } from './journees'
+import { statutJour } from './journees'
+import { jourDAppel } from './appelQuotidien'
 
 const rempli = v => String(v ?? '').trim() !== ''
 
@@ -20,17 +21,16 @@ export function libelleJour(n, iso) {
 }
 
 /**
- * Les journees de la session : `{ n, libelle, statut, faits, total }`,
- * statut `fait` / `en-cours` / `a-faire`. Le jour courant (`courant`) est le
- * premier non termine ; aucun quand tout est termine.
+ * Les journees de la session : `{ n, libelle, statut, faits, total, appel, textes }`
+ * (voir `statutJour`). `joursAppel` : les jours d'appel lus (`lireJours`), le
+ * jour N prend le N-ieme ; null (saisie libre, attente, echec) : sans appel.
+ * Le jour courant (`courant`) est le premier non termine ; aucun quand tout
+ * est termine.
  */
-export function journeesDe(b, session) {
-  const jours = joursDeSession(session).map(({ index: n, date }) => {
-    const blocs = blocsDuJour(b, n)
-    const faits = blocs.filter(x => x.fait).length
-    const statut = faits === blocs.length ? 'fait' : faits ? 'en-cours' : 'a-faire'
-    return { n, libelle: libelleJour(n, date), statut, faits, total: blocs.length, courant: false }
-  })
+export function journeesDe(b, session, joursAppel = null) {
+  const jours = joursDeSession(session).map(({ index: n, date }) => ({
+    n, libelle: libelleJour(n, date), ...statutJour(b, jourDAppel(joursAppel, n) || null, n), courant: false,
+  }))
   const i = jours.findIndex(j => j.statut !== 'fait')
   if (i !== -1) jours[i].courant = true
   return jours

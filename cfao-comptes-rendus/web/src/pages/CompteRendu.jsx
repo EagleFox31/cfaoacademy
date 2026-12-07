@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
+import useJoursAppel from '../hooks/useJoursAppel'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
@@ -63,7 +64,8 @@ export default function CompteRendu() {
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · Compte rendu` : 'Compte rendu')
 
-  const { etapes, jours, commence } = useEtapesCompteRendu(b, session, synthese)
+  const joursAppel = useJoursAppel(b)
+  const { etapes, jours, commence } = useEtapesCompteRendu(b, session, synthese, joursAppel)
   const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   // Seul qui peut rediger est invite a reprendre ; les autres consultent.
   const auteur = peutRediger(user) && !lecteurSeulement(user) && !enConsultation(id)

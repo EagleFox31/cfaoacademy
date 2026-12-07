@@ -25,7 +25,17 @@ describe('journees de la page du compte rendu', () => {
     expect(jours.filter(j => j.courant).map(j => j.n)).toEqual([2])
     expect(jours[0].libelle).toBe('Jour 1 · lundi 23/11')
     expect(resumeJournees(jours)).toBe('1 journée sur 5 terminée')
-    expect(resumeBlocs(jours[1])).toBe('1 bloc terminé sur 4')
+    expect(resumeBlocs(jours[1])).toBe('1 bloc terminé sur 3')
+  })
+  it('compte l appel du N-ieme jour d appel, sans appel lu le texte seul', () => {
+    const b = { jours: { 1: jourComplet, 2: jourComplet } }
+    const appels = [{ inscrits: 3, renseignes: 3 }, { inscrits: 3, renseignes: 1 }]
+    const jours = journeesDe(b, SESSION, appels)
+    expect(jours.map(j => j.statut)).toEqual(['fait', 'en-cours', 'a-faire', 'a-faire', 'a-faire'])
+    expect(jours[1].appel.libelle).toBe('1 sur 3')
+    expect(jours[2].appel).toBeNull()
+    expect(resumeBlocs(jours[1])).toBe('3 blocs terminés sur 4')
+    expect(journeesDe(b, SESSION, null)[1].statut).toBe('fait')
   })
   it('sans session, compte un jour, comme le rapport', () => {
     expect(journeesDe({}, null).map(j => j.libelle)).toEqual(['Jour 1'])

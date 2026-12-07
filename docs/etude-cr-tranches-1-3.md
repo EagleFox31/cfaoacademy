@@ -196,3 +196,37 @@ points ouverts 28, 30, 31, 35 (22 optionnel), E29 et E30.
   sinon rien (pas de faux texte). L'alimentation viendra avec le catalogue (hors tranche).
 - **Journées sur la page du compte rendu** : listées d'après les dates de la session ; elles mènent à l'assistant
   (`?etape=3`) jusqu'à la tranche 3, qui apporte `statutJour`.
+
+### Choix pour la tranche 3 (07/12/2026, avant le code)
+
+**Existant relevé.** Appel : `AppelDuJour.jsx` (432 l., logique dans le composant : lecture, saisie gardée sur l'appareil,
+`revision` et conflit 409, validation, correction avec motif, justificatifs, historique) sur `utils/appelQuotidien.js`
+(API `/cr-donnees/sessions/:id/appels`, `lireJours` → `[{ jour, etat, aVenir, inscrits, renseignes }]`, `jourDAppel(jours, n)`).
+Journée : `EditeurJournee.jsx` (textes en lignes `b.jours[n].{thematiques,forts,ameliorations}`, compteur D6
+`horsAttendu`, « Reprendre le jour N-1 », photos `b.photos['jour-N']`, `MAX_PHOTOS_JOUR` = 4), monté par `PhaseVerification`
+(`appelJours`, `onAppel` → `apresAppel` du crochet). Statut : `journeesDe` (page du compte rendu) compte 4 blocs dont les photos
+(`blocsDuJour`, aussi exigé par la vérification du rapport). Page `AppelQuotidien` (`/portail/appel/:session[/:jour]`, jour ISO).
+
+**Décisions de l'utilisateur (07/12, DECISIONS.md)** : page du jour ouverte dès que le jour a commencé (session du référentiel),
+sans changer l'étape atteinte ; 3 choix d'appel (« Absent excusé » ancien : affiché, non saisi) ; appel enregistré automatiquement,
+« Valider l'appel » volontaire ; jour « Terminé » = appel complet (chaque stagiaire a un statut enregistré) + 3 textes, photos non bloquantes
+pour le jour mais exigées par la vérification du rapport.
+
+**Choix techniques (décidés ici).**
+- `statutJour(b, appel, n)` pur (`utils/journees.js`) : `appel` = entrée de `lireJours` ou `null` (saisie manuelle : pas d'appel exigé) ;
+  appel `Pas commencé` / `n sur N` / `Terminé` ; textes `À rédiger` / `Rédigé` ; jour `Terminé` / `En cours` / `Pas commencé`.
+  `journeesDe(b, session, joursAppel)` s'appuie dessus ; `blocsDuJour` reste la règle du rapport (photos comprises).
+- La page du compte rendu lit aussi `lireJours` (un GET) pour ses journées ; échec ou attente : statut calculé sans l'appel.
+- Logique de l'appel extraite dans `hooks/useAppelDuJour.js` (comme `useCompteRendu` en T2), partagée par `AppelDuJour` (assistant)
+  et le bloc `components/cr/BlocAppel.jsx` (maquette : repliable, résumé `aria-live`, « Tous présents », segments 44 px).
+  Envoi automatique : choix gardés sur l'appareil puis envoyés après ~1 s sans nouveau choix (même `enregistrerAppel`, même `revision`).
+- Page `pages/EtapeJour.jsx`, route `/compte-rendu/:id/jour/:n` (modèle `EtapeObjectifs`) ; `PAGES_ETAPE[3]` → jour courant
+  (`journeesDe`, premier non terminé) ; carte de contexte avec le sommaire « Les journées » ; « Jour suivant › », le dernier jour mène à l'étape 4.
+  Textes en zones libres (une ligne par puce, format inchangé), compteur D6 en orange ; « Reprendre le jour N-1 » gardé ; photos : 4 au plus
+  (cadre de la diapositive, `MAX_PHOTOS_JOUR`), la maquette dit 5.
+- `/portail/appel/:session[/:jour]` → `RedirectionAppel` : lit les jours d'appel, `jour` ISO → rang N, sans jour → `jourParDefaut` ;
+  échec → page du compte rendu. `AppelQuotidien` retiré.
+- Consultation : l'appel s'affiche en lecture (le serveur dit `peutFaire`) ; textes en lecture seule.
+
+**Risques.** Envoi automatique et conflit 409 avec un co-formateur : message existant (« enregistré par quelqu'un d'autre »), choix reportés.
+Page du jour hors étape atteinte : `Navigate` de T2 à assouplir pour l'étape 3 seulement (jour commencé, session du référentiel).
