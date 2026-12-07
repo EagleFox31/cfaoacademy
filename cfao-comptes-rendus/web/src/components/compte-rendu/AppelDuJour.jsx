@@ -1,252 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-
+import useAppelDuJour from '../../hooks/useAppelDuJour'
 import {
-  adresseJustificatif, changementsCorrection, correctionValide, corrigerAppel,
-  deposerJustificatif, enregistrerAppel, ETATS_APPEL, garderSaisie, jourLong,
-  LIBELLE_STATUT, libelleHistorique, lireAppel, lireSaisie, oublierSaisie, peutJustifier,
-  retirerJustificatif, saisieUtile, STATUTS, tousPresents, validerAppel, vueAppel,
+  adresseJustificatif, choixDe, correctionValide, ETATS_APPEL, jourLong, LIBELLE_STATUT, libelleHistorique, peutJustifier,
 } from '../../utils/appelQuotidien'
 import '../../styles/appel.css'
 
 const heure = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 
 /**
- * L'appel d'un jour d'une session : un statut par stagiaire (quatre grands
- * boutons). « Enregistrer » envoie les choix, « Valider l'appel » les envoie
- * et fige le jour. Les choix pas encore partis restent sur l'appareil
- * (reseau coupe, page rechargee). Le serveur decide seul des droits et du
- * jour : l'ecran relaie ses refus. Un appel valide se corrige (« Corriger
- * l'appel » : statuts + motif) ; un retard ou une absence reçoit un
- * justificatif photographie ; l'historique se deplie sous la liste.
+ * L'appel d'un jour d'une session : un statut par stagiaire (trois grands
+ * boutons ; un ancien « Absent excusé » reste affiché). Les choix partent
+ * seuls (`useAppelDuJour`) ; « Enregistrer » les envoie tout de suite,
+ * « Valider l'appel » les envoie et fige le jour. Le serveur decide seul des
+ * droits et du jour : l'ecran relaie ses refus. Un appel valide se corrige
+ * (« Corriger l'appel » : statuts + motif) ; un retard ou une absence reçoit
+ * un justificatif photographie ; l'historique se deplie sous la liste.
  *
  * Monte par la page `AppelQuotidien` (barre d'actions fixee en bas de
  * l'ecran) et par l'etape « Journees » du compte rendu (`integre` : la
- * barre suit la liste). `onEnregistre` est appele apres chaque envoi
- * accepte, et apres un refus qui renvoie l'appel du serveur (valide entre-temps
- * par exemple), pour que le parent relise ce qui en depend.
+ * barre suit la liste). `onEnregistre` : voir `useAppelDuJour`.
  */
 export default function AppelDuJour({ session, jour, onEnregistre, integre = false }) {
-  const [appel, setAppel] = useState()
-  const [saisie, setSaisie] = useState({})
-  const [message, setMessage] = useState(null)
-  const [envoi, setEnvoi] = useState(false)
-  const [erreur, setErreur] = useState(null)
-  const [edition, setEdition] = useState(false)
-  const [correction, setCorrection] = useState({})
-  const [motif, setMotif] = useState('')
-  const [justifEnCours, setJustifEnCours] = useState(null)
-
-  // Jour affiche : une reponse arrivee apres un changement de jour est ignoree.
-  // La generation change a chaque chargement : un aller-retour vers le meme jour ne la reprend pas.
-  const courant = useRef('')
-  courant.current = `${session}/${jour}`
-  const generation = useRef(0)
-  const surCeJour = () => {
-    const cle = courant.current
-    const g = generation.current
-    return () => courant.current === cle && generation.current === g
-  }
-  const apres = useRef(onEnregistre)
-  apres.current = onEnregistre
-  const prevenir = () => apres.current?.()
-
-  useEffect(() => {
-    if (!jour) return undefined
-    let actif = true
-    generation.current += 1
-    setAppel(undefined)
-    setJustifEnCours(null)
-    setMessage(null)
-    setErreur(null)
-    setEdition(false)
-    setCorrection({})
-    setMotif('')
-    lireAppel(session, jour)
-      .then(a => {
-        if (!actif) return
-        setAppel(a)
-        if (a.etat === 'valide' || !a.peutFaire) {
-          oublierSaisie(session, jour)
-          setSaisie({})
-          return
-        }
-        const retrouvee = saisieUtile(a, lireSaisie(session, jour))
-        setSaisie(retrouvee)
-        if (Object.keys(retrouvee).length) {
-          setMessage({ ton: 'info', texte: 'Des choix non envoyés ont été retrouvés sur cet appareil : enregistrez-les.' })
-        }
-      })
-      .catch(e => { if (actif) setErreur(e.message) })
-    return () => { actif = false }
-  }, [session, jour])
-
-  const valide = appel?.etat === 'valide'
-  // Lecture seule : appel valide, ou compte qui lit sans faire l'appel (lecteur, superadmin).
-  const lecture = valide || appel?.peutFaire === false
-  const enAttente = useMemo(() => saisieUtile(appel, saisie), [appel, saisie])
-  const nbEnAttente = Object.keys(enAttente).length
-  const vue = useMemo(
-    () => vueAppel(appel, edition ? correction : enAttente), [appel, edition, correction, enAttente])
-  // Les statuts de l'appel tel que le serveur le tient (un justificatif se rattache a celui-la).
-  const enregistres = useMemo(
-    () => Object.fromEntries((appel?.inscrits || []).map(i => [i.id, i])), [appel])
-  const changements = useMemo(
-    () => changementsCorrection(appel?.inscrits, correction), [appel, correction])
-  const lignesChangees = useMemo(() => new Set(changements.map(c => c.id)), [changements])
-  const peutCorriger = valide && appel?.peutFaire === true
-  const choixOuverts = !lecture || edition
-
-  const changerSaisie = suite => {
-    setSaisie(suite)
-    garderSaisie(session, jour, suite)
-  }
-
-  const choisir = (id, statut) => {
-    if (envoi) return
-    if (edition) setCorrection({ ...correction, [id]: statut })
-    else if (!lecture) changerSaisie({ ...saisie, [id]: statut })
-  }
-
-  const refus = (e, ici = () => true) => {
-    if (e.appel) prevenir()
-    if (!ici()) return
-    if (e.appel) setAppel(e.appel)
-    if (e.code === 'appel_valide') changerSaisie({})
-    if (e.code === 'pas_valide') setEdition(false)
-    setMessage({ ton: 'erreur', texte: e.message })
-  }
-
-  const ouvrirCorrection = () => {
-    setCorrection({})
-    setMotif('')
-    setMessage(null)
-    setEdition(true)
-  }
-
-  const fermerCorrection = () => {
-    setEdition(false)
-    setCorrection({})
-    setMotif('')
-  }
-
-  const enregistrerCorrection = async () => {
-    if (!correctionValide(changements, motif)) return
-    setEnvoi(true)
-    const ici = surCeJour()
-    try {
-      const statuts = Object.fromEntries(changements.map(c => [c.id, c.apres]))
-      const a = await corrigerAppel(session, jour, appel.revision, statuts, motif.trim())
-      prevenir()
-      if (!ici()) return
-      setAppel(a)
-      fermerCorrection()
-      setMessage({ ton: 'ok', texte: 'Correction enregistrée.' })
-    } catch (e) {
-      refus(e, ici)
-    } finally {
-      setEnvoi(false)
-    }
-  }
-
-  const justifier = async (id, fichier) => {
-    if (!fichier) return
-    setJustifEnCours(id)
-    setMessage(null)
-    const ici = surCeJour()
-    try {
-      const a = await deposerJustificatif(session, jour, id, fichier)
-      if (!ici()) return
-      setAppel(a)
-      setMessage({ ton: 'ok', texte: 'Justificatif enregistré.' })
-    } catch (e) {
-      refus(e, ici)
-    } finally {
-      if (ici()) setJustifEnCours(null)
-    }
-  }
-
-  const retirerJustif = async (id, nom) => {
-    if (!window.confirm(`Retirer le justificatif de ${nom} ?`)) return
-    setJustifEnCours(id)
-    setMessage(null)
-    const ici = surCeJour()
-    try {
-      const a = await retirerJustificatif(session, jour, id)
-      if (!ici()) return
-      setAppel(a)
-      setMessage({ ton: 'ok', texte: 'Justificatif retiré.' })
-    } catch (e) {
-      refus(e, ici)
-    } finally {
-      if (ici()) setJustifEnCours(null)
-    }
-  }
-
-  // Envoie les choix en attente ; rend l'appel du serveur.
-  const envoyer = async ici => {
-    if (!nbEnAttente) return appel
-    const a = await enregistrerAppel(session, jour, appel.revision, enAttente)
-    oublierSaisie(session, jour)
-    if (ici()) {
-      setAppel(a)
-      setSaisie({})
-    }
-    return a
-  }
-
-  const enregistrer = async () => {
-    setEnvoi(true)
-    const ici = surCeJour()
-    try {
-      await envoyer(ici)
-      prevenir()
-      if (ici()) setMessage({ ton: 'ok', texte: 'Appel enregistré.' })
-    } catch (e) {
-      refus(e, ici)
-    } finally {
-      setEnvoi(false)
-    }
-  }
-
-  // Retour du reseau : les choix restes sur l'appareil partent d'eux-memes
-  // (jamais la validation, qui reste un geste du formateur).
-  const relance = useRef(null)
-  relance.current = nbEnAttente && !envoi && !lecture && !edition ? enregistrer : null
-  useEffect(() => {
-    const auRetour = () => relance.current?.()
-    window.addEventListener('online', auRetour)
-    return () => window.removeEventListener('online', auRetour)
-  }, [])
-
-  const valider = async () => {
-    if (!window.confirm(`Valider l’appel du ${jourLong(jour)} ? Il ne pourra plus être modifié.`)) return
-    setEnvoi(true)
-    const ici = surCeJour()
-    try {
-      let a
-      try {
-        a = await envoyer(ici)
-      } catch (e) {
-        refus(e, ici)
-        return
-      }
-      try {
-        const v = await validerAppel(session, jour, a.revision)
-        if (ici()) {
-          setAppel(v)
-          setMessage({ ton: 'ok', texte: 'Appel validé.' })
-        }
-      } catch (e) {
-        refus(e, ici)
-        if (a !== appel && ici()) {
-          setMessage({ ton: 'erreur', texte: `Choix enregistrés, mais l’appel n’est pas validé : ${e.message}` })
-        }
-      }
-      prevenir()
-    } finally {
-      setEnvoi(false)
-    }
-  }
+  const {
+    appel, erreur, message, envoi, envoiAuto, valide, lecture, edition, choixOuverts, peutCorriger,
+    vue, enregistres, nbEnAttente, changements, lignesChangees, motif, justifEnCours, occupe, peutValider,
+    choisir, marquerTousPresents, enregistrer, valider, ouvrirCorrection, fermerCorrection, setMotif,
+    enregistrerCorrection, justifier, retirerJustif,
+  } = useAppelDuJour({ session, jour, onEnregistre })
 
   if (!jour) return null
   if (erreur) return <p className="cr-appel-message cr-appel-message--erreur" role="alert">{erreur}</p>
@@ -282,7 +61,7 @@ export default function AppelDuJour({ session, jour, onEnregistre, integre = fal
 
         {appel && !lecture && vue.restants > 0 && (
           <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit cr-appel-tous"
-            disabled={envoi} onClick={() => changerSaisie(tousPresents(appel, enAttente))}>
+            disabled={envoi} onClick={marquerTousPresents}>
             Marquer les {vue.restants} restants présents
           </button>
         )}
@@ -304,11 +83,11 @@ export default function AppelDuJour({ session, jour, onEnregistre, integre = fal
                   </div>
                   {choixOuverts ? (
                     <div className="cr-appel-choix" role="radiogroup" aria-label={`Statut de ${nom}`}>
-                      {STATUTS.map(s => (
+                      {choixDe(i.statut).map(s => (
                         <button key={s.cle} type="button" role="radio"
                           aria-checked={i.statut === s.cle}
                           className={`cr-appel-bouton cr-appel-bouton--${s.cle}`}
-                          disabled={envoi}
+                          disabled={envoi || s.ancien}
                           onClick={() => choisir(i.id, s.cle)}>
                           {s.libelle}
                         </button>
@@ -411,15 +190,16 @@ export default function AppelDuJour({ session, jour, onEnregistre, integre = fal
           <div className={`${integre ? '' : 'container '}cr-appel-barre-int`}>
             <p className="cr-appel-compteur" aria-live="polite">
               {vue.restants ? `${vue.restants} sans statut` : 'Tous renseignés'}
-              {nbEnAttente > 0 && <small> · {nbEnAttente} non envoyé{nbEnAttente > 1 ? 's' : ''}</small>}
+              {envoiAuto ? <small> · enregistrement…</small>
+                : nbEnAttente > 0 && <small> · {nbEnAttente} non envoyé{nbEnAttente > 1 ? 's' : ''}</small>}
             </p>
             <div className="cr-appel-actions">
               <button type="button" className="cr-btn cr-btn--ghost"
-                disabled={envoi || !nbEnAttente} onClick={enregistrer}>
+                disabled={occupe || !nbEnAttente} onClick={enregistrer}>
                 Enregistrer
               </button>
               <button type="button" className="cr-btn cr-btn--primary"
-                disabled={envoi || vue.restants > 0 || appel.aVenir || !vue.inscrits.length}
+                disabled={!peutValider}
                 onClick={valider}>
                 Valider l’appel
               </button>

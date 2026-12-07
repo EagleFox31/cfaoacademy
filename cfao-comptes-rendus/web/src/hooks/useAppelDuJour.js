@@ -1,0 +1,304 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  changementsCorrection, correctionValide, corrigerAppel, deposerJustificatif, DELAI_ENVOI_AUTO,
+  enregistrerAppel, envoiAutoPossible, garderSaisie, jourLong, lireAppel, lireSaisie, oublierSaisie,
+  retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
+} from '../utils/appelQuotidien'
+
+/**
+ * L'appel d'un jour d'une session, sans l'affichage : lecture, choix gardes
+ * sur l'appareil, envoi automatique, validation, correction, justificatifs.
+ * Partage par `AppelDuJour` (assistant) et le bloc d'appel de la page du jour.
+ *
+ * Envoi automatique (decision du 07/12) : les choix partent ~1 s apres le
+ * dernier, sans bloquer la saisie ; un choix fait pendant l'envoi reste en
+ * attente et part au tour suivant. Un refus ou un reseau coupe suspend
+ * l'envoi automatique : le message s'affiche, le formateur reprend la main
+ * (nouveau choix ou « Enregistrer ») ; au retour du reseau les choix partent.
+ * Des choix retrouves sur l'appareil a l'ouverture ne partent pas seuls :
+ * un collegue a pu faire l'appel entre-temps. La validation reste un geste
+ * du formateur.
+ *
+ * `onEnregistre` : appele apres chaque envoi accepte, et apres un refus qui
+ * renvoie l'appel du serveur, pour que le parent relise ce qui en depend.
+ */
+export default function useAppelDuJour({ session, jour, onEnregistre }) {
+  const [appel, setAppel] = useState()
+  const [saisie, setSaisie] = useState({})
+  const [message, setMessage] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [envoiAuto, setEnvoiAuto] = useState(false)
+  const [suspendu, setSuspendu] = useState(false)
+  const [erreur, setErreur] = useState(null)
+  const [edition, setEdition] = useState(false)
+  const [correction, setCorrection] = useState({})
+  const [motif, setMotif] = useState('')
+  const [justifEnCours, setJustifEnCours] = useState(null)
+
+  // Jour affiche : une reponse arrivee apres un changement de jour est ignoree.
+  // La generation change a chaque chargement : un aller-retour vers le meme jour ne la reprend pas.
+  const courant = useRef('')
+  courant.current = `${session}/${jour}`
+  const generation = useRef(0)
+  const surCeJour = () => {
+    const cle = courant.current
+    const g = generation.current
+    return () => courant.current === cle && generation.current === g
+  }
+  const apres = useRef(onEnregistre)
+  apres.current = onEnregistre
+  const prevenir = () => apres.current?.()
+
+  useEffect(() => {
+    if (!jour) return undefined
+    let actif = true
+    generation.current += 1
+    setAppel(undefined)
+    setJustifEnCours(null)
+    setMessage(null)
+    setErreur(null)
+    setEdition(false)
+    setCorrection({})
+    setMotif('')
+    setSuspendu(false)
+    lireAppel(session, jour)
+      .then(a => {
+        if (!actif) return
+        setAppel(a)
+        if (a.etat === 'valide' || !a.peutFaire) {
+          oublierSaisie(session, jour)
+          setSaisie({})
+          return
+        }
+        const retrouvee = saisieUtile(a, lireSaisie(session, jour))
+        setSaisie(retrouvee)
+        if (Object.keys(retrouvee).length) {
+          setSuspendu(true)
+          setMessage({ ton: 'info', texte: 'Des choix non envoyés ont été retrouvés sur cet appareil : vérifiez, puis enregistrez-les.' })
+        }
+      })
+      .catch(e => { if (actif) setErreur(e.message) })
+    return () => { actif = false }
+  }, [session, jour])
+
+  const valide = appel?.etat === 'valide'
+  // Lecture seule : appel valide, ou compte qui lit sans faire l'appel (lecteur, superadmin).
+  const lecture = valide || appel?.peutFaire === false
+  const enAttente = useMemo(() => saisieUtile(appel, saisie), [appel, saisie])
+  const nbEnAttente = Object.keys(enAttente).length
+  const vue = useMemo(
+    () => vueAppel(appel, edition ? correction : enAttente), [appel, edition, correction, enAttente])
+  // Les statuts de l'appel tel que le serveur le tient (un justificatif se rattache a celui-la).
+  const enregistres = useMemo(
+    () => Object.fromEntries((appel?.inscrits || []).map(i => [i.id, i])), [appel])
+  const changements = useMemo(
+    () => changementsCorrection(appel?.inscrits, correction), [appel, correction])
+  const lignesChangees = useMemo(() => new Set(changements.map(c => c.id)), [changements])
+  const peutCorriger = valide && appel?.peutFaire === true
+  const choixOuverts = !lecture || edition
+
+  // `suite` : la nouvelle saisie, ou une fonction de la saisie courante (un envoi peut la changer entre deux rendus).
+  const changerSaisie = suite => setSaisie(s => {
+    const n = typeof suite === 'function' ? suite(s) : suite
+    garderSaisie(session, jour, n)
+    return n
+  })
+
+  const choisir = (id, statut) => {
+    if (envoi) return
+    if (edition) setCorrection({ ...correction, [id]: statut })
+    else if (!lecture) {
+      setSuspendu(false)
+      changerSaisie(s => ({ ...s, [id]: statut }))
+    }
+  }
+
+  const marquerTousPresents = () => {
+    if (envoi || lecture) return
+    setSuspendu(false)
+    changerSaisie(tousPresents(appel, enAttente))
+  }
+
+  const refus = (e, ici = () => true) => {
+    if (e.appel) prevenir()
+    if (!ici()) return
+    if (e.appel) setAppel(e.appel)
+    if (e.code === 'appel_valide') changerSaisie({})
+    if (e.code === 'pas_valide') setEdition(false)
+    setMessage({ ton: 'erreur', texte: e.message })
+  }
+
+  const ouvrirCorrection = () => {
+    setCorrection({})
+    setMotif('')
+    setMessage(null)
+    setEdition(true)
+  }
+
+  const fermerCorrection = () => {
+    setEdition(false)
+    setCorrection({})
+    setMotif('')
+  }
+
+  const enregistrerCorrection = async () => {
+    if (!correctionValide(changements, motif)) return
+    setEnvoi(true)
+    const ici = surCeJour()
+    try {
+      const statuts = Object.fromEntries(changements.map(c => [c.id, c.apres]))
+      const a = await corrigerAppel(session, jour, appel.revision, statuts, motif.trim())
+      prevenir()
+      if (!ici()) return
+      setAppel(a)
+      fermerCorrection()
+      setMessage({ ton: 'ok', texte: 'Correction enregistrée.' })
+    } catch (e) {
+      refus(e, ici)
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  const justifier = async (id, fichier) => {
+    if (!fichier) return
+    setJustifEnCours(id)
+    setMessage(null)
+    const ici = surCeJour()
+    try {
+      const a = await deposerJustificatif(session, jour, id, fichier)
+      if (!ici()) return
+      setAppel(a)
+      setMessage({ ton: 'ok', texte: 'Justificatif enregistré.' })
+    } catch (e) {
+      refus(e, ici)
+    } finally {
+      if (ici()) setJustifEnCours(null)
+    }
+  }
+
+  const retirerJustif = async (id, nom) => {
+    if (!window.confirm(`Retirer le justificatif de ${nom} ?`)) return
+    setJustifEnCours(id)
+    setMessage(null)
+    const ici = surCeJour()
+    try {
+      const a = await retirerJustificatif(session, jour, id)
+      if (!ici()) return
+      setAppel(a)
+      setMessage({ ton: 'ok', texte: 'Justificatif retiré.' })
+    } catch (e) {
+      refus(e, ici)
+    } finally {
+      if (ici()) setJustifEnCours(null)
+    }
+  }
+
+  // Envoie les choix en attente ; rend l'appel du serveur. Les choix faits
+  // pendant la requete restent en attente (sur l'ecran et sur l'appareil).
+  const envoyer = async ici => {
+    if (!nbEnAttente) return appel
+    const a = await enregistrerAppel(session, jour, appel.revision, enAttente)
+    if (ici()) {
+      setAppel(a)
+      changerSaisie(s => saisieUtile(a, s))
+    } else {
+      garderSaisie(session, jour, saisieUtile(a, lireSaisie(session, jour)))
+    }
+    return a
+  }
+
+  const enregistrer = async () => {
+    setSuspendu(false)
+    setEnvoi(true)
+    const ici = surCeJour()
+    try {
+      await envoyer(ici)
+      prevenir()
+      if (ici()) setMessage({ ton: 'ok', texte: 'Appel enregistré.' })
+    } catch (e) {
+      refus(e, ici)
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  // L'envoi automatique : sans message en cas de succes, la saisie reste libre.
+  const enregistrerSeul = async () => {
+    setEnvoiAuto(true)
+    const ici = surCeJour()
+    try {
+      await envoyer(ici)
+      prevenir()
+      if (ici()) setMessage(m => (m?.ton === 'erreur' ? null : m))
+    } catch (e) {
+      if (ici()) setSuspendu(true)
+      refus(e, ici)
+    } finally {
+      setEnvoiAuto(false)
+    }
+  }
+  const auto = useRef(null)
+  auto.current = enregistrerSeul
+  const autoPossible = envoiAutoPossible({
+    enAttente: nbEnAttente, envoi: envoi || envoiAuto, lecture, edition, suspendu,
+  })
+  useEffect(() => {
+    if (!autoPossible) return undefined
+    const minuterie = setTimeout(() => auto.current?.(), DELAI_ENVOI_AUTO)
+    return () => clearTimeout(minuterie)
+  }, [autoPossible, saisie])
+
+  // Retour du reseau : les choix restes sur l'appareil partent d'eux-memes
+  // (jamais la validation, qui reste un geste du formateur).
+  const relance = useRef(null)
+  relance.current = nbEnAttente && !envoi && !envoiAuto && !lecture && !edition ? enregistrer : null
+  useEffect(() => {
+    const auRetour = () => relance.current?.()
+    window.addEventListener('online', auRetour)
+    return () => window.removeEventListener('online', auRetour)
+  }, [])
+
+  const valider = async () => {
+    if (!window.confirm(`Valider l’appel du ${jourLong(jour)} ? Il ne pourra plus être modifié.`)) return
+    setEnvoi(true)
+    const ici = surCeJour()
+    try {
+      let a
+      try {
+        a = await envoyer(ici)
+      } catch (e) {
+        refus(e, ici)
+        return
+      }
+      try {
+        const v = await validerAppel(session, jour, a.revision)
+        if (ici()) {
+          setAppel(v)
+          setMessage({ ton: 'ok', texte: 'Appel validé.' })
+        }
+      } catch (e) {
+        refus(e, ici)
+        if (a !== appel && ici()) {
+          setMessage({ ton: 'erreur', texte: `Choix enregistrés, mais l’appel n’est pas validé : ${e.message}` })
+        }
+      }
+      prevenir()
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  return {
+    appel, erreur, message, envoi, envoiAuto, suspendu,
+    valide, lecture, edition, choixOuverts, peutCorriger,
+    vue, enregistres, nbEnAttente, changements, lignesChangees, motif, justifEnCours,
+    // Occupe : rien ne se valide ni ne s'enregistre a la main pendant un envoi.
+    occupe: envoi || envoiAuto,
+    peutValider: Boolean(appel) && !lecture && !envoi && !envoiAuto
+      && vue.restants === 0 && !appel.aVenir && vue.inscrits.length > 0,
+    choisir, marquerTousPresents, enregistrer, valider,
+    ouvrirCorrection, fermerCorrection, setMotif, enregistrerCorrection,
+    justifier, retirerJustif,
+  }
+}

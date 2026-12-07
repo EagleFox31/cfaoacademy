@@ -172,6 +172,25 @@ export function tousPresents(appel, saisie) {
   return suite
 }
 
+/** Les choix proposes (decision du 07/12) : « Absent excuse », ancien, ne se saisit plus. */
+export const STATUTS_SAISIS = STATUTS.filter(s => s.cle !== 'absent_excuse')
+
+/** Les choix d'une ligne : les trois proposes, plus l'ancien statut excuse s'il est deja pose (affiche, pas saisissable). */
+export const choixDe = statut =>
+  (statut === 'absent_excuse' ? [...STATUTS_SAISIS, { ...STATUTS[3], ancien: true }] : STATUTS_SAISIS)
+
+/** Delai sans nouveau choix avant l'envoi automatique de l'appel. */
+export const DELAI_ENVOI_AUTO = 1000
+
+/**
+ * L'appel part seul quand des choix attendent, que rien n'est en cours
+ * d'envoi, que l'appel se saisit (ni lecture, ni correction) et que l'envoi
+ * automatique n'est pas suspendu (refus ou reseau coupe : le formateur
+ * reprend la main).
+ */
+export const envoiAutoPossible = ({ enAttente, envoi, lecture, edition, suspendu }) =>
+  enAttente > 0 && !envoi && !lecture && !edition && !suspendu
+
 /** Les statuts qui changent vraiment par rapport a l'appel du serveur : `[{ id, avant, apres }]`. Un statut vide n'est pas une correction. */
 export function changementsCorrection(inscrits, saisie) {
   return (inscrits || [])

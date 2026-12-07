@@ -5,6 +5,7 @@ import {
   deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie, jourCourt, jourParDefaut,
   ETATS_APPEL, jourDAppel, jourLong, libelleEtatJour, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
+  choixDe, envoiAutoPossible, STATUTS_SAISIS,
 } from './appelQuotidien'
 
 const APPEL = {
@@ -310,5 +311,29 @@ describe('resumeAppel : en-tête du volet d’appel dans Journées', () => {
     expect(resumeAppel({}, auj)).toEqual({ resume: 'Chargement…', valeur: '—', ton: null })
     expect(resumeAppel({ erreur: 'x' }, auj).resume).toBe('Indisponible')
     expect(resumeAppel(undefined, auj).resume).toBe('Chargement…')
+  })
+})
+
+describe('saisie de l’appel : trois choix et envoi automatique', () => {
+  it('propose trois choix ; un ancien « Absent excusé » reste affiché, marqué ancien', () => {
+    expect(STATUTS_SAISIS.map(s => s.cle)).toEqual(['present', 'retard', 'absent'])
+    expect(choixDe('absent')).toBe(STATUTS_SAISIS)
+    expect(choixDe(null)).toBe(STATUTS_SAISIS)
+    const c = choixDe('absent_excuse')
+    expect(c.map(s => s.cle)).toEqual(['present', 'retard', 'absent', 'absent_excuse'])
+    expect(c[3]).toMatchObject({ libelle: 'Absent excusé', ancien: true })
+  })
+  it('part seul seulement avec des choix en attente, rien en cours, ni lecture, ni correction, ni suspension', () => {
+    const ok = { enAttente: 1, envoi: false, lecture: false, edition: false, suspendu: false }
+    expect(envoiAutoPossible(ok)).toBe(true)
+    expect(envoiAutoPossible({ ...ok, enAttente: 0 })).toBe(false)
+    expect(envoiAutoPossible({ ...ok, envoi: true })).toBe(false)
+    expect(envoiAutoPossible({ ...ok, lecture: true })).toBe(false)
+    expect(envoiAutoPossible({ ...ok, edition: true })).toBe(false)
+    expect(envoiAutoPossible({ ...ok, suspendu: true })).toBe(false)
+  })
+  it('après un envoi, un choix fait pendant la requête reste en attente', () => {
+    const serveur = { inscrits: [{ id: 'a', statut: 'present' }, { id: 'b', statut: null }] }
+    expect(saisieUtile(serveur, { a: 'present', b: 'retard' })).toEqual({ b: 'retard' })
   })
 })
