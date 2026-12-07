@@ -16,7 +16,9 @@ vi.mock('react-router-dom', async importOriginal => {
 vi.mock('./pages/CompteRendu', () => ({ default: () => h('main', { 'data-page': 'compte-rendu' }) }))
 vi.mock('./pages/TrainerReportNew', () => ({ default: () => h('main', { 'data-page': 'assistant' }) }))
 
-const { ROUTES_MODULE, ROUTES_PROTEGEES, PontCompteRendu, AssistantOuPage } = await import('./App.jsx')
+vi.mock('./utils/appelQuotidien', () => ({ lireJours: () => new Promise(() => {}) }))
+
+const { ROUTES_MODULE, ROUTES_PROTEGEES, PontCompteRendu, AssistantOuPage, RedirectionAppel } = await import('./App.jsx')
 
 const cibleDe = chemin => {
   const m = matchRoutes(ROUTES_PROTEGEES, chemin)
@@ -76,5 +78,28 @@ describe('assistant sur une session', () => {
   it('avec une etape ou un telechargement, reste servi', () => {
     expect(rendu('?session=42&etape=2')).toContain('data-page="assistant"')
     expect(rendu('?session=42&etape=5&telecharger=1')).toContain('data-page="assistant"')
+  })
+})
+
+describe('ancienne page d appel', () => {
+  const rendu = chemin => renderToStaticMarkup(h(MemoryRouter, { initialEntries: [chemin] },
+    h(Routes, null, ROUTES_PROTEGEES.filter(r => r.path.startsWith('/portail/appel'))
+      .map(r => h(Route, { key: r.path, path: r.path, element: h(RedirectionAppel) })))))
+  it('les deux adresses sont servies par la redirection', () => {
+    expect(cibleDe('/portail/appel/42')).toEqual({})
+    expect(matchRoutes(ROUTES_PROTEGEES, '/portail/appel/42/2026-11-24')[0].route.element.type).toBe(RedirectionAppel)
+  })
+  it('sans jour : la page du jour, tout de suite', () => {
+    const html = rendu('/portail/appel/42')
+    expect(html).toContain('data-vers="/compte-rendu/42/jour"')
+    expect(html).toContain('data-remplace="true"')
+  })
+  it('jour illisible : la page du compte rendu', () => {
+    expect(rendu('/portail/appel/42/demain')).toContain('data-vers="/compte-rendu/42"')
+  })
+  it('une date : attend la lecture des jours', () => {
+    const html = rendu('/portail/appel/42/2026-11-24')
+    expect(html).toContain('role="status"')
+    expect(html).not.toContain('data-vers')
   })
 })

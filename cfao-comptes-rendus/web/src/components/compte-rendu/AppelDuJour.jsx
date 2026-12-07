@@ -15,9 +15,8 @@ const heure = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short',
  * (« Corriger l'appel » : statuts + motif) ; un retard ou une absence reçoit
  * un justificatif photographie ; l'historique se deplie sous la liste.
  *
- * Monte par la page `AppelQuotidien` (barre d'actions fixee en bas de
- * l'ecran) et par l'etape « Journees » du compte rendu (`integre` : la
- * barre suit la liste). `onEnregistre` : voir `useAppelDuJour`.
+ * Monte par l'etape « Journees » de l'assistant (`integre` : la barre
+ * suit la liste ; sans `integre`, elle est fixee en bas de l'ecran). `onEnregistre` : voir `useAppelDuJour`.
  */
 export default function AppelDuJour({ session, jour, onEnregistre, integre = false }) {
   const {

@@ -258,23 +258,6 @@ export function libelleHistorique(entree) {
   return `Correction : ${corps}${entree?.motif ? ` — ${entree.motif}` : ''}`
 }
 
-/** Le jour ouvert par defaut : aujourd'hui s'il fait partie de la session, sinon le dernier jour passe, sinon le premier. */
-export function jourParDefaut(jours, aujourdhui) {
-  if (!jours?.length) return null
-  const iso = jours.map(j => j.jour)
-  if (iso.includes(aujourdhui)) return aujourdhui
-  const passes = iso.filter(j => j < aujourdhui)
-  return passes.length ? passes[passes.length - 1] : iso[0]
-}
-
-/** « lun. 09/03 », pour une puce de jour. */
-export function jourCourt(iso) {
-  const [a, m, j] = iso.split('-').map(Number)
-  const d = new Date(a, m - 1, j)
-  const semaine = d.toLocaleDateString('fr-FR', { weekday: 'short' })
-  return `${semaine} ${String(j).padStart(2, '0')}/${String(m).padStart(2, '0')}`
-}
-
 /** « lundi 9 mars 2026 ». */
 export function jourLong(iso) {
   const [a, m, j] = iso.split('-').map(Number)
@@ -307,7 +290,7 @@ export function jourDAppel(jours, numero) {
 }
 
 /** Libelle de l'etat d'un jour d'appel : un jour futur encore a faire est « À venir ». */
-export function libelleEtatJour(j, aujourdhui) {
+function libelleEtatJour(j, aujourdhui) {
   if (!j) return '—'
   if (j.etat === 'a_faire' && j.jour > aujourdhui) return 'À venir'
   return ETATS_APPEL[j.etat]?.libelle || '—'

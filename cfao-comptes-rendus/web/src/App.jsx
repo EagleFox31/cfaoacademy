@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 
 import AnnonceMaintenance from './components/AnnonceMaintenance'
@@ -7,13 +8,13 @@ import ListeComptesRendus from './pages/ListeComptesRendus'
 import Connexion from './pages/Connexion'
 import JournalErreurs from './pages/JournalErreurs'
 import Administration from './pages/Administration'
-import AppelQuotidien from './pages/AppelQuotidien'
 import TrainerReportNew from './pages/TrainerReportNew'
 import CompteRendu from './pages/CompteRendu'
 import EtapeFormation from './pages/EtapeFormation'
 import EtapeObjectifs from './pages/EtapeObjectifs'
 import EtapeJour from './pages/EtapeJour'
-import { REDIRECTIONS, versAssistant, versPageCompteRendu } from './utils/adressesModule'
+import { REDIRECTIONS, versAssistant, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
+import { lireJours } from './utils/appelQuotidien'
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
 function Protege({ avecBarre = true }) {
@@ -62,6 +63,25 @@ export function PontCompteRendu() {
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
 }
 
+/**
+ * Ancienne page d'appel `/portail/appel/:session[/:jour]` : l'appel se fait
+ * desormais dans la page du jour du compte rendu. Un jour donne en date est
+ * traduit en rang d'apres les jours d'appel de la session.
+ */
+export function RedirectionAppel() {
+  const { session, jour } = useParams()
+  const [jours, setJours] = useState()
+  const cible = versJourDAppel(session, jour, jours)
+  useEffect(() => {
+    if (cible) return undefined
+    let actif = true
+    lireJours(session).then(js => js, () => null).then(js => { if (actif) setJours(js) })
+    return () => { actif = false }
+  }, [session, jour])
+  if (cible) return <Navigate to={cible} replace />
+  return <p className="container" role="status">Ouverture de l’appel…</p>
+}
+
 /** Les pages du module, qui portent leur propre barre (`CadreModule`). */
 export const ROUTES_MODULE = [
   { path: '/', element: <ListeComptesRendus /> },
@@ -77,8 +97,8 @@ export const ROUTES_PROTEGEES = [
   { path: '/portail/compte-rendu/nouveau', element: <AssistantOuPage /> },
   { path: '/portail/journal-erreurs', element: <JournalErreurs /> },
   { path: '/portail/administration', element: <Administration /> },
-  { path: '/portail/appel/:session', element: <AppelQuotidien /> },
-  { path: '/portail/appel/:session/:jour', element: <AppelQuotidien /> },
+  { path: '/portail/appel/:session', element: <RedirectionAppel /> },
+  { path: '/portail/appel/:session/:jour', element: <RedirectionAppel /> },
   ...Object.entries(REDIRECTIONS).map(([ancienne, nouvelle]) => (
     { path: ancienne, element: <Navigate to={nouvelle} replace /> })),
 ]

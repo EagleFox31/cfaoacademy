@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
-import { REDIRECTIONS, clicSimple, versAssistant, versEtape, versPageCompteRendu } from './adressesModule'
+import { REDIRECTIONS, clicSimple, versAssistant, versEtape, versJourDAppel, versPageCompteRendu } from './adressesModule'
 import { lireEtat } from './listeComptesRendus'
 
 describe('anciennes adresses', () => {
@@ -61,5 +61,25 @@ describe('clicSimple', () => {
     for (const e of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }, { button: 0, altKey: true }]) {
       expect(clicSimple(e)).toBe(false)
     }
+  })
+})
+
+describe('ancienne page d appel → page du jour', () => {
+  const JOURS = ['2026-11-23', '2026-11-24', '2026-11-25'].map(jour => ({ jour }))
+  it('sans jour : la page du jour choisit ou reprendre, sans lecture', () => {
+    expect(versJourDAppel('42', undefined)).toBe('/compte-rendu/42/jour')
+  })
+  it('une date de la session : son rang', () => {
+    expect(versJourDAppel('42', '2026-11-24', JOURS)).toBe('/compte-rendu/42/jour/2')
+    expect(versJourDAppel('4 2', '2026-11-23', JOURS)).toBe('/compte-rendu/4%202/jour/1')
+  })
+  it('une date valide attend la lecture des jours', () => {
+    expect(versJourDAppel('42', '2026-11-24', undefined)).toBeNull()
+  })
+  it('date hors session, illisible ou lecture en echec : la page du compte rendu', () => {
+    expect(versJourDAppel('42', '2026-12-01', JOURS)).toBe('/compte-rendu/42')
+    expect(versJourDAppel('42', 'demain', undefined)).toBe('/compte-rendu/42')
+    expect(versJourDAppel('42', '2026-11-24', null)).toBe('/compte-rendu/42')
+    expect(versJourDAppel('42', '2026-11-24', [])).toBe('/compte-rendu/42')
   })
 })

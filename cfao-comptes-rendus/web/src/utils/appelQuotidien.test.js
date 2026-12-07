@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel,
-  deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie, jourCourt, jourParDefaut,
-  ETATS_APPEL, jourDAppel, jourLong, libelleEtatJour, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
+  deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie,
+  ETATS_APPEL, jourDAppel, jourLong, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
   choixDe, envoiAutoPossible, STATUTS_SAISIS, initiales, resumeBlocAppel,
 } from './appelQuotidien'
@@ -151,17 +151,7 @@ describe('calculs de l’ecran', () => {
     expect(tousPresents(APPEL, { 1: null })).toEqual({ 1: 'present', 2: 'present', 3: 'present' })
   })
 
-  it('jourParDefaut : aujourd’hui, sinon le dernier jour passe, sinon le premier', () => {
-    const jours = ['2026-03-09', '2026-03-10', '2026-03-11'].map(jour => ({ jour }))
-    expect(jourParDefaut(jours, '2026-03-10')).toBe('2026-03-10')
-    expect(jourParDefaut(jours, '2026-03-14')).toBe('2026-03-11')
-    expect(jourParDefaut(jours, '2026-03-01')).toBe('2026-03-09')
-    expect(jourParDefaut([], '2026-03-10')).toBeNull()
-    expect(jourParDefaut(undefined, '2026-03-10')).toBeNull()
-  })
-
   it('formate les dates', () => {
-    expect(jourCourt('2026-03-09')).toMatch(/^lun\.? 09\/03$/)
     expect(aujourdhuiIso(new Date(2026, 2, 9, 23, 30))).toBe('2026-03-09')
   })
 })
@@ -283,15 +273,6 @@ describe('jourDAppel : la page jour-N du compte rendu et son appel', () => {
   })
   it('chaque état du serveur a un libellé', () => {
     for (const j of jours) expect(ETATS_APPEL[j.etat].libelle).toBeTruthy()
-  })
-})
-
-describe('libelleEtatJour : état d’un jour d’appel', () => {
-  it('à faire et futur : À venir ; sinon le libellé de l’état', () => {
-    expect(libelleEtatJour({ jour: '2026-03-12', etat: 'a_faire' }, '2026-03-10')).toBe('À venir')
-    expect(libelleEtatJour({ jour: '2026-03-10', etat: 'a_faire' }, '2026-03-10')).toBe(ETATS_APPEL.a_faire.libelle)
-    expect(libelleEtatJour({ jour: '2026-03-09', etat: 'valide' }, '2026-03-10')).toBe(ETATS_APPEL.valide.libelle)
-    expect(libelleEtatJour(null, '2026-03-10')).toBe('—')
   })
 })
 

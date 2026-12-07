@@ -46,6 +46,24 @@ export function versEtape(id, n, jour = null) {
   return n === 3 && Number.isInteger(jour) && jour >= 1 ? `${base}/${jour}` : base
 }
 
+const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Ancienne page d'appel `/portail/appel/:session[/:jour]` → la page du jour
+ * du compte rendu de cette session (il porte l'id de la session du
+ * referentiel). Sans jour, la page du jour choisit ou reprendre. `jours` :
+ * les jours d'appel lus (`lireJours`), null si la lecture a echoue,
+ * undefined tant qu'ils ne sont pas lus (renvoie alors null : attendre).
+ * Jour illisible ou absent de la session → la page du compte rendu.
+ */
+export function versJourDAppel(session, jour, jours) {
+  if (!jour) return versEtape(session, 3)
+  const valide = DATE_ISO.test(jour)
+  if (valide && jours === undefined) return null
+  const rang = valide && Array.isArray(jours) ? jours.findIndex(j => j.jour === jour) + 1 : 0
+  return rang ? versEtape(session, 3, rang) : `/compte-rendu/${encodeURIComponent(session)}`
+}
+
 /**
  * `/portail/compte-rendu/nouveau?session=X` sans etape ni telechargement →
  * `/compte-rendu/X` ; null quand l'assistant doit rester servi.
