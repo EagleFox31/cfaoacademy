@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Nav from '../portail/Nav'
 import { useAuth } from '../../lib/auth'
@@ -80,6 +80,47 @@ export function useHauteurSurRacine(nom) {
   }, [nom])
 }
 
+/**
+ * Butee de defilement : le rebond du navigateur est coupe (il deplacait la
+ * barre), et une lueur discrete apparait au bord atteint quand on pousse
+ * encore, comme la lueur de fin de liste d'Android.
+ */
+export function useButeeDefilement() {
+  const [bord, setBord] = useState(null)
+  useEffect(() => {
+    let minuterie
+    let yTouche = null
+    const signaler = delta => {
+      const el = document.scrollingElement || document.documentElement
+      const enBas = el.scrollTop + window.innerHeight >= el.scrollHeight - 1
+      const enHaut = el.scrollTop <= 0
+      const cible = delta > 0 && enBas ? 'bas' : delta < 0 && enHaut ? 'haut' : null
+      if (!cible) return
+      setBord(cible)
+      clearTimeout(minuterie)
+      minuterie = setTimeout(() => setBord(null), 450)
+    }
+    const roue = e => signaler(e.deltaY)
+    const debut = e => { yTouche = e.touches[0]?.clientY ?? null }
+    const glisse = e => {
+      const y = e.touches[0]?.clientY
+      if (yTouche == null || y == null) return
+      signaler(yTouche - y)
+      yTouche = y
+    }
+    window.addEventListener('wheel', roue, { passive: true })
+    window.addEventListener('touchstart', debut, { passive: true })
+    window.addEventListener('touchmove', glisse, { passive: true })
+    return () => {
+      clearTimeout(minuterie)
+      window.removeEventListener('wheel', roue)
+      window.removeEventListener('touchstart', debut)
+      window.removeEventListener('touchmove', glisse)
+    }
+  }, [])
+  return bord
+}
+
 export default function CadreModule({ fil, collant = null, className = '', children }) {
   // La hauteur reelle de la bande collante (✕ absent, retour a la ligne,
   // zoom) cale l'en-tete collant du tableau et le defilement vers un focus.
@@ -88,8 +129,11 @@ export default function CadreModule({ fil, collant = null, className = '', child
   // de lecture des pages de travail est pose par `.crm` (cr.css).
   const { user } = useAuth()
   usePortalBackground(user)
+  const bord = useButeeDefilement()
   return (
     <div className="crm">
+      <div className={`crm-butee crm-butee--haut${bord === 'haut' ? ' crm-butee--on' : ''}`} aria-hidden="true" />
+      <div className={`crm-butee crm-butee--bas${bord === 'bas' ? ' crm-butee--on' : ''}`} aria-hidden="true" />
       <a className="crm-evitement" href="#contenu">Aller au contenu</a>
       <Nav />
       <main id="contenu" className={`crm-main ${className}`.trim()}>

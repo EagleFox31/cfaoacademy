@@ -84,6 +84,30 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
   font-size: 15px;
   line-height: 1.5;
 }
+/* Sur les pages de travail, rien de ce qui defile ne transparait sous la
+   barre : barre opaque, sans le verre du portail. */
+body.portal-bg-active .crm .nav:not(.nav--menu-open) {
+  background: var(--paper);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* Pas de rebond en butee (il emportait la barre) ; a la place, une lueur
+   au bord atteint (useButeeDefilement). */
+html:has(.crm), html:has(.crm) body { overscroll-behavior-y: none; }
+.crm-butee {
+  position: fixed; left: 0; right: 0; z-index: 40; height: 48px; pointer-events: none;
+  opacity: 0; transition: opacity .35s ease-out;
+}
+.crm-butee--haut {
+  top: var(--nav-h);
+  background: radial-gradient(60% 100% at 50% 0%, rgba(26, 31, 60, .16), rgba(26, 31, 60, 0) 100%);
+}
+.crm-butee--bas {
+  bottom: 0;
+  background: radial-gradient(60% 100% at 50% 100%, rgba(26, 31, 60, .16), rgba(26, 31, 60, 0) 100%);
+}
+.crm-butee--on { opacity: 1; transition-duration: .12s; }
+@media (prefers-reduced-motion: reduce) { .crm-butee { transition: none; } }
 /* Fond des pages de travail : photo du portail (posee sur body par
    usePortalBackground) legerement floutee, sous des voiles mixtes (touche navy
    en haut a droite, voile clair qui s'epaissit vers le bas pour la lecture),
@@ -127,21 +151,14 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
 .crm-collant {
   margin: -20px -24px 0;
   padding: 12px 24px 0;
-  background: transparent;
+  background: var(--paper-3);
   display: flex;
   flex-direction: column;
   gap: 16px;
   z-index: 5;
 }
 @media (min-width: 900px) and (min-height: 600px) {
-  /* Collee, la bande passe en verre (meme verre que la barre du portail). */
-  .crm-collant {
-    position: sticky; top: var(--nav-h);
-    background: rgba(245, 245, 245, .8);
-    border-radius: 0 0 16px 16px;
-    backdrop-filter: saturate(160%) blur(12px);
-    -webkit-backdrop-filter: saturate(160%) blur(12px);
-  }
+  .crm-collant { position: sticky; top: var(--nav-h); }
 }
 .crm-haut { display: flex; align-items: center; gap: 16px; min-height: 40px; }
 
