@@ -1,6 +1,8 @@
 import { useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Nav from '../portail/Nav'
+import { useAuth } from '../../lib/auth'
+import usePortalBackground from '../../hooks/usePortalBackground'
 import '../../styles/cr.css'
 
 // Sans adresse du portail, pas de ✕ : la barre masque aussi « Retour au portail ».
@@ -82,6 +84,10 @@ export default function CadreModule({ fil, collant = null, className = '', child
   // La hauteur reelle de la bande collante (✕ absent, retour a la ligne,
   // zoom) cale l'en-tete collant du tableau et le defilement vers un focus.
   const bande = useHauteurSurRacine('--crm-haut-collant')
+  // Photo du portail sous la barre translucide, comme a l'accueil ; le voile
+  // de lecture des pages de travail est pose par `.crm` (cr.css).
+  const { user } = useAuth()
+  usePortalBackground(user)
   return (
     <div className="crm">
       <a className="crm-evitement" href="#contenu">Aller au contenu</a>

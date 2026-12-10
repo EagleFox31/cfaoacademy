@@ -76,11 +76,29 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
   --crm-total: #ECEDF3;
   --crm-voile-sombre: rgba(26, 31, 60, .78);
   min-height: 100vh;
-  background: var(--paper-3);
+  position: relative;
+  isolation: isolate;
+  background: transparent;
   color: var(--ink);
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.5;
+}
+/* Fond des pages de travail : photo du portail (posee sur body par
+   usePortalBackground) legerement floutee, sous des voiles mixtes (touche navy
+   en haut a droite, voile clair qui s'epaissit vers le bas pour la lecture),
+   comme la Cle de repartition du portail (.ck-page). */
+.crm::before,
+.crm::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.crm::before {
+  background: var(--paper-3) var(--portal-page-bg, none) var(--portal-page-bg-position, center) / cover no-repeat;
+  filter: blur(3px) saturate(.95);
+  transform: scale(1.02); /* le flou ne laisse pas de bord clair */
+}
+.crm::after {
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgba(26, 31, 60, .2) 0%, rgba(26, 31, 60, 0) 60%),
+    linear-gradient(180deg, rgba(245, 245, 245, .5) 0%, rgba(245, 245, 245, .76) 320px, rgba(245, 245, 245, .86) 100%);
 }
 .crm-main {
   max-width: 1200px;
@@ -109,14 +127,21 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
 .crm-collant {
   margin: -20px -24px 0;
   padding: 12px 24px 0;
-  background: var(--paper-3);
+  background: transparent;
   display: flex;
   flex-direction: column;
   gap: 16px;
   z-index: 5;
 }
 @media (min-width: 900px) and (min-height: 600px) {
-  .crm-collant { position: sticky; top: var(--nav-h); }
+  /* Collee, la bande passe en verre (meme verre que la barre du portail). */
+  .crm-collant {
+    position: sticky; top: var(--nav-h);
+    background: rgba(245, 245, 245, .8);
+    border-radius: 0 0 16px 16px;
+    backdrop-filter: saturate(160%) blur(12px);
+    -webkit-backdrop-filter: saturate(160%) blur(12px);
+  }
 }
 .crm-haut { display: flex; align-items: center; gap: 16px; min-height: 40px; }
 
