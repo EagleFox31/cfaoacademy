@@ -70,6 +70,6 @@ export default function usePageEvaluation(libelle, chemin) {
   const ailleurs = pret && !etapes[3].disponible ? (reprise === 4 ? pageCr : versEtape(id, reprise)) : null
 
   return {
-    id, cr, b, maj, saisieA, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs,
+    id, cr, b, maj, saisieA, lieu, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs,
   }
 }

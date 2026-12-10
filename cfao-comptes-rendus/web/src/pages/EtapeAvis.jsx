@@ -10,13 +10,14 @@ import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
 import { ActionsBloc, SommaireEvaluations, SyntheseChiffres, useModeBloc } from '../components/cr/BlocEvaluation'
 import { LectureSeule } from '../components/compte-rendu/lectureSeule'
-import { Coche } from './EtapeNotes'
+import Coche from '../components/cr/Coche'
 import { clicSimple, versEtape } from '../utils/adressesModule'
 import {
   CRITERES_ACCUEIL, CRITERES_FORMATION, MENTIONS, satisfactionStagiaire,
 } from '../utils/satisfactionCfao'
 import {
-  badgeCompte, etatAvis, etatNotes, etatQuestionnaire, initialesDe, presentsDe, stagiaireParDefaut,
+  allerALEtape5, badgeCompte, etatAvis, etatNotes, etatQuestionnaire, initialesDe, phaseApresAvis, presentsDe,
+  stagiaireParDefaut,
 } from '../utils/etapeEvaluations'
 import { estCertification } from '../utils/certification'
 
@@ -42,7 +43,7 @@ function Questionnaire({ cle, titre, criteres, reponses, p, repondre, facultatif
   const idTitre = `crv-${cle}`
   return (
     <section className="cre-bloc crv-bloc" aria-labelledby={idTitre}>
-      <h2 id={idTitre} className="crm-vh">{titre}</h2>
+      <h4 id={idTitre} className="crm-vh">{titre}</h4>
       <div className="crv-tbw">
         <table className="crv-tb" aria-labelledby={idTitre}>
           <thead>
@@ -115,7 +116,7 @@ function Questionnaire({ cle, titre, criteres, reponses, p, repondre, facultatif
  */
 export default function EtapeAvis() {
   const pg = usePageEvaluation('L’avis des stagiaires', 'avis')
-  const { id, cr, b, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs } = pg
+  const { id, cr, b, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs, lieu } = pg
   const { synthese, erreurOuverture, lectureSeule, setPhase } = cr
   const naviguer = useNavigate()
   const presents = presentsDe(b)
@@ -130,28 +131,46 @@ export default function EtapeAvis() {
   const courant = presents[rang]
   const rail = useRef(null)
   const haut = useRef(null)
+  // Le stagiaire choisi, centre dans le rail (sans faire defiler la page) ;
+  // venu du bouton du pied, il recoit aussi le focus.
+  // Drapeau a usage unique : seul le bouton du pied deplace le focus.
+  const focusRail = useRef(false)
+  const [recentrer, setRecentrer] = useState(0)
   useEffect(() => {
-    rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
-  }, [rang, mode])
-  function aller(i, remonter = false) {
+    const r = rail.current
+    const bouton = r?.querySelector('[aria-pressed="true"]')
+    if (!bouton) return
+    const a = r.getBoundingClientRect()
+    const c = bouton.getBoundingClientRect()
+    r.scrollTo?.({ left: r.scrollLeft + c.left - a.left - (a.width - c.width) / 2 })
+    if (focusRail.current) {
+      focusRail.current = false
+      bouton.focus({ preventScroll: true })
+    }
+  }, [rang, mode, recentrer])
+  function aller(i, depuisLePied = false) {
     setChoisiId(presents[(i + presents.length) % presents.length].id)
-    if (remonter) haut.current?.scrollIntoView?.({ block: 'start' })
+    if (depuisLePied) {
+      haut.current?.scrollIntoView?.({ block: 'start' })
+      focusRail.current = true
+      setRecentrer(n => n + 1)
+    }
   }
 
   // Dernier stagiaire, « Étape suivante » : l'etape 5 est atteinte, puis on y va.
   const [suivante, setSuivante] = useState(false)
   useEffect(() => {
-    if (suivante && cr.phase >= 4) naviguer(versEtape(id, 5), { state: { depuis } })
-  }, [suivante, cr.phase])
+    if (allerALEtape5(suivante, cr.phase)) naviguer(versEtape(id, 5), { state: { depuis } })
+  }, [suivante, cr.phase, naviguer, id, depuis])
   function allerALaSuivante(e) {
     if (lectureSeule || !clicSimple(e)) return
     e.preventDefault()
-    setPhase(p => Math.max(p, 4))
+    setPhase(phaseApresAvis)
     setSuivante(true)
   }
 
   if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
-  if (ailleurs) return <Navigate to={ailleurs} replace />
+  if (ailleurs) return <Navigate to={ailleurs} replace state={lieu?.state} />
 
   const reponses = (courant && b.satisfaction?.[courant.id]) || {}
   function repondre(critere, mention) {
@@ -195,8 +214,8 @@ export default function EtapeAvis() {
             {!pret ? (
               <div className="crp-attente">{[0, 1, 2].map(i => <span key={i} className="crm-squelette" />)}</div>
             ) : (
-              <>
-                <section className="cre-bloc" aria-labelledby="crv-bloc">
+              <section className="cre-bloc crv-cadre" aria-labelledby="crv-bloc">
+                <div className="crv-cadre-h">
                   <div className="cre-bh">
                     <h2 id="crv-bloc" tabIndex={-1}>Les questionnaires</h2>
                     <BadgeStatut statut={avis.badge.statut}>{avis.badge.libelle}</BadgeStatut>
@@ -215,48 +234,52 @@ export default function EtapeAvis() {
                         ton: avis.accueil == null ? 'nul' : avis.accueil >= 75 ? 'ok' : 'cours' },
                     ]} />
                   )}
-                </section>
+                </div>
 
                 {ouvert && (
-                  <div className="crv-qh" ref={haut}>
-                    <h3 className="crm-vh" aria-live="polite">
-                      Questionnaire de {nomDe(courant)}, {rang + 1} sur {presents.length}
-                    </h3>
-                    <button type="button" className="crv-qn" aria-label={`Stagiaire précédent : ${nomDe(precedent)}`}
-                      onClick={() => aller(rang - 1)} disabled={presents.length < 2}>‹</button>
-                    <div className="crv-rail" ref={rail} role="group" aria-label="Aller au questionnaire de">
-                      {presents.map((p, i) => {
-                        const e = etatQuestionnaire(b.satisfaction?.[p.id])
-                        return (
-                          <button key={p.id} type="button" className={`crv-wb${e === 'saisi' ? ' crv-wb--ok' : ''}`}
-                            aria-pressed={i === rang} aria-label={`${nomDe(p)}, ${ETAT_RAIL[e]}`} onClick={() => aller(i)}>
-                            <span className="cra-av" aria-hidden="true">{e === 'saisi' ? '✓' : initialesDe(p)}</span>
-                            <span className="crv-wn" aria-hidden="true">{nomDe(p)} <span className="crv-wp">{i + 1}/{presents.length}</span></span>
-                          </button>
-                        )
-                      })}
+                  <div id="crv-corps" className="crv-corps">
+                    <div className="crv-qh" ref={haut}>
+                      <h3 className="crm-vh" aria-live="polite">
+                        Questionnaire de {nomDe(courant)}, {rang + 1} sur {presents.length}
+                      </h3>
+                      <button type="button" className="crv-qn" aria-label={`Stagiaire précédent : ${nomDe(precedent)}`}
+                        onClick={() => aller(rang - 1)} disabled={presents.length < 2}>‹</button>
+                      <div className="crv-rail" ref={rail} role="group" aria-label="Aller au questionnaire de">
+                        {presents.map((p, i) => {
+                          const e = etatQuestionnaire(b.satisfaction?.[p.id])
+                          return (
+                            <button key={p.id} type="button" className={`crv-wb${e === 'saisi' ? ' crv-wb--ok' : ''}`}
+                              aria-pressed={i === rang} aria-label={`${nomDe(p)}, ${ETAT_RAIL[e]}`} onClick={() => aller(i)}>
+                              <span className="cra-av" aria-hidden="true">{e === 'saisi' ? '✓' : initialesDe(p)}</span>
+                              <span className="crv-wn" aria-hidden="true">{nomDe(p)} <span className="crv-wp">{i + 1}/{presents.length}</span></span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <button type="button" className="crv-qn" aria-label={`Stagiaire suivant : ${nomDe(suivant)}`}
+                        onClick={() => aller(rang + 1)} disabled={presents.length < 2}>›</button>
+                      <span className="crv-qc">
+                        <BadgeStatut statut={badgeRail.statut}>{badgeRail.libelle}</BadgeStatut>
+                        <span className="crm-vh"> questionnaires saisis</span>
+                      </span>
                     </div>
-                    <button type="button" className="crv-qn" aria-label={`Stagiaire suivant : ${nomDe(suivant)}`}
-                      onClick={() => aller(rang + 1)} disabled={presents.length < 2}>›</button>
-                    <span className="crv-qc">
-                      <BadgeStatut statut={badgeRail.statut}>{badgeRail.libelle}</BadgeStatut>
-                      <span className="crm-vh"> questionnaires saisis</span>
-                    </span>
+                    <fieldset className="cre-champs crv-champs" disabled={!saisie}>
+                      <legend className="crm-vh">
+                        {saisie ? `Questionnaire de ${nomDe(courant)}` : `Questionnaire de ${nomDe(courant)}, en consultation`}
+                      </legend>
+                      <Questionnaire cle="formation" titre="Sur la formation" criteres={CRITERES_FORMATION}
+                        reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} />
+                      <Questionnaire cle="accueil" titre="Sur l’accueil" criteres={CRITERES_ACCUEIL}
+                        reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} facultatif />
+                    </fieldset>
+                    {saisie && (
+                      <div className="cra-pied crv-pied">
+                        <small className="cre-note">Les réponses s’enregistrent au fil de la saisie.</small>
+                      </div>
+                    )}
                   </div>
                 )}
-                {ouvert && (
-                  <fieldset id="crv-corps" className="cre-champs crv-champs" disabled={!saisie}>
-                    <legend className="crm-vh">
-                      {saisie ? `Questionnaire de ${nomDe(courant)}` : `Questionnaire de ${nomDe(courant)}, en consultation`}
-                    </legend>
-                    <Questionnaire cle="formation" titre="Sur la formation" criteres={CRITERES_FORMATION}
-                      reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} />
-                    <Questionnaire cle="accueil" titre="Sur l’accueil" criteres={CRITERES_ACCUEIL}
-                      reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} facultatif />
-                    {saisie && <small className="cre-note">Les réponses s’enregistrent au fil de la saisie.</small>}
-                  </fieldset>
-                )}
-              </>
+              </section>
             )}
 
             <div className="cre-pied">

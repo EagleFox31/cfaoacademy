@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  badgeCompte, chiffresNotes, etatAvis, etatNotes, etatQuestionnaire, initialesDe,
-  notesEntamees, stagiaireParDefaut,
+  allerALEtape5, badgeCompte, chiffresNotes, convertirNotes, effacement, effacerNotesDe, etatAvis, etatNotes, etatQuestionnaire,
+  initialesDe, modeBloc, notesEntamees, phaseApresAvis, stagiaireParDefaut,
 } from './etapeEvaluations'
 import { CRITERES_FORMATION } from './satisfactionCfao'
 
@@ -36,10 +36,10 @@ describe('étape 4 : notes', () => {
   })
   it('chiffres de synthèse : validés au seuil, sans rang', () => {
     expect(chiffresNotes({ saisis: 3, effectif: 4, scoreFinal: 71.5, enRetrait: 1 }))
-      .toEqual({ notes: '3/4', moyenne: 71.5, valides: '2 sur 3' })
+      .toEqual({ notes: '3/4', moyenne: 71.5, valides: '2 sur 3', nbValides: 2 })
     expect(chiffresNotes({ saisis: 2, effectif: 2, scoreFinal: 80, reussis: 2, enRetrait: 0 }, true).valides)
       .toBe('2 sur 2')
-    expect(chiffresNotes(undefined)).toEqual({ notes: '0/0', moyenne: null, valides: '0 sur 0' })
+    expect(chiffresNotes(undefined)).toEqual({ notes: '0/0', moyenne: null, valides: '0 sur 0', nbValides: 0 })
   })
 })
 
@@ -99,5 +99,68 @@ describe('étape 4 : formats du tableau des notes', () => {
       .toEqual({ libelle: 'En attente', ton: 'attente', manque: ['la sortie théorie', 'la pratique'] })
     expect(etatLigneNote({ sortieTheoBrut: '20' }, { scoreFinal: null }).manque).toEqual(['la pratique'])
     expect(etatLigneNote({}, { scoreFinal: null })).toEqual({ libelle: '', ton: null, manque: [] })
+  })
+})
+
+describe('étape 4 : règles des blocs', () => {
+  it('mode du bloc : complet replié, incomplet en saisie, lecture seule en consultation', () => {
+    expect(modeBloc(undefined, true, false)).toBe(null)
+    expect(modeBloc(undefined, false, false)).toBe('modifier')
+    expect(modeBloc(undefined, false, true)).toBe('voir')
+    expect(modeBloc('voir', true, false)).toBe('voir')
+    expect(modeBloc('modifier', true, true)).toBe('voir')
+    // Incomplet, le choix « replié » ne tient pas : il reste a saisir.
+    expect(modeBloc(null, false, false)).toBe('modifier')
+  })
+
+  it('bascule points ↔ % : convertit les notes saisies, aller-retour stable', () => {
+    const points = { entreeTheorique: 40, sortieTheorique: 40, sortiePratique: 20 }
+    const p = [{ id: 'a', entreeBrut: '10', sortieTheoBrut: '30', sortiePratBrut: '' }]
+    const pct = convertirNotes(p, true, points)
+    expect(pct[0]).toMatchObject({ entreeBrut: '25', sortieTheoBrut: '75', sortiePratBrut: '' })
+    expect(convertirNotes(pct, false, points)[0]).toMatchObject({ entreeBrut: '10', sortieTheoBrut: '30' })
+    expect(p[0].entreeBrut).toBe('10')
+  })
+
+  it('effacer : un stagiaire ou tous les présents, l’absent et les avis intacts ; annuler = l’état d’avant', () => {
+    const avant = [
+      { id: 'a', entreeBrut: '10', sortieTheoBrut: '20', sortiePratBrut: '5' },
+      { id: 'b', entreeBrut: '8' },
+      { id: 'c', present: false, entreeBrut: '9' },
+    ]
+    const un = effacerNotesDe(avant, { id: 'a' })
+    expect(un[0].entreeBrut).toBe('')
+    expect(un[1].entreeBrut).toBe('8')
+    const tous = effacerNotesDe(avant, null)
+    expect(tous.map(p => p.entreeBrut)).toEqual(['', '', '9'])
+    expect(avant[0].entreeBrut).toBe('10')
+    const certif = effacerNotesDe([{ id: 'a', notesModules: { m: '80' }, elearning: { requis: '2' } }], null, true)
+    expect(certif[0]).toMatchObject({ notesModules: {}, elearning: {} })
+  })
+
+  it('effacer puis annuler : le brouillon retrouve ses notes', () => {
+    const b = { participants: [{ id: 'a', entreeBrut: '10' }, { id: 'b', entreeBrut: '8' }] }
+    const e = effacement(b, null)
+    expect(e.annulable.texte).toBe('Toutes les notes sont effacées.')
+    const apres = { ...b, ...e.appliquer(b) }
+    expect(apres.participants.map(p => p.entreeBrut)).toEqual(['', ''])
+    expect(apres.reinitialiseLe).toEqual(expect.any(String))
+    const restaure = { ...apres, ...e.annulable.avant }
+    expect(restaure.participants).toEqual(b.participants)
+    expect(effacement(b, { id: 'a' }, false, 'Awa Diop').annulable.texte).toBe('Notes de Awa Diop effacées.')
+  })
+})
+
+describe('étape 4 : passage à l’étape 5 depuis l’avis', () => {
+  it('la phase monte à 4 au moins, sans jamais redescendre', () => {
+    expect(phaseApresAvis(2)).toBe(4)
+    expect(phaseApresAvis(undefined)).toBe(4)
+    expect(phaseApresAvis(5)).toBe(5)
+  })
+  it('on ne part qu’une fois demandé et la phase ≥ 4 enregistrée', () => {
+    expect(allerALEtape5(true, 3)).toBe(false)
+    expect(allerALEtape5(false, 4)).toBe(false)
+    expect(allerALEtape5(true, 4)).toBe(true)
+    expect(allerALEtape5(true, 5)).toBe(true)
   })
 })

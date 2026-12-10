@@ -53,9 +53,9 @@ export function AssistantOuPage() {
 }
 
 /**
- * `/compte-rendu/:id` : la page du compte rendu ; avec `?etape=N` ou
- * `?telecharger=1` (actions de la liste, liens des etapes), le pont vers
- * l'assistant, tant que les pages d'etape ne sont pas refaites.
+ * `/compte-rendu/:id` : la page du compte rendu. Avec `?etape=4`, la page
+ * des notes ; avec une autre etape ou `?telecharger=1` (actions de la liste,
+ * anciens liens), le pont vers l'assistant.
  */
 export function PontCompteRendu() {
   const { id } = useParams()
@@ -63,7 +63,7 @@ export function PontCompteRendu() {
   const p = new URLSearchParams(lieu.search)
   if (!p.has('etape') && p.get('telecharger') !== '1') return <CompteRendu />
   // L'etape 4 a sa page (les notes) ; les etapes 1 a 3 et 5 passent par l'assistant.
-  if (p.get('etape') === '4' && p.get('telecharger') !== '1') {
+  if (Number.parseInt(p.get('etape'), 10) === 4 && p.get('telecharger') !== '1') {
     return <Navigate to={versEtape(id, 4)} replace state={lieu.state} />
   }
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />

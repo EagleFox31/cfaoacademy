@@ -7,6 +7,7 @@ import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import useJoursAppel, { sessionDAppel } from '../hooks/useJoursAppel'
 import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
+import Coche from '../components/cr/Coche'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
@@ -29,10 +30,6 @@ import {
   BADGE_JOUR, libelleEtatJour, lignesDuTexte, lignesRetenues, texteDesLignes, textesVides,
 } from '../utils/etapeJour'
 
-const Coche = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-)
 const Croix = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

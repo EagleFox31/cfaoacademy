@@ -4,6 +4,7 @@
  * Aucun classement : des effectifs et des moyennes de groupe seulement.
  */
 import { CRITERES_ACCUEIL, CRITERES_FORMATION, syntheseSatisfaction } from './satisfactionCfao'
+import { COLONNES_NOTES, convertirNote } from './baremeCfao'
 
 /** Les stagiaires presents : les seuls notes et interroges. */
 export const presentsDe = b => (b?.participants || []).filter(p => p.present !== false)
@@ -20,6 +21,64 @@ export function badgeCompte(n, total, entame = false) {
 }
 
 const rempli = v => String(v ?? '').trim() !== ''
+
+/**
+ * Le mode d'un bloc de l'etape 4 : `null` replie sur sa synthese, `'voir'`
+ * sans saisie, `'modifier'` en saisie. `choisi` : le choix de l'utilisateur
+ * (`undefined` tant qu'il n'a rien choisi). Complet, le bloc s'ouvre replie ;
+ * incomplet, en saisie (en consultation s'il est en lecture seule).
+ */
+export function modeBloc(choisi, complet, lecture) {
+  let mode = choisi !== undefined ? choisi : complet ? null : lecture ? 'voir' : 'modifier'
+  if (!complet) mode = lecture ? 'voir' : 'modifier'
+  if (lecture && mode === 'modifier') mode = 'voir'
+  return mode
+}
+
+/**
+ * Les notes des tests passees des points au pourcentage (`versPct`) ou
+ * l'inverse ; `points` : les baremes en points de chaque epreuve.
+ */
+export function convertirNotes(participants, versPct, points) {
+  return (participants || []).map(p => {
+    const q = { ...p }
+    for (const col of COLONNES_NOTES) {
+      const max = points[col.bareme]
+      q[col.champ] = versPct ? convertirNote(p[col.champ], max, 100) : convertirNote(p[col.champ], 100, max)
+    }
+    return q
+  })
+}
+
+/** Les participants sans les notes de `qui` (un participant), ou de tous les presents (`null`). */
+export function effacerNotesDe(participants, qui, certif = false) {
+  const vide = p => (certif
+    ? { ...p, notesModules: {}, elearning: {} }
+    : { ...p, entreeBrut: '', sortieTheoBrut: '', sortiePratBrut: '' })
+  return (participants || []).map(x => ((qui ? x.id === qui.id : x.present !== false) ? vide(x) : x))
+}
+
+/**
+ * Effacer les notes de `qui` (ou de tous) : `annulable` garde l'etat a
+ * restaurer pour le bandeau « Annuler », `appliquer` met le brouillon a jour.
+ */
+export function effacement(b, qui, certif = false, nom = '') {
+  return {
+    annulable: {
+      texte: qui ? `Notes de ${nom} effacées.` : 'Toutes les notes sont effacées.',
+      avant: { participants: b.participants },
+    },
+    appliquer: v => ({
+      participants: effacerNotesDe(v.participants, qui, certif),
+      reinitialiseLe: new Date().toISOString(),
+    }),
+  }
+}
+
+/** Dernier stagiaire, « Étape suivante » : l'etape 4 est au moins atteinte… */
+export const phaseApresAvis = p => Math.max(p || 0, 4)
+/** …et on ne va a l'etape 5 qu'une fois la phase enregistree. */
+export const allerALEtape5 = (demande, phase) => Boolean(demande) && phase >= 4
 
 /** Au moins une note saisie (tests ou modules de certification). */
 export function notesEntamees(b, certif = false) {
@@ -48,6 +107,7 @@ export function chiffresNotes(synthese, certif = false) {
     notes: `${saisis}/${synthese?.effectif ?? 0}`,
     moyenne: synthese?.scoreFinal ?? null,
     valides: `${valides} sur ${saisis}`,
+    nbValides: valides,
   }
 }
 

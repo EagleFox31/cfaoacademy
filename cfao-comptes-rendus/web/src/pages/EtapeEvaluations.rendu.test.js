@@ -36,7 +36,7 @@ const rendre = (Page, chemin, { brouillon = {}, synthese = {}, lectureSeule = fa
   etat.pg = {
     id: '42', b, pret, code: 'SES-01', titre: 'Formation fictive', statut: 'en_cours', etapes,
     pageCr: '/compte-rendu/42', depuis: null, fil: [], h1: { current: null }, entete: { current: null },
-    enregistre: '', ailleurs, maj: () => {}, saisieA: null,
+    enregistre: '', ailleurs, maj: () => {}, saisieA: null, lieu: { state: null },
     cr: {
       session: null, synthese: { saisis: 0, effectif: 2, complet: false, ...synthese }, erreurOuverture: null,
       lectureSeule, setPhase: () => {}, phase: 3, enregistreA: null, sauver: () => {},
@@ -84,20 +84,33 @@ describe('étape 4 · les notes des tests : rendu', () => {
     expect(html).not.toContain('crn-tb')
   })
 
-  it('en consultation : tableau désactivé, aucun outil de saisie', () => {
+  it('en consultation : tableau désactivé, aucun outil de saisie, Excel en téléchargement', () => {
     const html = notes({ lectureSeule: true })
     expect(html).toContain('Les notes, en consultation')
     expect(html).toMatch(/<fieldset[^>]*disabled/)
     expect(html).not.toContain('Effacer toutes les notes')
     expect(html).not.toContain('Seuil de réussite')
+    expect(html).toContain('crn-excel')
+    expect(html).not.toContain('type="file"')
+  })
+
+  it('en saisie : Excel importe aussi (champ de fichier)', () => {
+    expect(notes()).toContain('type="file"')
   })
 
   it('certification : la saisie par module remplace le tableau', () => {
-    const html = notes({ brouillon: { typeFormation: 'certification', certification: true } })
-    if (html.includes('data-certif')) {
-      expect(html).not.toContain('crn-tb')
-      expect(html).toContain('Recopiez la note de chaque module')
-    }
+    const html = notes({ brouillon: { type: 'certification' } })
+    expect(html).toContain('data-certif')
+    expect(html).not.toContain('crn-tb')
+    expect(html).toContain('Recopiez la note de chaque module')
+  })
+
+  it('complet : « Modifier » annonce ce qu’il déplie', () => {
+    const html = notes({
+      brouillon: { participants: [{ ...P[0], ...NOTES }, { ...P[1], ...NOTES }] },
+      synthese: { saisis: 2, complet: true, scoreFinal: 77 },
+    })
+    expect(html).toMatch(/aria-expanded="false" aria-controls="crn-corps"[^>]*>.*Modifier/)
   })
 
   it('aucun présent : un message, pas de tableau', () => {
@@ -149,6 +162,19 @@ describe('étape 4 · l’avis des stagiaires : rendu', () => {
     expect(html).toContain('en consultation')
     expect(html).toMatch(/<fieldset[^>]*disabled/)
     expect(html).not.toContain('crv-rx')
+  })
+
+  it('structure : rail et questionnaires dans le bloc, titres h2 > h3 > h4', () => {
+    const html = avis()
+    // Du debut du bloc a sa balise fermante (la derniere avant le pied de la carte).
+    const fin = html.lastIndexOf('</section>', html.indexOf('class="cre-pied"'))
+    const bloc = html.slice(html.indexOf('aria-labelledby="crv-bloc"'), fin)
+    expect(bloc).toContain('id="crv-corps"')
+    expect(bloc).toContain('crv-rail')
+    expect(bloc).toContain('crv-formation')
+    expect(html).toMatch(/<h4 id="crv-formation"/)
+    expect(html).not.toMatch(/<h2 id="crv-formation"/)
+    expect(html).toContain('cra-pied')
   })
 
   it('aucun présent : un message, pas de rail', () => {

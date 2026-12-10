@@ -19,14 +19,20 @@ function vierge(b) {
   }
 }
 
+/** La confirmation par defaut (l'assistant) : la boite du navigateur. */
+export const confirmerNatif = ({ titre, texte }) => Promise.resolve(window.confirm(titre ? `${titre}
+
+${texte}` : texte))
+
 /**
  * Les classeurs Excel de l'etape 4 : export (resultats, evaluation, ou
  * leurs modeles vierges) et reprise d'un classeur rempli. Partage par
  * l'assistant (`PhaseResultats`) et la page « Les notes des tests ».
- * Renvoie `{ menuClasseurs, exportEnCours, fichierImport, importer,
- * importInfo, setImportInfo }`.
+ * `confirmer({ titre, texte, action })` rend une promesse de booleen : la
+ * page du module y branche sa fenetre `Confirmer`. Renvoie `{ menuClasseurs,
+ * exportEnCours, fichierImport, importer, importInfo, setImportInfo }`.
  */
-export default function useClasseursEvaluation({ brouillon, maj, session, onEnregistrer }) {
+export default function useClasseursEvaluation({ brouillon, maj, session, onEnregistrer, confirmer = confirmerNatif }) {
   const certif = estCertification(brouillon)
   // En certification, deux classeurs, comme dans les dossiers G3 : les
   // resultats (notes et e-learning) et l'evaluation post-certification
@@ -97,9 +103,11 @@ export default function useClasseursEvaluation({ brouillon, maj, session, onEnre
     }
     try {
       const r = appliquerEvaluation(brouillon, lus)
-      if (r.remplaces && !window.confirm(
-        `Le classeur remplace des notes déjà saisies pour ${r.remplaces} stagiaire`
-        + `${r.remplaces > 1 ? 's' : ''}. Continuer ?`)) return
+      if (r.remplaces && !await confirmer({
+        titre: 'Remplacer des notes ?', action: 'Remplacer',
+        texte: `Le classeur remplace des notes déjà saisies pour ${r.remplaces} stagiaire`
+          + `${r.remplaces > 1 ? 's' : ''}. Continuer ?`,
+      })) return
       maj({ participants: r.participants, satisfaction: r.satisfaction })
       onEnregistrer?.()
       setImportInfo({
@@ -116,9 +124,11 @@ export default function useClasseursEvaluation({ brouillon, maj, session, onEnre
     try {
       const lu = await lireCertification(fichier)
       const r = appliquerCertification(brouillon, lu)
-      if (r.remplaces && !window.confirm(
-        `Le classeur remplace des notes déjà saisies pour ${r.remplaces} candidat`
-        + `${r.remplaces > 1 ? 's' : ''}. Continuer ?`)) return
+      if (r.remplaces && !await confirmer({
+        titre: 'Remplacer des notes ?', action: 'Remplacer',
+        texte: `Le classeur remplace des notes déjà saisies pour ${r.remplaces} candidat`
+          + `${r.remplaces > 1 ? 's' : ''}. Continuer ?`,
+      })) return
       maj({ modules: r.modules, participants: r.participants })
       onEnregistrer?.()
       setImportInfo({

@@ -6,6 +6,7 @@ import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
+import Coche from '../components/cr/Coche'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
@@ -27,7 +28,6 @@ const Icone = ({ children, taille = 18, trait = 1.8 }) => (
   <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 )
-const Coche = () => <Icone taille={16} trait={2.6}><path d="M5 12.5l4.5 4.5L19 7.5" /></Icone>
 const Croix = () => <Icone trait={2.2}><path d="M6 6l12 12M18 6L6 18" /></Icone>
 const Haut = () => <Icone><path d="M12 19V5M6 11l6-6 6 6" /></Icone>
 const Bas = () => <Icone><path d="M12 5v14M6 13l6 6 6-6" /></Icone>

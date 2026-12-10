@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import useAppelDuJour from '../../hooks/useAppelDuJour'
 import BadgeStatut from './BadgeStatut'
 import Confirmer from './Confirmer'
+import { TRACE_COCHE } from './Coche'
 import {
   adresseJustificatif, choixDe, confirmationPresence, confirmationRetirer, correctionValide, initiales, issueFermeture,
   LIBELLE_SEGMENT, peutJustifier, resumeBlocAppel,
@@ -447,7 +448,7 @@ const TRACES = {
   trombone: 'M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9',
   crayon: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
   oeil: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  coche: 'M5 12.5l4.5 4.5L19 7.5',
+  coche: TRACE_COCHE,
   croix: 'M6 6l12 12M18 6L6 18',
   corbeille: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   tous: 'M3 12.5l4 4 8-9M11 16.5l1 1 9-10',

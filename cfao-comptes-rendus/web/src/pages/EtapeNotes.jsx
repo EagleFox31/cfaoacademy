@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import usePageEvaluation from '../hooks/usePageEvaluation'
 import useClasseursEvaluation from '../hooks/useClasseursEvaluation'
@@ -10,6 +10,7 @@ import AlertesCompteRendu from '../components/cr/AlertesCompteRendu'
 import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
 import Confirmer from '../components/cr/Confirmer'
+import Coche from '../components/cr/Coche'
 import { Icone } from '../components/cr/BlocAppel'
 import {
   ActionsBloc, BandeauAnnuler, SommaireEvaluations, SyntheseChiffres, useModeBloc,
@@ -20,17 +21,12 @@ import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { estCertification } from '../utils/certification'
 import { versAvis } from '../utils/adressesModule'
 import {
-  COLONNES_NOTES, baremesDe, calculer, convertirNote, horsBareme, nettoyerNote, seuilDe,
+  COLONNES_NOTES, baremesDe, calculer, horsBareme, nettoyerNote, seuilDe,
 } from '../utils/baremeCfao'
 import {
-  chiffresNotes, etatAvis, etatLigneNote, etatNotes, initialesDe, moyenneAuBareme, noteFinale,
-  piedValides, presentsDe, progresEnPoints,
+  chiffresNotes, convertirNotes, effacement, etatAvis, etatLigneNote, etatNotes, initialesDe,
+  moyenneAuBareme, noteFinale, notesEntamees, piedValides, presentsDe, progresEnPoints,
 } from '../utils/etapeEvaluations'
-
-export const Coche = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-)
 
 const virgule = v => String(v).replace('.', ',')
 const rempli = v => String(v ?? '').trim() !== ''
@@ -72,7 +68,7 @@ function ChampEntier({ valeur, onValider, min, max, ...attributs }) {
  */
 export default function EtapeNotes() {
   const pg = usePageEvaluation('Les notes des tests', 'notes')
-  const { id, cr, b, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs } = pg
+  const { id, cr, b, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs, lieu } = pg
   const { session, synthese, erreurOuverture, lectureSeule } = cr
   const certif = estCertification(b)
   const presents = presentsDe(b)
@@ -82,38 +78,73 @@ export default function EtapeNotes() {
   const etat = etatNotes(b, synthese, certif)
   const avis = etatAvis(b)
   const { mode, choisir, saisir } = useModeBloc(etat.complet, lectureSeule)
-  const maj = patch => { saisir(); pg.maj(patch) }
-
-  const { menuClasseurs, exportEnCours, fichierImport, importer, importInfo, setImportInfo } = useClasseursEvaluation({
-    brouillon: b, maj, session, onEnregistrer: cr.sauver,
-  })
+  const majBrute = patch => { saisir(); pg.maj(patch) }
 
   // Effacer se rattrape : le bandeau garde les notes d'avant et « Annuler »
-  // les remet. `reinitialiseLe` fait enregistrer le brouillon meme vide.
+  // les remet, tant qu'aucune autre saisie n'a suivi. `reinitialiseLe` fait
+  // enregistrer le brouillon meme vide.
   const [annulable, setAnnulable] = useState(null)
-  const [confirmer, setConfirmer] = useState(false)
+  const maj = patch => { setAnnulable(null); majBrute(patch) }
   const boutonEffacer = useRef(null)
-  const sansNotes = p => (certif
-    ? { ...p, notesModules: {}, elearning: {} }
-    : { ...p, entreeBrut: '', sortieTheoBrut: '', sortiePratBrut: '' })
+  const boutonAnnuler = useRef(null)
+  // Le bandeau paru, le focus va sur « Annuler » (le bouton presse a disparu
+  // ou s'est desactive) ; le bandeau parti, sur « Effacer » ou le titre du bloc.
+  const [rendreFocus, setRendreFocus] = useState(0)
+  useEffect(() => { if (annulable) boutonAnnuler.current?.focus() }, [annulable])
+  useEffect(() => {
+    if (!rendreFocus) return
+    const bouton = boutonEffacer.current
+    ;(bouton && !bouton.disabled ? bouton : document.getElementById('crn-bloc'))?.focus()
+  }, [rendreFocus])
+
+  // Les confirmations (effacer, remplacer, retirer un module) : une fenetre
+  // `Confirmer`, et une promesse que la reponse resout. A la fermeture, le
+  // focus revient sur `retour` (annule) ou va sur `apres()` (confirme).
+  const [demande, setDemande] = useState(null)
+  const retourDemande = useRef(null)
+  const retourConfirmer = { get current() { const r = retourDemande.current; return typeof r === 'function' ? r() : r } }
+  // Sans `retour` (import Excel), le focus revient au bouton Excel.
+  const retourExcel = () => document.querySelector('#crn-corps .crn-excel')
+  const confirmer = d => new Promise(resoudre => {
+    retourDemande.current = d.retour || retourExcel
+    setDemande({ ...d, resoudre, ouvert: true })
+  })
+  function repondre(ok) {
+    if (ok) retourDemande.current = demande?.apres || (demande?.retour ? null : retourExcel)
+    demande?.resoudre(ok)
+    setDemande(d => d && { ...d, ouvert: false })
+  }
+
+  const { menuClasseurs, exportEnCours, fichierImport, importer, importInfo, setImportInfo } = useClasseursEvaluation({
+    brouillon: b, maj, session, onEnregistrer: cr.sauver, confirmer,
+  })
   function effacerNotes(p) {
-    setAnnulable({
-      texte: p ? `Notes de ${nomDe(p)} effacées.` : 'Toutes les notes sont effacées.',
-      avant: { participants: b.participants },
-    })
-    maj(v => ({
-      participants: v.participants.map(x => ((p ? x.id === p.id : x.present !== false) ? sansNotes(x) : x)),
-      reinitialiseLe: new Date().toISOString(),
-    }))
+    const e = effacement(b, p, certif, p && nomDe(p))
+    setAnnulable(e.annulable)
+    majBrute(e.appliquer)
   }
   function annuler() {
     if (!annulable) return
-    maj(annulable.avant)
+    majBrute(annulable.avant)
+    fermerBandeau()
+  }
+  function fermerBandeau() {
     setAnnulable(null)
+    setRendreFocus(n => n + 1)
+  }
+  async function effacerTout() {
+    const n = presents.length
+    const qui = certif ? 'candidat' : 'stagiaire'
+    if (await confirmer({
+      titre: 'Effacer toutes les notes ?', action: 'Effacer', retour: boutonEffacer.current,
+      apres: () => boutonAnnuler.current,
+      texte: `${n > 1 ? `Les notes des ${n} ${qui}s` : `Les notes du ${qui}`} seront effacées. `
+        + 'Les questionnaires ne sont pas touchés, et vous pourrez annuler juste après.',
+    })) effacerNotes(null)
   }
 
   if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
-  if (ailleurs) return <Navigate to={ailleurs} replace />
+  if (ailleurs) return <Navigate to={ailleurs} replace state={lieu?.state} />
 
   const modifier = (idP, champ, valeur) => maj(v => ({
     participants: v.participants.map(p => (p.id === idP ? { ...p, [champ]: nettoyerNote(valeur) } : p)),
@@ -123,24 +154,12 @@ export default function EtapeNotes() {
   function basculer(vers) {
     if (vers === pct) return
     const points = baremesDe({ baremes: b.baremes })
-    maj(v => ({
-      notesEnPourcentage: vers,
-      participants: (v.participants || []).map(p => {
-        const q = { ...p }
-        for (const col of COLONNES_NOTES) {
-          const max = points[col.bareme]
-          q[col.champ] = vers ? convertirNote(p[col.champ], max, 100) : convertirNote(p[col.champ], 100, max)
-        }
-        return q
-      }),
-    }))
+    maj(v => ({ notesEnPourcentage: vers, participants: convertirNotes(v.participants, vers, points) }))
   }
 
-  const aDesNotes = presents.some(p => (certif
-    ? Object.values(p.notesModules || {}).some(rempli) || Object.values(p.elearning || {}).some(rempli)
-    : [p.entreeBrut, p.sortieTheoBrut, p.sortiePratBrut].some(rempli)))
+  const aDesNotes = notesEntamees(b, certif)
   const chiffres = chiffresNotes(synthese, certif)
-  const valides = certif ? (synthese.reussis ?? 0) : synthese.saisis - (synthese.enRetrait ?? 0)
+  const valides = chiffres.nbValides
   const saisie = mode === 'modifier'
   const unite = e => (pct ? '%' : `/${virgule(baremes[e.bareme])}`)
   const sur = e => (pct ? 'en pourcentage' : `sur ${virgule(baremes[e.bareme])}`)
@@ -286,31 +305,38 @@ export default function EtapeNotes() {
 
                 {presents.length > 0 && mode !== null && (
                   <div id="crn-corps" className="crn-corps">
-                    {saisie && (
-                      <div className="crn-outils">
+                    <div className="crn-outils">
+                      {saisie && (
                         <p className="cre-texte crn-consigne">
                           {certif ? 'Recopiez la note de chaque module, pour chaque candidat.'
                             : 'Recopiez les notes des copies ; le progrès et la note finale (moyenne de la sortie théorie et de la pratique) se calculent.'}
                         </p>
-                        <span className="crn-reglages">
-                          <label className="crn-seuil" htmlFor="crn-seuil">Seuil de réussite</label>
-                          <ChampEntier id="crn-seuil" valeur={seuil} min={1} max={100} onValider={n => maj({ seuil: n })} />
-                          <span aria-hidden="true">%</span>
-                          <span className="crn-sep" aria-hidden="true" />
-                          <MenuExcel className="crm-btn crm-btn--s crm-btn--sm crn-excel" libelle="Excel"
-                            disabled={exportEnCours}
-                            choix={[
-                              { libelle: 'Importer un fichier Excel', detail: 'Résultats ou évaluation, reconnu automatiquement',
-                                action: () => fichierImport.current?.click() },
-                              { groupe: 'Télécharger en Excel' }, ...menuClasseurs(false),
-                              { groupe: 'Télécharger un modèle vide' }, ...menuClasseurs(true),
-                            ]} />
+                      )}
+                      <span className="crn-reglages">
+                        {saisie && (
+                          <>
+                            <label className="crn-seuil" htmlFor="crn-seuil">Seuil de réussite</label>
+                            <ChampEntier id="crn-seuil" valeur={seuil} min={1} max={100} onValider={n => maj({ seuil: n })} />
+                            <span aria-hidden="true">%</span>
+                            <span className="crn-sep" aria-hidden="true" />
+                          </>
+                        )}
+                        {/* Telecharger reste possible en consultation ; importer, en saisie seulement. */}
+                        <MenuExcel className="crm-btn crm-btn--s crm-btn--sm crn-excel" libelle="Excel"
+                          disabled={exportEnCours}
+                          choix={[
+                            ...(saisie ? [{ libelle: 'Importer un fichier Excel', detail: 'Résultats ou évaluation, reconnu automatiquement',
+                              action: () => fichierImport.current?.click() }] : []),
+                            { groupe: 'Télécharger en Excel' }, ...menuClasseurs(false),
+                            { groupe: 'Télécharger un modèle vide' }, ...menuClasseurs(true),
+                          ]} />
+                        {saisie && (
                           <input ref={fichierImport} type="file" hidden
                             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                             onChange={e => { importer(e.target.files?.[0]); e.target.value = '' }} />
-                        </span>
-                      </div>
-                    )}
+                        )}
+                      </span>
+                    </div>
                     {exportEnCours && <p className="cre-note" role="status">Préparation du fichier Excel…</p>}
                     {importInfo && (
                       <p className={`crv-bandeau${importInfo.ok ? '' : ' crv-bandeau--ko'}`} role="status">
@@ -320,18 +346,18 @@ export default function EtapeNotes() {
                         </button>
                       </p>
                     )}
-                    <BandeauAnnuler annulable={annulable} onAnnuler={annuler} onFermer={() => setAnnulable(null)} />
+                    <BandeauAnnuler annulable={annulable} onAnnuler={annuler} onFermer={fermerBandeau} refAnnuler={boutonAnnuler} />
 
                     <fieldset className="cre-champs crn-champs" disabled={!saisie}>
                       <legend className="crm-vh">{saisie ? 'Saisie des notes' : 'Les notes, en consultation'}</legend>
-                      {certif ? <SaisieCertification brouillon={b} maj={maj} onEffacer={effacerNotes} /> : tableau}
+                      {certif ? <SaisieCertification brouillon={b} maj={maj} onEffacer={effacerNotes} confirmer={confirmer} /> : tableau}
                     </fieldset>
 
                     {saisie && (
                       <div className="cra-pied">
                         <small className="cre-note">Les notes s’enregistrent au fil de la saisie.</small>
                         <button ref={boutonEffacer} type="button" className="crm-btn crm-btn--s crm-btn--sm cra-act"
-                          disabled={!aDesNotes} onClick={() => setConfirmer(true)}>
+                          disabled={!aDesNotes} onClick={effacerTout}>
                           <Icone nom="corbeille" />Effacer toutes les notes
                         </button>
                       </div>
@@ -360,10 +386,8 @@ export default function EtapeNotes() {
           )}
         </div>
       </LectureSeule.Provider>
-      <Confirmer ouvert={confirmer} retour={boutonEffacer} onAnnuler={() => setConfirmer(false)}
-        onConfirmer={() => { setConfirmer(false); effacerNotes(null) }}
-        titre="Effacer toutes les notes ?" action="Effacer"
-        texte={`Les notes des ${presents.length} stagiaires seront effacées. Les questionnaires ne sont pas touchés, et vous pourrez annuler juste après.`} />
+      <Confirmer ouvert={!!demande?.ouvert} titre={demande?.titre} texte={demande?.texte} action={demande?.action}
+        retour={retourConfirmer} onAnnuler={() => repondre(false)} onConfirmer={() => repondre(true)} />
     </CadreModule>
   )
 }

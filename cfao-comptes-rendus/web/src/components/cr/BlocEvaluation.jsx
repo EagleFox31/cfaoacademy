@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icone } from './BlocAppel'
 import { versAvis, versEtape } from '../../utils/adressesModule'
+import { modeBloc } from '../../utils/etapeEvaluations'
 
 /**
  * Le mode d'un bloc de l'etape 4 (notes, questionnaires) : `null` replie
@@ -12,9 +13,7 @@ import { versAvis, versEtape } from '../../utils/adressesModule'
  */
 export function useModeBloc(complet, lecture) {
   const [choisi, setChoisi] = useState(undefined)
-  let mode = choisi !== undefined ? choisi : complet ? null : lecture ? 'voir' : 'modifier'
-  if (!complet) mode = lecture ? 'voir' : 'modifier'
-  if (lecture && mode === 'modifier') mode = 'voir'
+  const mode = modeBloc(choisi, complet, lecture)
   return { mode, choisir: setChoisi, saisir: () => setChoisi(m => (m === undefined ? 'modifier' : m)) }
 }
 
@@ -37,7 +36,9 @@ export function ActionsBloc({ complet, lecture, mode, choisir, controle }) {
           <Icone nom="replier" />Replier
         </button>
       ) : (
-        <button key="modifier" type="button" className={classe} onClick={() => choisir('modifier')}>
+        <button key="modifier" type="button" className={classe}
+          aria-expanded={mode === 'voir' ? undefined : 'false'} aria-controls={mode === 'voir' ? undefined : controle}
+          onClick={() => choisir('modifier')}>
           <Icone nom="crayon" />Modifier
         </button>
       ))}
@@ -63,13 +64,13 @@ export function SyntheseChiffres({ chiffres, libelle }) {
   )
 }
 
-/** Le bandeau d'un effacement qui se rattrape. */
-export function BandeauAnnuler({ annulable, onAnnuler, onFermer }) {
+/** Le bandeau d'un effacement qui se rattrape (`refAnnuler` : son bouton « Annuler »). */
+export function BandeauAnnuler({ annulable, onAnnuler, onFermer, refAnnuler }) {
   if (!annulable) return null
   return (
     <p className="crv-bandeau" role="status">
       <span>{annulable.texte}</span>
-      <button type="button" className="crm-btn crm-btn--s crm-btn--sm" onClick={onAnnuler}>Annuler</button>
+      <button ref={refAnnuler} type="button" className="crm-btn crm-btn--s crm-btn--sm" onClick={onAnnuler}>Annuler</button>
       <button type="button" className="crv-bandeau-x" aria-label="Masquer" onClick={onFermer}>
         <Icone nom="croix" />
       </button>

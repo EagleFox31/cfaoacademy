@@ -2,7 +2,7 @@
 
 Source : retour de l'utilisateur du 07/12/2026 après le lot R4 (PASSATION, plan R4, point 5).
 **Référence visuelle : maquettes haute fidélité v115** (validées définitivement le 04/12, DECISIONS l.47),
-écrans `Notes.dc.html` et `Avis.dc.html` de lien hors dÃ©pÃ´t. Aucune nouvelle maquette.
+écrans `Notes.dc.html` et `Avis.dc.html` (maquette publiée, lien hors dépôt). Aucune nouvelle maquette.
 
 ## Ce que dit la v115
 - L'étape 4 « Les évaluations » a **deux sous-pages**, comme les journées de l'étape 3 : la carte de contexte

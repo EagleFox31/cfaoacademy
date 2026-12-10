@@ -57,6 +57,13 @@ Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/s
 | `--crm-bord-fort` | `#8A8E9C` | Bords qui doivent se voir (≥ 3:1) : pastilles d'étape, champs d'objectif, poignées |
 | `--crm-inactif` | `#B4B7C2` | Icône d'un bouton indisponible |
 | `--crm-voile` / `--crm-voile-sombre` | `rgba(255,255,255,.88)` / `rgba(26,31,60,.78)` | Étiquettes posées sur une photo, clair ou sombre |
+| `--crm-voile-leger` | `rgba(255,255,255,.6)` | Survol du bouton × d'un bandeau coloré |
+| `--crm-champ` | `#FAFAFB` | Fond d'un champ de note (étape 4) ; même valeur que `--crm-survol`, usage distinct |
+| `--crm-total` | `#ECEDF3` | Ligne de total d'un tableau de notes (texte `--crm-texte-2` : 5,5:1) ; même valeur que `--crm-ici-fort`, usage distinct |
+| `--crm-mention-0` … `-4` | `--crm-ok` / `#467F29` / `#9A6B00` / `#B85500` / `--red-deep` | Les cinq mentions d'un questionnaire, de « Très satisfaisant » à « Pas du tout » : trait du choix (≥ 3:1 sur son fond) |
+| `--crm-mention-1..3-titre` | `#3F7A25` / `#8A5F00` / `#A84E00` | Titres de colonne des mentions, plus sombres (≥ 5:1 sur `--crm-survol`) ; 0 et 4 reprennent le trait |
+| `--crm-mention-0..4-fond` | `#E7F4EC` / `#EEF5E8` / `#FBF3DE` / `#FDEEE2` / `#FDE8EA` | Fond de la case choisie (trait ≥ 4,2:1 dessus) |
+| `--crm-manque-trait` / `--crm-manque-fond` | `#C77700` / `#FFFBF2` | Note à compléter : tirets (3,4:1, élément graphique) et fond d'attente |
 | `--crm-haut-collant` (sur `<html>`) | mesurée | Hauteur de la bande collante du module : décale l'en-tête du tableau et le défilement vers un focus |
 | `--crp-entete-h`, `--crm-entete-tableau` (sur `<html>`) | mesurées | En-tête collant d'un compte rendu, du tableau de la liste : ajoutés au `scroll-padding-top` |
 

@@ -7,6 +7,7 @@ import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import useJoursAppel, { sessionDAppel } from '../hooks/useJoursAppel'
 import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
+import Coche from '../components/cr/Coche'
 import AnnonceChargement from '../components/cr/AnnonceChargement'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
@@ -22,10 +23,6 @@ import {
   actionPrincipale, jourAccessible, resumeBlocs, resumeJournees, resumeObjectifs,
 } from '../utils/pageCompteRendu'
 
-const Coche = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-)
 const Chevron = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -140,7 +137,7 @@ export default function CompteRendu() {
           <div className="crp-ligne crp-infos">
             <p>{infos.map((v, i) => <span key={i}>{v}</span>)}</p>
             {commence && (
-              <p className="crp-enregistre"><Coche /> Enregistré le {dateModification(b.modifieLe)}</p>
+              <p className="crp-enregistre"><Coche taille={18} /> Enregistré le {dateModification(b.modifieLe)}</p>
             )}
           </div>
         </header>
@@ -157,7 +154,7 @@ export default function CompteRendu() {
             const contenu = (
               <>
                 <span className={`crp-num crp-num--${e.statut}${i === reprise ? ' crp-num--ici' : ''}`} aria-hidden="true">
-                  {e.statut === 'fait' ? <Coche /> : i + 1}
+                  {e.statut === 'fait' ? <Coche taille={18} /> : i + 1}
                 </span>
                 <span className="crp-texte">
                   <span className="crp-titre">{i + 1} · {e.titre}</span>

@@ -6,6 +6,7 @@ import useFocusDeRepli from '../hooks/useFocusDeRepli'
 import useCompteRendu from '../hooks/useCompteRendu'
 import useEtapesCompteRendu from '../hooks/useEtapesCompteRendu'
 import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
+import Coche from '../components/cr/Coche'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import AnnonceChargement from '../components/cr/AnnonceChargement'
 import CarteContexte from '../components/cr/CarteContexte'
@@ -30,10 +31,6 @@ const Calendrier = () => <Icone><rect x="4" y="5" width="16" height="15" rx="2" 
 const Repere = () => <Icone><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></Icone>
 const Personnes = () => (
   <Icone><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2M16 4.9a3.2 3.2 0 0 1 0 6.2M18 14.9c1.6.7 2.6 2.4 3 5.1" /></Icone>
-)
-const Coche = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 )
 const Croix = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"
