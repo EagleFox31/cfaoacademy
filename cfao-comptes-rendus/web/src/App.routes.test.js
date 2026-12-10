@@ -60,6 +60,12 @@ describe('pont /compte-rendu/:id', () => {
   it('sans etape ni telechargement, rend la page du compte rendu', () => {
     expect(rendu('/compte-rendu/42', '/compte-rendu/:id', PontCompteRendu)).toContain('data-page="compte-rendu"')
   })
+  it('etape 4 : la page des notes ; etape 3 : toujours l assistant', () => {
+    expect(rendu('/compte-rendu/42?etape=4', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/compte-rendu/42/notes"')
+    expect(rendu('/compte-rendu/42?etape=3', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=3"')
+  })
   it('telecharger sans etape mene au rapport de l assistant', () => {
     expect(rendu('/compte-rendu/42?telecharger=1', '/compte-rendu/:id', PontCompteRendu))
       .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=5&amp;telecharger=1"')

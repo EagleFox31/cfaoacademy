@@ -13,7 +13,9 @@ import CompteRendu from './pages/CompteRendu'
 import EtapeFormation from './pages/EtapeFormation'
 import EtapeObjectifs from './pages/EtapeObjectifs'
 import EtapeJour from './pages/EtapeJour'
-import { REDIRECTIONS, versAssistant, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
+import EtapeNotes from './pages/EtapeNotes'
+import EtapeAvis from './pages/EtapeAvis'
+import { REDIRECTIONS, versAssistant, versEtape, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
 import { lireJours } from './utils/appelQuotidien'
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
@@ -60,6 +62,10 @@ export function PontCompteRendu() {
   const lieu = useLocation()
   const p = new URLSearchParams(lieu.search)
   if (!p.has('etape') && p.get('telecharger') !== '1') return <CompteRendu />
+  // L'etape 4 a sa page (les notes) ; les etapes 1 a 3 et 5 passent par l'assistant.
+  if (p.get('etape') === '4' && p.get('telecharger') !== '1') {
+    return <Navigate to={versEtape(id, 4)} replace state={lieu.state} />
+  }
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
 }
 
@@ -90,6 +96,8 @@ export const ROUTES_MODULE = [
   { path: '/compte-rendu/:id/objectifs', element: <EtapeObjectifs /> },
   { path: '/compte-rendu/:id/jour', element: <EtapeJour /> },
   { path: '/compte-rendu/:id/jour/:n', element: <EtapeJour /> },
+  { path: '/compte-rendu/:id/notes', element: <EtapeNotes /> },
+  { path: '/compte-rendu/:id/avis', element: <EtapeAvis /> },
 ]
 
 /** Les pages sous la barre du module, anciennes adresses comprises. */

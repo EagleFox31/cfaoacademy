@@ -32,18 +32,24 @@ export function versAssistant(id, recherche = '') {
 }
 
 /** Les pages d'etape deja refaites ; les autres passent par l'assistant. */
-const PAGES_ETAPE = { 1: 'formation', 2: 'objectifs', 3: 'jour' }
+const PAGES_ETAPE = { 1: 'formation', 2: 'objectifs', 3: 'jour', 4: 'notes' }
 
 /**
  * L'adresse de l'etape `n` (1 a 5) d'un compte rendu : sa page quand elle
  * existe, l'assistant a cette etape sinon. Etape 3 : la page du jour `jour`
- * (rang 1, 2…) ; sans jour, la page choisit le jour ou reprendre.
+ * (rang 1, 2…) ; sans jour, la page choisit le jour ou reprendre. Etape 4 :
+ * la page des notes, la premiere des deux evaluations (`versAvis` : la seconde).
  */
 export function versEtape(id, n, jour = null) {
   const page = PAGES_ETAPE[n]
   if (!page) return versAssistant(id, `?etape=${n}`)
   const base = `/compte-rendu/${encodeURIComponent(id)}/${page}`
   return n === 3 && Number.isInteger(jour) && jour >= 1 ? `${base}/${jour}` : base
+}
+
+/** L'adresse de la seconde page de l'etape 4 : l'avis des stagiaires. */
+export function versAvis(id) {
+  return `/compte-rendu/${encodeURIComponent(id)}/avis`
 }
 
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/

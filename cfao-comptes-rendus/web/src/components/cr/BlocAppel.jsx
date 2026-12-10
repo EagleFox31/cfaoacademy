@@ -533,7 +533,7 @@ function Historique({ jour, entrees, note }) {
 }
 
 /** Une icone de bouton (decorative), au trait comme le trombone. */
-function Icone({ nom }) {
+export function Icone({ nom }) {
   return (
     <svg className="cra-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
       <path d={TRACES[nom]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

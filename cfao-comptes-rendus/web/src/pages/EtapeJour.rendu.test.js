@@ -85,7 +85,7 @@ describe('etape 3 · la page d’un jour : rendu', () => {
   it('le dernier jour mène à l’étape 4', () => {
     const html = rendre({ n: '5' })
     expect(html).toContain('Étape suivante')
-    expect(html).toContain('href="/portail/compte-rendu/nouveau?session=42&amp;etape=4"')
+    expect(html).toContain('href="/compte-rendu/42/notes"')
     expect(html).not.toContain('Jour suivant')
   })
 
