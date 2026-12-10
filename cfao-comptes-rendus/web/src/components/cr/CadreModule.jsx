@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Nav from '../portail/Nav'
+import { useAuth } from '../../lib/auth'
+import usePortalBackground from '../../hooks/usePortalBackground'
 import '../../styles/cr.css'
 
 // Sans adresse du portail, pas de ✕ : la barre masque aussi « Retour au portail ».
@@ -119,11 +121,61 @@ export function useButeeDefilement() {
   return bord
 }
 
+/**
+ * Rien ne passe sous la bande collante, qui n'a pas de fond (la photo du
+ * portail reste visible) : le contenu qui defile est coupe au bord bas de la
+ * bande (ou de la barre, quand la bande n'est pas collante). Les en-tetes
+ * collants (tableau, page du compte rendu) se calent sur ce bord et restent
+ * visibles. Les marges negatives laissent deborder ombres et menus sur les
+ * cotes et en bas.
+ */
+export function useDecoupeSousBande() {
+  const bande = useRef(null)
+  const corps = useRef(null)
+  useEffect(() => {
+    let image = 0
+    const caler = () => {
+      image = 0
+      const b = bande.current
+      const c = corps.current
+      if (!b || !c) return
+      const barre = document.querySelector('.crm .nav')
+      const bord = Math.max(b.getBoundingClientRect().bottom, barre ? barre.getBoundingClientRect().bottom : 0)
+      const r = c.getBoundingClientRect()
+      // Les longueurs de clip-path sont en px locaux : sous un `zoom` de la
+      // racine ou d'un parent, on reconvertit la distance mesuree a l'ecran.
+      const echelle = c.offsetHeight ? r.height / c.offsetHeight : 1
+      const haut = Math.max(0, (bord - r.top) / (echelle || 1))
+      c.style.clipPath = haut > 0 ? `inset(${haut}px -100vw -100vh -100vw)` : ''
+    }
+    const demander = () => { if (!image) image = requestAnimationFrame(caler) }
+    caler()
+    window.addEventListener('scroll', demander, { passive: true })
+    window.addEventListener('resize', demander)
+    const obs = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(demander)
+    if (obs && bande.current) obs.observe(bande.current)
+    if (obs && corps.current) obs.observe(corps.current)
+    return () => {
+      cancelAnimationFrame(image)
+      window.removeEventListener('scroll', demander)
+      window.removeEventListener('resize', demander)
+      obs?.disconnect()
+    }
+  }, [])
+  return { bande, corps }
+}
+
 export default function CadreModule({ fil, collant = null, className = '', children }) {
   // La hauteur reelle de la bande collante (✕ absent, retour a la ligne,
   // zoom) cale l'en-tete collant du tableau et le defilement vers un focus.
   const bande = useHauteurSurRacine('--crm-haut-collant')
+  // Photo du portail sous la barre translucide, comme a l'accueil ; le voile
+  // de lecture des pages de travail est pose par `.crm` (cr.css).
+  const { user } = useAuth()
+  usePortalBackground(user)
   const bord = useButeeDefilement()
+  const decoupe = useDecoupeSousBande()
+  const refBande = useCallback(el => { bande(el); decoupe.bande.current = el }, [bande, decoupe.bande])
   return (
     <div className="crm">
       <div className={`crm-butee crm-butee--haut${bord === 'haut' ? ' crm-butee--on' : ''}`} aria-hidden="true" />
@@ -131,14 +183,14 @@ export default function CadreModule({ fil, collant = null, className = '', child
       <a className="crm-evitement" href="#contenu">Aller au contenu</a>
       <Nav />
       <main id="contenu" className={`crm-main ${className}`.trim()}>
-        <div className="crm-collant" ref={bande}>
+        <div className="crm-collant" ref={refBande}>
           <div className="crm-haut">
             <FilAriane niveaux={fil} />
             <BoutonFermer />
           </div>
           {collant}
         </div>
-        {children}
+        <div className="crm-corps" ref={decoupe.corps}>{children}</div>
       </main>
     </div>
   )
