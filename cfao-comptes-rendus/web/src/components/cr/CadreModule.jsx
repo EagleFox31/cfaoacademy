@@ -129,6 +129,31 @@ export function useButeeDefilement() {
  * visibles. Les marges negatives laissent deborder ombres et menus sur les
  * cotes et en bas.
  */
+/**
+ * Coupe une carte au bord `bord` (px ecran) avec ses coins hauts arrondis ;
+ * hors des coins, ombres et menus debordent librement. Sans chevauchement,
+ * aucune coupe.
+ */
+export function decouperCarte(carte, bord) {
+  const r = carte.getBoundingClientRect()
+  const echelle = carte.offsetHeight ? r.height / carte.offsetHeight : 1
+  const haut = (bord - r.top) / (echelle || 1)
+  if (haut <= 0 || bord >= r.bottom) {
+    carte.style.clipPath = ''
+    return
+  }
+  // L'arrondi suit celui de l'en-tete fige, pose a l'interieur du filet.
+  const style = getComputedStyle(carte)
+  const g = parseFloat(style.borderLeftWidth) || 0
+  const d = carte.offsetWidth - (parseFloat(style.borderRightWidth) || 0)
+  const rayon = Math.min(parseFloat(style.borderTopLeftRadius) || 0, (d - g) / 2)
+  const marge = 64
+  const bas = carte.offsetHeight + marge
+  const y = haut + rayon
+  carte.style.clipPath = `path('M ${-marge} ${bas} L ${-marge} ${y} L ${g} ${y} A ${rayon} ${rayon} 0 0 1 ${g + rayon} ${haut} ` +
+    `L ${d - rayon} ${haut} A ${rayon} ${rayon} 0 0 1 ${d} ${y} L ${d + marge * 2} ${y} L ${d + marge * 2} ${bas} Z')`
+}
+
 export function useDecoupeSousBande() {
   const bande = useRef(null)
   const corps = useRef(null)
@@ -147,6 +172,9 @@ export function useDecoupeSousBande() {
       const echelle = c.offsetHeight ? r.height / c.offsetHeight : 1
       const haut = Math.max(0, (bord - r.top) / (echelle || 1))
       c.style.clipPath = haut > 0 ? `inset(${haut}px -100vw -100vh -100vw)` : ''
+      // Les cartes passees sous la bande gardent leurs coins hauts arrondis :
+      // leur en-tete fige (arrondi, coins transparents) ne laisse rien voir.
+      c.querySelectorAll('.crm-carte').forEach(carte => decouperCarte(carte, bord))
     }
     const demander = () => { if (!image) image = requestAnimationFrame(caler) }
     caler()
