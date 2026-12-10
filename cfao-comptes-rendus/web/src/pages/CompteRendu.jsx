@@ -17,6 +17,7 @@ import { formateursDeSession } from '../utils/filtresSessions'
 import { dateModification, periodeCourte } from '../utils/listeComptesRendus'
 import { versEtape } from '../utils/adressesModule'
 import { aujourdhuiIso } from '../utils/appelQuotidien'
+import { libelleEtatJour } from '../utils/etapeJour'
 import {
   actionPrincipale, jourAccessible, resumeBlocs, resumeJournees, resumeObjectifs,
 } from '../utils/pageCompteRendu'
@@ -45,7 +46,7 @@ const RESUMES = {
 }
 
 /** Ce que dit une journee sous son titre. */
-const sousTitreJour = j => (j.statut === 'a-faire' ? 'Pas commencé' : resumeBlocs(j))
+const sousTitreJour = j => (j.statut === 'a-faire' ? 'Pas commencé' : j.manque === 'photos' ? libelleEtatJour(j) : resumeBlocs(j))
 
 /**
  * La page d'un compte rendu : ou il en est, et ou reprendre. Elle ne fait

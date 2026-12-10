@@ -59,7 +59,7 @@ describe('etape 3 · la page d’un jour : rendu', () => {
     expect(html).toMatch(/Thématiques abordées.*Les points forts.*Les points d’amélioration/s)
     expect(zones(html)).toEqual(['', '', ''])
     expect(html).toContain('Reprendre le jour 1')
-    expect(html).toContain(`Ne bloquent pas la journée · exigées pour le rapport · ${MAX_PHOTOS_JOUR} au plus`)
+    expect(html).toContain(`Vous pourrez les ajouter plus tard · exigées pour le rapport · ${MAX_PHOTOS_JOUR} au plus`)
     expect(html).toContain('Photos du jour 2')
     expect(html).toContain('href="/compte-rendu/42/jour/3"')
     expect(html).toContain('aria-label="Jour suivant : jour 3, mercredi 25/11"')

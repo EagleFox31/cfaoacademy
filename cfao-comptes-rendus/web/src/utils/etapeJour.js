@@ -8,6 +8,9 @@
 export const BADGE_JOUR = { fait: 'termine', 'en-cours': 'en_cours', 'a-faire': 'a_rediger' }
 export const LIBELLE_JOUR = { fait: 'Terminé', 'en-cours': 'En cours', 'a-faire': 'Pas commencé' }
 
+/** Le libelle d'une journee : « Photos à ajouter » quand elles seules manquent (recette R4). */
+export const libelleEtatJour = j => (j?.statut === 'en-cours' && j?.manque === 'photos' ? 'Photos à ajouter' : LIBELLE_JOUR[j?.statut])
+
 const RUBRIQUES_TEXTE = ['thematiques', 'forts', 'ameliorations']
 
 /** Le texte d'une zone : ses lignes jointes. */

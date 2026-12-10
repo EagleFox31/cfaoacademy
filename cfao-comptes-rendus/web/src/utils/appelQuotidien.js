@@ -308,6 +308,18 @@ export function changementsCorrection(inscrits, saisie) {
 export const correctionValide = (changements, motif) =>
   Array.isArray(changements) && changements.length > 0 && String(motif || '').trim().length >= 3
 
+/**
+ * Ce que fait le repli d'une presence ouverte (clic hors du bloc, depart) :
+ * 'justifs' (envoyer les justificatifs choisis), 'correction' (envoyer la
+ * modification), 'motif' (modification sans motif : le bloc reste ouvert)
+ * ou 'replier' (rien a enregistrer).
+ */
+export function issueFermeture({ mode, nbJustifs = 0, changements = [], motif = '' }) {
+  if (mode === 'voir') return nbJustifs > 0 ? 'justifs' : 'replier'
+  if (mode !== 'modifier' || !changements.length) return 'replier'
+  return correctionValide(changements, motif) ? 'correction' : 'motif'
+}
+
 /** Un justificatif se joint a un retard ou une absence (excusee ou non). */
 export const peutJustifier = statut => statut === 'retard' || statut === 'absent' || statut === 'absent_excuse'
 
@@ -332,6 +344,9 @@ export function libelleHistorique(entree) {
 export const confirmationValider = jour =>
   `L’appel du ${jourLong(jour)} sera figé : il ne se modifiera plus qu’en correction, avec un motif.`
 export const confirmationRetirer = nom => `Le justificatif de ${nom} sera retiré de l’appel.`
+/** Bloc « Présence » de la page d'un jour (recette R4). */
+export const confirmationPresence = jour =>
+  `La présence du ${jourLong(jour)} sera enregistrée : elle ne se modifiera plus qu’avec un motif. Les justificatifs des absences et retards se joignent ensuite.`
 
 /** « lundi 9 mars 2026 ». */
 export function jourLong(iso) {

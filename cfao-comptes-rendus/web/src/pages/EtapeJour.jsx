@@ -26,7 +26,7 @@ import { aujourdhuiIso, jourDAppel } from '../utils/appelQuotidien'
 import { fusionPhotos, photosApresAjout } from '../utils/etapeObjectifs'
 import { jourAccessible, jourParDefautDe, libelleJour, titreJour } from '../utils/pageCompteRendu'
 import {
-  BADGE_JOUR, LIBELLE_JOUR, lignesDuTexte, lignesRetenues, texteDesLignes, textesVides,
+  BADGE_JOUR, libelleEtatJour, lignesDuTexte, lignesRetenues, texteDesLignes, textesVides,
 } from '../utils/etapeJour'
 
 const Coche = () => (
@@ -171,7 +171,7 @@ export default function EtapeJour() {
             <AnnonceChargement enCours={!charge} texte="Chargement de la journée…" />
             <div className="cre-entete" ref={entete}>
               <h1 id="crj-titre" ref={h1} tabIndex={-1}>{charge ? titreJour(n, total, jour.date) : nomJour}</h1>
-              {charge && <BadgeStatut statut={BADGE_JOUR[jour.statut]}>{LIBELLE_JOUR[jour.statut]}</BadgeStatut>}
+              {charge && <BadgeStatut statut={BADGE_JOUR[jour.statut]}>{libelleEtatJour(jour)}</BadgeStatut>}
               <p className="cre-enregistre">{enregistre && <><Coche /> {enregistre}</>}</p>
               <AnnonceEnregistrement saisieA={saisieA} enregistreA={enregistreA} />
             </div>
@@ -235,7 +235,7 @@ export default function EtapeJour() {
                 <section className="cre-bloc" aria-labelledby="crj-photos">
                   <div className="cre-bh">
                     <h2 id="crj-photos">Photos</h2>
-                    <span className="cre-note">Ne bloquent pas la journée · exigées pour le rapport · {MAX_PHOTOS_JOUR} au plus</span>
+                    <span className="cre-note">Vous pourrez les ajouter plus tard · exigées pour le rapport · {MAX_PHOTOS_JOUR} au plus</span>
                   </div>
                   <p className="cre-texte">Disposition, légendes et recadrage : à l’étape 5 · Rapport.</p>
                   <fieldset className="cre-champs" disabled={lectureSeule}>

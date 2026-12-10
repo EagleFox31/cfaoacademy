@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel,
+  adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel, issueFermeture,
   deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie,
   ETATS_APPEL, jourDAppel, jourLong, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
@@ -165,6 +165,16 @@ describe('calculs de l’ecran', () => {
 })
 
 describe('correction d’un appel valide', () => {
+  it('issueFermeture : ce que fait le repli selon le mode et ce qui a change', () => {
+    const un = [{ id: 1, avant: 'present', apres: 'absent' }]
+    expect(issueFermeture({ mode: null })).toBe('replier')
+    expect(issueFermeture({ mode: 'voir', nbJustifs: 0 })).toBe('replier')
+    expect(issueFermeture({ mode: 'voir', nbJustifs: 2 })).toBe('justifs')
+    expect(issueFermeture({ mode: 'modifier', changements: [], motif: '' })).toBe('replier')
+    expect(issueFermeture({ mode: 'modifier', changements: un, motif: ' ' })).toBe('motif')
+    expect(issueFermeture({ mode: 'modifier', changements: un, motif: 'Erreur' })).toBe('correction')
+  })
+
   it('changementsCorrection ne garde que les vrais changements', () => {
     const saisie = { 1: 'present', 2: 'absent', 3: null, 99: 'retard' }
     expect(changementsCorrection(APPEL.inscrits, saisie)).toEqual([{ id: '2', avant: null, apres: 'absent' }])

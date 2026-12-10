@@ -3,8 +3,27 @@ import {
   changementsCorrection, correctionValide, corrigerAppel, deposerJustificatif, DELAI_ENVOI_AUTO,
   enregistrerAppel, envoiAutoPossible, envoiImmediatPossible, garderSaisie, lireAppel, lireSaisie,
   messageApresEnvoiAuto, oublierSaisie, attendreEnvois, suivreEnvoi, ouvertureAppel, retirerJustificatif, saisieUtile, SUSPENSION, suspensionApresEchec,
-  tousPresents, validerAppel, vueAppel,
+  tousPresents, validerAppel, vueAppel, issueFermeture,
 } from '../utils/appelQuotidien'
+
+// Messages de chaque ecran : assistant (« appel ») et bloc « Presence » de la page du jour.
+const TEXTES = {
+  appel: {
+    choix: 'Appel enregistré.', valide: 'Appel validé.', corrige: 'Correction enregistrée.',
+    nonValide: 'Choix enregistrés, mais l’appel n’est pas validé : ',
+  },
+  presence: {
+    choix: 'Choix enregistrés.', valide: 'Présence enregistrée.', corrige: 'Présence modifiée.',
+    nonValide: 'Choix enregistrés, mais la présence n’est pas enregistrée : ',
+  },
+}
+const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
+/** Apres « Enregistrer » en consultation : ce qui est parti (depots, retraits). */
+const messageJustifs = (deposes, retires) => {
+  const n = deposes + retires
+  if (!deposes) return `${pluriel(n, 'Justificatif')} ${pluriel(n, 'retiré')}.`
+  return `${pluriel(n, 'Justificatif')} ${pluriel(n, 'enregistré')}.`
+}
 
 /**
  * L'appel d'un jour d'une session, sans l'affichage : lecture, choix gardes
@@ -25,8 +44,12 @@ import {
  *
  * `onEnregistre` : appele apres chaque envoi accepte, et apres un refus qui
  * renvoie l'appel du serveur, pour que le parent relise ce qui en depend.
+ * `differe` (bloc « Presence » de la page du jour) : les justificatifs
+ * choisis attendent « Enregistrer » ; sans lui (assistant), ils partent
+ * aussitot. Les messages suivent le vocabulaire de chaque ecran (`TEXTES`).
  */
-export default function useAppelDuJour({ session, jour, onEnregistre }) {
+export default function useAppelDuJour({ session, jour, onEnregistre, differe = false }) {
+  const t = differe ? TEXTES.presence : TEXTES.appel
   const [appel, setAppel] = useState()
   const [saisie, setSaisie] = useState({})
   const [message, setMessage] = useState(null)
@@ -36,7 +59,17 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   const [pause, setPause] = useState(false)
   const [suspendu, setSuspendu] = useState(false)
   const [erreur, setErreur] = useState(null)
-  const [edition, setEdition] = useState(false)
+  // Presence enregistree : repliee (null), consultee (« Voir », justificatifs) ou modifiee (« Modifier », motif).
+  const [mode, setMode] = useState(null)
+  const edition = mode === 'modifier'
+  // Justificatifs choisis en consultation, envoyes a « Enregistrer » : id -> fichier, ou null (a retirer).
+  const [justifs, setJustifsEtat] = useState({})
+  // Lignes ou un fichier a ete choisi par-dessus un retrait demande (`marquerRetrait` y revient).
+  const retraitAvantChoix = useRef(new Set())
+  const setJustifs = suite => {
+    if (typeof suite !== 'function' && !Object.keys(suite).length) retraitAvantChoix.current.clear()
+    setJustifsEtat(suite)
+  }
   const [correction, setCorrection] = useState({})
   const [motif, setMotif] = useState('')
   const [justifEnCours, setJustifEnCours] = useState(null)
@@ -71,7 +104,8 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     setJustifEnCours(null)
     setMessage(null)
     setErreur(null)
-    setEdition(false)
+    setMode(null)
+    setJustifs({})
     setCorrection({})
     setMotif('')
     setSuspendu(false)
@@ -134,7 +168,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     if (!ici()) return
     if (e.appel) setAppel(e.appel)
     if (e.code === 'appel_valide') changerSaisie({})
-    if (e.code === 'pas_valide') setEdition(false)
+    if (e.code === 'pas_valide') setMode(null)
     setMessage({ ton: 'erreur', texte: e.message })
   }
 
@@ -142,17 +176,27 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     setCorrection({})
     setMotif('')
     setMessage(null)
-    setEdition(true)
+    setJustifs({})
+    setMode('modifier')
   }
 
+  // Annule aussi une consultation : les justificatifs choisis sont oublies.
   const fermerCorrection = () => {
-    setEdition(false)
+    setMode(null)
+    setJustifs({})
     setCorrection({})
     setMotif('')
   }
 
+  const ouvrirConsultation = () => {
+    setJustifs({})
+    setMessage(null)
+    setMode('voir')
+  }
+
+  // Rend vrai quand la correction est enregistree (le bloc se replie).
   const enregistrerCorrection = async () => {
-    if (!correctionValide(changements, motif)) return
+    if (!correctionValide(changements, motif)) return false
     setEnvoi(true)
     const ici = surCeJour()
     try {
@@ -162,15 +206,18 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
       if (!ici()) return
       setAppel(a)
       fermerCorrection()
-      setMessage({ ton: 'ok', texte: 'Correction enregistrée.' })
+      setMessage({ ton: 'ok', texte: t.corrige })
+      return true
     } catch (e) {
       refus(e, ici)
+      return false
     } finally {
       setEnvoi(false)
     }
   }
 
-  const justifier = async (id, fichier) => {
+  // Assistant : le justificatif part aussitot.
+  const deposerMaintenant = async (id, fichier) => {
     if (!fichier) return
     setJustifEnCours(id)
     setMessage(null)
@@ -188,7 +235,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
   }
 
   // Sans confirmation : l'ecran qui appelle la demande (dialogue ou `window.confirm`).
-  const retirerJustif = async id => {
+  const retirerMaintenant = async id => {
     setJustifEnCours(id)
     setMessage(null)
     const ici = surCeJour()
@@ -202,6 +249,82 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     } finally {
       if (ici()) setJustifEnCours(null)
     }
+  }
+
+  // Consultation (`differe`) : le fichier choisi attend « Enregistrer ».
+  const choisirJustif = (id, fichier) => {
+    if (!fichier || mode !== 'voir') return
+    setJustifs(j => {
+      // Un retrait deja demande sur la ligne est retenu : annuler ce fichier y revient.
+      if (j[id] === null) retraitAvantChoix.current.add(String(id))
+      return { ...j, [id]: fichier }
+    })
+  }
+
+  // Un fichier pas encore envoye s'oublie (retour au retrait demande avant lui, s'il y en avait un) ;
+  // un justificatif enregistre est marque a retirer.
+  const marquerRetrait = id => setJustifs(j => {
+    const n = { ...j }
+    if (n[id]) {
+      delete n[id]
+      if (retraitAvantChoix.current.delete(String(id))) n[id] = null
+    } else if (enregistres[id]?.justificatif) n[id] = null
+    return n
+  })
+
+  // Envoie les justificatifs en attente, un a un ; un echec garde ceux qui restent. Rend vrai si tout est parti.
+  const enregistrerJustifs = async () => {
+    const liste = Object.entries(justifs)
+    if (!liste.length) return true
+    setEnvoi(true)
+    setMessage(null)
+    const ici = surCeJour()
+    const reste = { ...justifs }
+    // Les cles d'objet sont des chaines : on rend a chaque envoi l'id d'origine de l'inscription.
+    const idDe = cle => (appel?.inscrits || []).find(i => String(i.id) === cle)?.id ?? cle
+    const deposes = liste.filter(([, f]) => f).length
+    try {
+      for (const [cle, fichier] of liste) {
+        const id = idDe(cle)
+        setJustifEnCours(id)
+        const a = fichier
+          ? await deposerJustificatif(session, jour, id, fichier)
+          : await retirerJustificatif(session, jour, id)
+        delete reste[cle]
+        retraitAvantChoix.current.delete(cle)
+        // Page quittee entre-temps (retour du navigateur, lien atteint au clavier) : les autres partent quand meme.
+        if (ici()) {
+          setAppel(a)
+          setJustifs({ ...reste })
+        }
+      }
+      if (!ici()) return false
+      setMode(null)
+      setMessage({ ton: 'ok', texte: messageJustifs(deposes, liste.length - deposes) })
+      return true
+    } catch (e) {
+      refus(e, ici)
+      return false
+    } finally {
+      if (liste.length > Object.keys(reste).length) prevenir()
+      if (ici()) setJustifEnCours(null)
+      setEnvoi(false)
+    }
+  }
+
+  // Replier (clic hors du bloc, « Replier ») : ce qui a change s'enregistre d'abord.
+  // Une modification sans motif ne se perd pas : le bloc reste ouvert. Rend vrai si le bloc est replie.
+  const fermer = async () => {
+    if (envoi || envoiAuto || justifEnCours !== null) return false
+    const issue = issueFermeture({ mode, nbJustifs: Object.keys(justifs).length, changements, motif })
+    if (issue === 'justifs') return enregistrerJustifs()
+    if (issue === 'correction') return enregistrerCorrection()
+    if (issue === 'motif') {
+      setMessage({ ton: 'erreur', texte: 'Indiquez le motif de la modification pour l’enregistrer, ou annulez.' })
+      return false
+    }
+    if (mode) fermerCorrection()
+    return true
   }
 
   // Envoie les choix en attente ; rend l'appel du serveur. Les choix faits
@@ -237,7 +360,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     try {
       await envoyer(ici)
       prevenir()
-      if (ici()) setMessage({ ton: 'ok', texte: 'Appel enregistré.' })
+      if (ici()) setMessage({ ton: 'ok', texte: t.choix })
     } catch (e) {
       if (ici()) setSuspendu(suspensionApresEchec(e))
       refus(e, ici)
@@ -311,7 +434,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
     }
   }, [])
 
-  // Sans confirmation, comme `retirerJustif` : l'ecran la demande (texte : `confirmationValider`).
+  // Sans confirmation, comme `retirerMaintenant` : l'ecran la demande (`confirmationValider`, `confirmationPresence`).
   const valider = async () => {
     setEnvoi(true)
     const ici = surCeJour()
@@ -327,12 +450,12 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
         const v = await validerAppel(session, jour, a.revision)
         if (ici()) {
           setAppel(v)
-          setMessage({ ton: 'ok', texte: 'Appel validé.' })
+          setMessage({ ton: 'ok', texte: t.valide })
         }
       } catch (e) {
         refus(e, ici)
         if (a !== appel && ici()) {
-          setMessage({ ton: 'erreur', texte: `Choix enregistrés, mais l’appel n’est pas validé : ${e.message}` })
+          setMessage({ ton: 'erreur', texte: `${t.nonValide}${e.message}` })
         }
       }
       prevenir()
@@ -343,15 +466,18 @@ export default function useAppelDuJour({ session, jour, onEnregistre }) {
 
   return {
     appel, erreur, message, envoi, envoiAuto, suspendu,
-    valide, lecture, edition, choixOuverts, peutCorriger,
-    vue, enregistres, nbEnAttente, changements, lignesChangees, motif, justifEnCours,
+    valide, lecture, edition, mode, choixOuverts, peutCorriger,
+    vue, enregistres, nbEnAttente, changements, lignesChangees, motif, justifEnCours, justifs,
+    nbJustifs: Object.keys(justifs).length,
     // Occupe : rien ne se valide ni ne s'enregistre a la main pendant un envoi.
     occupe: envoi || envoiAuto,
     peutValider: Boolean(appel) && !lecture && !envoi && !envoiAuto
       && vue.restants === 0 && !appel.aVenir && vue.inscrits.length > 0,
     choisir, marquerTousPresents, enregistrer, valider,
     ouvrirCorrection, fermerCorrection, setMotif, enregistrerCorrection,
-    justifier, retirerJustif,
+    ouvrirConsultation, fermer, enregistrerJustifs,
+    justifier: differe ? choisirJustif : deposerMaintenant,
+    retirerJustif: differe ? marquerRetrait : retirerMaintenant,
     // Apres un echec de lecture : « Reessayer ».
     relire: () => setRelu(r => r + 1),
     // Pendant une confirmation : pas d'envoi automatique concurrent.
