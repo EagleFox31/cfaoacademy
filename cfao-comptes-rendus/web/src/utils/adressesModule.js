@@ -5,12 +5,15 @@
  */
 import { ETAPES } from './etapesCompteRendu'
 
+/** « Tous les comptes rendus » ; `/` est l'accueil du module. */
+export const LISTE = '/comptes-rendus'
+
 /** Anciennes adresses → onglet de la liste. */
 export const REDIRECTIONS = {
   '/portail/compte-rendu': '/',
-  '/portail/compte-rendu/en-cours': '/?onglet=en-cours',
-  '/portail/compte-rendu/a-documenter': '/?onglet=a-rediger',
-  '/portail/compte-rendu/mes-rapports': '/?onglet=termines',
+  '/portail/compte-rendu/en-cours': `${LISTE}?onglet=en-cours`,
+  '/portail/compte-rendu/a-documenter': `${LISTE}?onglet=a-rediger`,
+  '/portail/compte-rendu/mes-rapports': `${LISTE}?onglet=termines`,
 }
 
 /**
@@ -87,3 +90,16 @@ export function versPageCompteRendu(recherche = '') {
  * au navigateur.
  */
 export const clicSimple = e => (e.button ?? 0) === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+
+/** Les parametres d'adresse propres a la liste (onglet, filtres, tri). */
+const PARAMETRES_LISTE = ['onglet', 'q', 'mois', 'formateur', 'pays', 'marque', 'tri', 'sens']
+
+/**
+ * Ancien favori de la liste (`/?onglet=…`, quand elle etait a `/`) : son
+ * adresse sous `LISTE`, parametres gardes. Sans parametre de liste : null
+ * (l'accueil est servi).
+ */
+export function versListeDepuisAccueil(recherche = '') {
+  const p = new URLSearchParams(recherche)
+  return PARAMETRES_LISTE.some(k => p.has(k)) ? `${LISTE}?${p}` : null
+}

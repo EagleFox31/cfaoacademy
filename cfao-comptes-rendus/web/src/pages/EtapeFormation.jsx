@@ -17,7 +17,7 @@ import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { clicSimple, versAssistant, versEtape } from '../utils/adressesModule'
+import { LISTE, clicSimple, versAssistant, versEtape } from '../utils/adressesModule'
 import {
   TYPES, avecPortrait, changementDeType, compteurPortraits, ficheSession, initiales, nomStagiaire,
   nouvellePhoto, typeDe,
@@ -73,7 +73,7 @@ export default function EtapeFormation() {
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/formation`, libelle: 'La formation' }
   const fil = [
-    { libelle: 'Tous les comptes rendus', vers: '/' },
+    { libelle: 'Tous les comptes rendus', vers: LISTE },
     { libelle: code, vers: pageCr },
     { libelle: 'La formation' },
   ]

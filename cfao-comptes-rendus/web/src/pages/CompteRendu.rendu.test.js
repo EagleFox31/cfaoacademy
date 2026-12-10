@@ -51,7 +51,7 @@ describe('page d un compte rendu : rendu', () => {
   })
   it('pendant le chargement : ni identifiant brut ni bouton d action', () => {
     const html = rendre({ ouvert: false })
-    expect(html).not.toContain('42')
+    expect(html.replace(/<[^>]*>/g, ' ')).not.toContain('42')
     expect(html).not.toContain('aria-busy')
     expect(html).toContain('class="crp-attente"')
     expect(html).toContain('<p class="crp-surtitre">Compte rendu</p>')

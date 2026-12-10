@@ -16,7 +16,7 @@ import { enConsultation, oublier } from '../utils/brouillonsCompteRendu'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
 import { formateursDeSession } from '../utils/filtresSessions'
 import { dateModification, periodeCourte } from '../utils/listeComptesRendus'
-import { versEtape } from '../utils/adressesModule'
+import { LISTE, versEtape } from '../utils/adressesModule'
 import { aujourdhuiIso } from '../utils/appelQuotidien'
 import { libelleEtatJour } from '../utils/etapeJour'
 import {
@@ -103,10 +103,10 @@ export default function CompteRendu() {
       setConfirmer(false)
       return
     }
-    naviguer('/', { replace: true, state: { annonce: 'Brouillon supprimé.' } })
+    naviguer(LISTE, { replace: true, state: { annonce: 'Brouillon supprimé.' } })
   }
 
-  const fil = [{ libelle: 'Tous les comptes rendus', vers: '/' }, { libelle: code }]
+  const fil = [{ libelle: 'Tous les comptes rendus', vers: LISTE }, { libelle: code }]
 
   if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
 

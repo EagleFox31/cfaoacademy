@@ -10,7 +10,7 @@ import { useHauteurSurRacine } from '../components/cr/CadreModule'
 import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { versEtape } from '../utils/adressesModule'
+import { LISTE, versEtape } from '../utils/adressesModule'
 import { etapeAReprendre } from '../utils/statutEtapes'
 
 const heure = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -54,7 +54,7 @@ export default function usePageEvaluation(libelle, chemin) {
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/${chemin}`, libelle }
   const fil = [
-    { libelle: 'Tous les comptes rendus', vers: '/' },
+    { libelle: 'Tous les comptes rendus', vers: LISTE },
     { libelle: code, vers: pageCr },
     { libelle },
   ]

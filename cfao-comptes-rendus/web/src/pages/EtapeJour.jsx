@@ -21,7 +21,7 @@ import { MAX_PHOTOS_JOUR, RUBRIQUES, horsAttendu } from '../components/compte-re
 import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { clicSimple, versEtape } from '../utils/adressesModule'
+import { LISTE, clicSimple, versEtape } from '../utils/adressesModule'
 import { etapeAReprendre } from '../utils/statutEtapes'
 import { aujourdhuiIso, jourDAppel } from '../utils/appelQuotidien'
 import { fusionPhotos, photosApresAjout } from '../utils/etapeObjectifs'
@@ -88,7 +88,7 @@ export default function EtapeJour() {
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: versEtape(id, 3, n), libelle: nomJour }
   const fil = [
-    { libelle: 'Tous les comptes rendus', vers: '/' },
+    { libelle: 'Tous les comptes rendus', vers: LISTE },
     { libelle: code, vers: pageCr },
     { libelle: nomJour },
   ]

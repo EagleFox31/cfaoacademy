@@ -17,7 +17,7 @@ import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { clicSimple, versEtape } from '../utils/adressesModule'
+import { LISTE, clicSimple, versEtape } from '../utils/adressesModule'
 import { etapeAReprendre } from '../utils/statutEtapes'
 import {
   MARQUAGES, MAX_PHOTOS, ajoute, avecTexte, decale, deplace, elementsDe, fusionPhotos, lignesDe, marquageDe, marques,
@@ -79,7 +79,7 @@ export default function EtapeObjectifs() {
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/objectifs`, libelle: 'Les objectifs' }
   const fil = [
-    { libelle: 'Tous les comptes rendus', vers: '/' },
+    { libelle: 'Tous les comptes rendus', vers: LISTE },
     { libelle: code, vers: pageCr },
     { libelle: 'Les objectifs' },
   ]

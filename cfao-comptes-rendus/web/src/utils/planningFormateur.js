@@ -10,3 +10,15 @@ export function aujourdhui() {
   const n = v => String(v).padStart(2, '0')
   return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}`
 }
+
+const sessionPassee = (s, jour = aujourdhui()) => Boolean(s.fin) && s.fin < jour
+
+/** Session qui se deroule aujourd'hui (ses dates font foi), ou que le planning dit en cours. */
+export const sessionEnCours = (s, jour = aujourdhui()) => s.statut === 'en_cours'
+  || (Boolean(s.debut) && Boolean(s.fin) && s.debut <= jour && jour <= s.fin)
+
+/** Sessions en cours ou a venir, pas encore terminees (cartes de l'accueil). */
+export function sessionsAVenir(sessions, jour = aujourdhui()) {
+  return sessions.filter(s => (s.statut === 'en_cours' || s.statut === 'a_venir')
+    && !sessionPassee(s, jour))
+}

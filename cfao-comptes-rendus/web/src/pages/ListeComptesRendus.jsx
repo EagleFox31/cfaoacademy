@@ -16,6 +16,7 @@ import {
   dateModification, ecrireEtat, filtresOuTriActifs, libelleMois, lignesComptesRendus,
   lireEtat, optionsFiltres, periodeCourte, resumeFiltres, vueListe,
 } from '../utils/listeComptesRendus'
+import { LISTE } from '../utils/adressesModule'
 
 const VIDES = {
   a_rediger: ['Aucun compte rendu à rédiger.', 'Un compte rendu apparaît ici dès le premier jour de sa session.'],
@@ -181,7 +182,7 @@ export default function ListeComptesRendus() {
   }
 
   // Le retour de l'assistant ramene a cette vue, filtres compris.
-  const depuis = { chemin: `/${lieu.search}`, libelle: 'Tous les comptes rendus' }
+  const depuis = { chemin: `${LISTE}${lieu.search}`, libelle: 'Tous les comptes rendus' }
   const action = l => (l.statut === 'a_rediger' ? 'Commencer'
     : l.statut === 'termine' || lecteur || l.consultation ? 'Consulter' : 'Continuer')
   const versCompteRendu = (l, suite = '') => `/compte-rendu/${encodeURIComponent(l.id)}${suite}`
@@ -193,7 +194,7 @@ export default function ListeComptesRendus() {
     const p = ecrireEtat({ ...etat, onglet: o.id })
     return {
       id: o.id, libelle: o.libelle, courant: o.id === onglet.id,
-      vers: `/${p.toString() ? `?${p}` : ''}`,
+      vers: `${LISTE}${p.toString() ? `?${p}` : ''}`,
       n: compteOnglet(o),
     }
   })

@@ -1,16 +1,45 @@
 import { useCallback, useEffect, useState, useRef, useId } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import useNavScrollSpy from '../../hooks/useNavScrollSpy.js'
 import { useAuth } from '../../lib/auth'
 import { adresse } from '../../lib/adresse'
 import { LIBELLES_ROLES, administre, rolesDe } from '../../utils/roles'
+import { scrollToPortalSection } from '../../utils/portalScroll.js'
 import {
-  IconeBouee, IconeChevron, IconeSortie,
+  IconeBouee, IconeToque, IconeChevron, IconeEtoile, IconePressepapiers, IconeSortie,
   IconeTableauDeBord, IconeEngrenage,
 } from './NavIcones'
 
 // Adresse du portail, quand le module en est un satellite : « Retour au
 // portail » n'existe que si elle est renseignée.
 const PORTAIL_URL = import.meta.env.VITE_PORTAIL_URL
+
+/**
+ * Pastilles centrales, comme le mode `appNav` de la barre du portail : chacune
+ * mène à une section de l'accueil (même page), pas à un autre écran.
+ * Identiques pour tous les comptes ; seules les sections adaptent leur contenu.
+ */
+export const SECTIONS = [
+  { key: 'priorites', id: 'priorites', libelle: 'Priorités', aide: 'Ce qui attend votre action', Icone: IconeEtoile },
+  { key: 'comptes-rendus', id: 'comptes-rendus', libelle: 'Comptes rendus', aide: 'Vos comptes rendus, à rédiger, en cours et terminés', Icone: IconePressepapiers },
+  { key: 'sessions', id: 'sessions-a-venir', libelle: 'Sessions de formation', aide: 'Vos prochaines sessions de formation', Icone: IconeToque },
+]
+
+/** La section désignée par l'ancre d'adresse (`#priorites`…), sinon null. */
+export function sectionDuHash(hash) {
+  const id = (hash ?? '').replace(/^#/, '')
+  return SECTIONS.find(s => s.id === id) ?? null
+}
+
+/** Défile jusqu'à la section (haut de page si aucune). */
+function defilerVers(id) {
+  if (!id) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+  if (scrollToPortalSection(id, { highlight: false })) return
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 /**
  * Rôle affiché dans le menu du compte : le premier de `LIBELLES_ROLES` que
@@ -140,19 +169,49 @@ function UserMenu({ user, onLogout }) {
   )
 }
 
+function NavLinkList({ variant, activeKey, onSection }) {
+  const mobile = variant === 'mobile'
+  return (
+    <ul className={mobile ? 'nav-mobile-links' : 'nav-links nav-links--portal-pills'}>
+      {SECTIONS.map(section => {
+        const { key, id, libelle, aide, Icone } = section
+        const active = key === activeKey
+        return (
+          <li key={key}>
+            <Link
+              to={{ pathname: '/', hash: `#${id}` }}
+              className={`nav-portal-pill${active ? ' active' : ''}${mobile ? ' nav-mobile-link' : ''}`}
+              aria-current={active ? 'location' : undefined}
+              title={aide}
+              onClick={onSection(section)}
+            >
+              <span className="nav-portal-pill-icon" aria-hidden="true">
+                <Icone size={mobile ? 20 : 18} />
+              </span>
+              <span className="nav-portal-pill-label">{libelle}</span>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /**
  * La barre du haut, au rendu de celle du portail (mode `appNav`).
  *
- * Connecté : menu du compte (l'accueil du module, et ses sections, a laissé
- * la place à la liste « Tous les comptes rendus », tranche 1).
+ * Connecté : pastilles des sections de l'accueil (suivi du défilement sur
+ * l'accueil ; depuis un autre écran, retour à l'accueil sur la section) et
+ * menu du compte.
  * Sur la connexion : mode « non connecté », sans lien vers d'autres pages.
  */
 export default function Nav() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
   const onLogin = pathname === '/connexion'
   const onPortal = Boolean(user) && !onLogin
+  const onHome = pathname === '/'
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [hautTiroir, setHautTiroir] = useState(null)
@@ -162,7 +221,50 @@ export default function Nav() {
   const menuInstanceId = useId()
   const mobileMenuId = `nav-mobile-menu${menuInstanceId}`
 
+  const spyEnabled = onPortal && onHome
+  const { activeKey, setActiveKey, refresh } = useNavScrollSpy(spyEnabled, SECTIONS)
+
   const closeMenu = useCallback(() => setMenuOpen(false), [])
+
+  const onSection = section => (e) => {
+    e.preventDefault()
+    closeMenu()
+    if (!onHome) {
+      navigate({ pathname: '/', hash: `#${section.id}` })
+      return
+    }
+    setActiveKey(section.key)
+    defilerVers(section.id)
+    window.history.pushState(window.history.state, '', `#${section.id}`)
+    window.setTimeout(refresh, 600)
+  }
+
+  // Arrivée sur l'accueil par une ancre (depuis un autre écran ou un lien) :
+  // on attend que la page ait pris sa place avant de défiler.
+  useEffect(() => {
+    if (!spyEnabled) return undefined
+    const cible = sectionDuHash(hash)
+    let defilement
+    if (cible) {
+      setActiveKey(cible.key)
+      defilement = window.setTimeout(() => defilerVers(cible.id), 450)
+    }
+    const timers = [100, 450, 1000].map(ms => window.setTimeout(refresh, ms))
+    return () => {
+      timers.forEach(clearTimeout)
+      window.clearTimeout(defilement)
+    }
+  }, [hash, spyEnabled, refresh, setActiveKey])
+
+  const brandClick = spyEnabled
+    ? (e) => {
+        e.preventDefault()
+        setActiveKey(null)
+        defilerVers('')
+        window.history.pushState(window.history.state, '', '/')
+        closeMenu()
+      }
+    : undefined
 
   function handleLogout() {
     logout()
@@ -226,7 +328,7 @@ export default function Nav() {
   return (
     <nav ref={navRef} className={navClass} aria-label="Navigation principale">
       <div className="nav-shell">
-        <Link to="/" className="brand nav-brand" style={{ textDecoration: 'none' }}>
+        <Link to="/" className="brand nav-brand" style={{ textDecoration: 'none' }} onClick={brandClick}>
           <img src={adresse('/assets/logo-cfao-mobility.jpg')} alt="cfao mobility" className="brand-mark" />
           <div className="brand-label">Academy<span>.</span></div>
         </Link>
@@ -248,6 +350,8 @@ export default function Nav() {
             </span>
           </button>
         )}
+
+        {onPortal && <NavLinkList variant="desktop" activeKey={activeKey} onSection={onSection} />}
 
         <div className="nav-actions">
           {onPortal && PORTAIL_URL && (
@@ -296,6 +400,8 @@ export default function Nav() {
                 </div>
               </div>
             </div>
+
+            <NavLinkList variant="mobile" activeKey={activeKey} onSection={onSection} />
 
             <div className="nav-mobile-foot">
               {PORTAIL_URL && (

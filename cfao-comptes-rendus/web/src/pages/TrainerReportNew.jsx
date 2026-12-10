@@ -18,7 +18,7 @@ import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { peutRediger } from '../utils/roles'
 import { ETAPES, atteinteDe, normaliser } from '../utils/etapesCompteRendu'
 import { etapeAOuvrir } from '../utils/statutEtapes'
-import { versEtape } from '../utils/adressesModule'
+import { LISTE, versEtape } from '../utils/adressesModule'
 import '../styles/compte-rendu.css'
 
 
@@ -53,7 +53,7 @@ export default function TrainerReportNew() {
   const naviguer = useNavigate()
   // Liste d'ou l'assistant a ete ouvert ; a defaut, « Tous les comptes rendus ».
   const lieu = useLocation()
-  const depuis = lieu.state?.depuis || { chemin: '/', libelle: 'Tous les comptes rendus' }
+  const depuis = lieu.state?.depuis || { chemin: LISTE, libelle: 'Tous les comptes rendus' }
   const [params, setParams] = useSearchParams()
   const sessionDemandee = params.get('session')
   // `?telecharger=1` (action de la liste) : le PowerPoint part une seule

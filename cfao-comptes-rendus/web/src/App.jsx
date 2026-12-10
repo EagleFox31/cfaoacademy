@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-r
 import AnnonceMaintenance from './components/AnnonceMaintenance'
 import AppShell from './components/AppShell'
 import { AuthProvider, useAuth } from './lib/auth'
+import Accueil from './pages/Accueil'
 import ListeComptesRendus from './pages/ListeComptesRendus'
 import Connexion from './pages/Connexion'
 import JournalErreurs from './pages/JournalErreurs'
@@ -15,7 +16,7 @@ import EtapeObjectifs from './pages/EtapeObjectifs'
 import EtapeJour from './pages/EtapeJour'
 import EtapeNotes from './pages/EtapeNotes'
 import EtapeAvis from './pages/EtapeAvis'
-import { REDIRECTIONS, versAssistant, versEtape, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
+import { LISTE, REDIRECTIONS, versAssistant, versEtape, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
 import { lireJours } from './utils/appelQuotidien'
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
@@ -90,7 +91,8 @@ export function RedirectionAppel() {
 
 /** Les pages du module, qui portent leur propre barre (`CadreModule`). */
 export const ROUTES_MODULE = [
-  { path: '/', element: <ListeComptesRendus /> },
+  { path: '/', element: <Accueil /> },
+  { path: LISTE, element: <ListeComptesRendus /> },
   { path: '/compte-rendu/:id', element: <PontCompteRendu /> },
   { path: '/compte-rendu/:id/formation', element: <EtapeFormation /> },
   { path: '/compte-rendu/:id/objectifs', element: <EtapeObjectifs /> },
