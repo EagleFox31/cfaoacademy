@@ -153,6 +153,7 @@ html:has(.crm), html:has(.crm) body { overscroll-behavior-y: none; }
 @media (min-width: 900px) and (min-height: 600px) {
   .crm-collant { position: sticky; top: var(--nav-h); }
 }
+.crp-entete.crm-fige, .cre-entete.crm-fige { border-top-left-radius: 0; border-top-right-radius: 0; }
 .crm-corps { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .crm-haut { display: flex; align-items: center; gap: 16px; min-height: 40px; }
 
