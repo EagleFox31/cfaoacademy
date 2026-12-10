@@ -76,20 +76,11 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
   --crm-total: #ECEDF3;
   --crm-voile-sombre: rgba(26, 31, 60, .78);
   min-height: 100vh;
-  position: relative;
-  isolation: isolate;
-  background: transparent;
+  background: var(--paper-3);
   color: var(--ink);
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.5;
-}
-/* Sur les pages de travail, rien de ce qui defile ne transparait sous la
-   barre : barre opaque, sans le verre du portail. */
-body.portal-bg-active .crm .nav:not(.nav--menu-open) {
-  background: var(--paper);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 /* Pas de rebond en butee (il emportait la barre) ; a la place, une lueur
    au bord atteint (useButeeDefilement). */
@@ -108,22 +99,6 @@ html:has(.crm), html:has(.crm) body { overscroll-behavior-y: none; }
 }
 .crm-butee--on { opacity: 1; transition-duration: .12s; }
 @media (prefers-reduced-motion: reduce) { .crm-butee { transition: none; } }
-/* Fond des pages de travail : photo du portail (posee sur body par
-   usePortalBackground) legerement floutee, sous des voiles mixtes (touche navy
-   en haut a droite, voile clair qui s'epaissit vers le bas pour la lecture),
-   comme la Cle de repartition du portail (.ck-page). */
-.crm::before,
-.crm::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.crm::before {
-  background: var(--paper-3) var(--portal-page-bg, none) var(--portal-page-bg-position, center) / cover no-repeat;
-  filter: blur(3px) saturate(.95);
-  transform: scale(1.02); /* le flou ne laisse pas de bord clair */
-}
-.crm::after {
-  background:
-    radial-gradient(120% 70% at 100% 0%, rgba(26, 31, 60, .2) 0%, rgba(26, 31, 60, 0) 60%),
-    linear-gradient(180deg, rgba(245, 245, 245, .5) 0%, rgba(245, 245, 245, .76) 320px, rgba(245, 245, 245, .86) 100%);
-}
 .crm-main {
   max-width: 1200px;
   margin: 0 auto;
