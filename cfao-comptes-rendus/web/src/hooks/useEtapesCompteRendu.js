@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { etapeRemplie } from '../components/compte-rendu/PhaseVerification'
+import { etapeRemplie } from '../utils/pagesRapport'
 import { journeesDe, resumeObjectifs } from '../utils/pageCompteRendu'
 import { limiteDe, statutEtapes } from '../utils/statutEtapes'
 

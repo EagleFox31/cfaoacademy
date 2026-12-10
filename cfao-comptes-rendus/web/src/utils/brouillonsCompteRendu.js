@@ -15,7 +15,7 @@
  * arrete. Chaque acces est garde : un brouillon non synchronise est un
  * desagrement, une page blanche est une panne.
  */
-import { pagesARemplir } from '../components/compte-rendu/PhaseVerification'
+import { pagesARemplir } from './pagesRapport'
 import { SESSIONS_FORMATEUR } from '../data/mock_sessions_formateur'
 import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSession'
 import { adresse } from '../lib/adresse'

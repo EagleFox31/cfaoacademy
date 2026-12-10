@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // La regle des pages est remplacee par un compteur choisi par chaque test.
 let reste = 0
-vi.mock('../components/compte-rendu/PhaseVerification', () => ({ pagesARemplir: () => reste }))
+vi.mock('./pagesRapport', () => ({ pagesARemplir: () => reste }))
 
 let stockage
 beforeEach(() => {

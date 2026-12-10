@@ -1,7 +1,8 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import PhaseVerification, { dateLaFin, telechargementAutoPret } from './PhaseVerification'
+import PhaseVerification from './PhaseVerification'
+import { dateLaFin, telechargementAutoPret } from '../../utils/productionRapport'
 import { LectureSeule } from './lectureSeule'
 import { brouillonVide } from '../../utils/brouillonSession'
 
