@@ -44,7 +44,7 @@ describe('versPageCompteRendu', () => {
 })
 
 describe('adresse d une etape', () => {
-  it('etapes 1 a 4 : leur page ; l etape 5 : l assistant', () => {
+  it('chaque etape a sa page', () => {
     expect(versEtape('S 1', 1)).toBe('/compte-rendu/S%201/formation')
     expect(versEtape('42', 2)).toBe('/compte-rendu/42/objectifs')
     expect(versEtape('42', 3)).toBe('/compte-rendu/42/jour')
@@ -52,7 +52,7 @@ describe('adresse d une etape', () => {
     expect(versEtape('42', 3, 0)).toBe('/compte-rendu/42/jour')
     expect(versEtape('42', 4, 2)).toBe('/compte-rendu/42/notes')
     expect(versAvis('S 1')).toBe('/compte-rendu/S%201/avis')
-    expect(versEtape('42', 5)).toBe('/portail/compte-rendu/nouveau?session=42&etape=5')
+    expect(versEtape('42', 5)).toBe('/compte-rendu/42/rapport')
   })
 })
 

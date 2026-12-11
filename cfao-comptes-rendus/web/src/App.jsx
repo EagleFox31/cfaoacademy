@@ -10,7 +10,7 @@ import ListeComptesRendus from './pages/ListeComptesRendus'
 import Connexion from './pages/Connexion'
 import TrainerReportNew from './pages/TrainerReportNew'
 import CompteRendu from './pages/CompteRendu'
-import { LISTE, REDIRECTIONS, versAssistant, versEtape, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
+import { LISTE, REDIRECTIONS, versAssistant, versEtape, versJourDAppel, versPageCompteRendu, versRapport } from './utils/adressesModule'
 import { lireJours } from './utils/appelQuotidien'
 import { aLaDemande, prechargerEtapesAuRepos } from './utils/pagesALaDemande'
 
@@ -21,6 +21,7 @@ const EtapeObjectifs = aLaDemande('EtapeObjectifs')
 const EtapeJour = aLaDemande('EtapeJour')
 const EtapeNotes = aLaDemande('EtapeNotes')
 const EtapeAvis = aLaDemande('EtapeAvis')
+const EtapeRapport = aLaDemande('EtapeRapport')
 
 /** Pendant l'ouverture d'une page chargee a la demande : rien a l'ecran, une annonce au lecteur d'ecran. */
 const OUVERTURE = <AnnonceChargement enCours texte="Ouverture de la page…" />
@@ -63,17 +64,22 @@ export function AssistantOuPage() {
 
 /**
  * `/compte-rendu/:id` : la page du compte rendu. Avec `?etape=4`, la page
- * des notes ; avec une autre etape ou `?telecharger=1` (actions de la liste,
- * anciens liens), le pont vers l'assistant.
+ * des notes ; `?etape=5`, la page « Le rapport » (ouverte sur `page`) ; avec
+ * une autre etape ou `?telecharger=1` (actions de la liste, anciens liens),
+ * le pont vers l'assistant.
  */
 export function PontCompteRendu() {
   const { id } = useParams()
   const lieu = useLocation()
   const p = new URLSearchParams(lieu.search)
   if (!p.has('etape') && p.get('telecharger') !== '1') return <CompteRendu />
-  // L'etape 4 a sa page (les notes) ; les etapes 1 a 3 et 5 passent par l'assistant.
-  if (Number.parseInt(p.get('etape'), 10) === 4 && p.get('telecharger') !== '1') {
+  // Les etapes 4 et 5 ont leur page ; les etapes 1 a 3 et le telechargement passent par l'assistant.
+  const etape = Number.parseInt(p.get('etape'), 10)
+  if (p.get('telecharger') !== '1' && etape === 4) {
     return <Navigate to={versEtape(id, 4)} replace state={lieu.state} />
+  }
+  if (p.get('telecharger') !== '1' && etape === 5) {
+    return <Navigate to={versRapport(id, p.get('page'))} replace state={lieu.state} />
   }
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
 }
@@ -108,6 +114,7 @@ export const ROUTES_MODULE = [
   { path: '/compte-rendu/:id/jour/:n', element: <EtapeJour /> },
   { path: '/compte-rendu/:id/notes', element: <EtapeNotes /> },
   { path: '/compte-rendu/:id/avis', element: <EtapeAvis /> },
+  { path: '/compte-rendu/:id/rapport', element: <EtapeRapport /> },
 ]
 
 /** Les pages sous la barre du module, anciennes adresses comprises. */

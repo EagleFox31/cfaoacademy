@@ -26,6 +26,7 @@ import { etapeAReprendre } from '../utils/statutEtapes'
 import { aujourdhuiIso, jourDAppel } from '../utils/appelQuotidien'
 import { fusionPhotos, photosApresAjout } from '../utils/etapeObjectifs'
 import { jourAccessible, jourParDefautDe, libelleJour, titreJour } from '../utils/pageCompteRendu'
+import { compteRenduTermine } from '../utils/pagesRapport'
 import {
   BADGE_JOUR, libelleEtatJour, lignesDuTexte, lignesRetenues, texteDesLignes, textesVides,
 } from '../utils/etapeJour'
@@ -84,7 +85,8 @@ export default function EtapeJour() {
   const nomJour = n ? `Jour ${n}` : 'Les journées'
   useEnHautDePage(ouvert ? `${code} · ${nomJour}` : nomJour)
 
-  const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
+  const termine = useMemo(() => compteRenduTermine(b, session), [b, session])
+  const statut = termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: versEtape(id, 3, n), libelle: nomJour }
   const fil = [

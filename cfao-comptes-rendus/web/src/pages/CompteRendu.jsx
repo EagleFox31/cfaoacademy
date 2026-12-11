@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
@@ -19,6 +19,7 @@ import { dateModification, periodeCourte } from '../utils/listeComptesRendus'
 import { LISTE, versEtape } from '../utils/adressesModule'
 import { aujourdhuiIso } from '../utils/appelQuotidien'
 import { libelleEtatJour } from '../utils/etapeJour'
+import { compteRenduTermine } from '../utils/pagesRapport'
 import {
   actionPrincipale, jourAccessible, resumeBlocs, resumeJournees, resumeObjectifs,
 } from '../utils/pageCompteRendu'
@@ -67,11 +68,12 @@ export default function CompteRendu() {
 
   const joursAppel = useJoursAppel(b)
   const { etapes, jours, commence } = useEtapesCompteRendu(b, session, synthese, joursAppel)
-  const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
+  const termine = useMemo(() => compteRenduTermine(b, session), [b, session])
+  const statut = termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   // Seul qui peut rediger est invite a reprendre ; les autres consultent.
   const auteur = peutRediger(user) && !lecteurSeulement(user) && !enConsultation(id)
-  const action = actionPrincipale({ etapes, termine: !!b.termine, commence, auteur })
-  const reprise = b.termine || !auteur ? -1 : action.etape - 1
+  const action = actionPrincipale({ etapes, termine, commence, auteur })
+  const reprise = termine || !auteur ? -1 : action.etape - 1
   const repriseAuxJournees = etapes[reprise]?.cle === 'journees'
 
   // L'assistant revient ici par son bouton de retour.
@@ -204,7 +206,7 @@ export default function CompteRendu() {
           })}
         </ol>}
 
-        {auteur && commence && !b.termine && (
+        {auteur && commence && !termine && (
           <footer className="crp-pied">
             <button type="button" ref={boutonSupprimer} className="crp-supprimer" onClick={() => setConfirmer(true)}>
               <Corbeille /> Supprimer le brouillon

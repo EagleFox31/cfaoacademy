@@ -164,6 +164,13 @@ export function pagesARemplir(b, session) {
 }
 
 /**
+ * Un compte rendu est termine quand sa date de fin est posee et qu'aucune
+ * page n'est a remplir : la meme regle pour les listes, la page du compte
+ * rendu et chaque page d'etape (DECISIONS 30/11).
+ */
+export const compteRenduTermine = (b, session) => !!b?.termineLe && pagesARemplir(b, session) === 0
+
+/**
  * Les pages d'une etape (objectifs ou journees) sont toutes remplies :
  * le fil d'etapes ne coche que ce qui l'est, pas ce qui a ete atteint.
  */

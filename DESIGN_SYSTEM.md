@@ -60,6 +60,9 @@ Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/s
 | `--crm-voile-leger` | `rgba(255,255,255,.6)` | Survol du bouton × d'un bandeau coloré |
 | `--crm-champ` | `#FAFAFB` | Fond d'un champ de note (étape 4) ; même valeur que `--crm-survol`, usage distinct |
 | `--crm-total` | `#ECEDF3` | Ligne de total d'un tableau de notes (texte `--crm-texte-2` : 5,5:1) ; même valeur que `--crm-ici-fort`, usage distinct |
+| `--crm-fond-rapport` | `#EEEFF3` | Fond de la page « Le rapport », où sont posés les aperçus des pages |
+| `--crm-bord-section` / `--crm-bord-page` | `#C4C7D2` / `#D5D7E0` | Page « Le rapport » : filet entre deux sections ; filet entre deux pages |
+| `--crm-ombre-page` | `0 1px 3px rgba(26,31,60,.12)` | Page « Le rapport » : ombre de l'aperçu d'une page, posé sur `--crm-fond-rapport` |
 | `--crm-mention-0` … `-4` | `--crm-ok` / `#467F29` / `#9A6B00` / `#B85500` / `--red-deep` | Les cinq mentions d'un questionnaire, de « Très satisfaisant » à « Pas du tout » : trait du choix (≥ 3:1 sur son fond) |
 | `--crm-mention-1..3-titre` | `#3F7A25` / `#8A5F00` / `#A84E00` | Titres de colonne des mentions, plus sombres (≥ 5:1 sur `--crm-survol`) ; 0 et 4 reprennent le trait |
 | `--crm-mention-0..4-fond` | `#E7F4EC` / `#EEF5E8` / `#FBF3DE` / `#FDEEE2` / `#FDE8EA` | Fond de la case choisie (trait ≥ 4,2:1 dessus) |

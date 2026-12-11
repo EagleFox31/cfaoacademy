@@ -19,6 +19,7 @@ import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosSe
 import { dateModification } from '../utils/listeComptesRendus'
 import { LISTE, clicSimple, versEtape } from '../utils/adressesModule'
 import { etapeAReprendre } from '../utils/statutEtapes'
+import { compteRenduTermine } from '../utils/pagesRapport'
 import {
   MARQUAGES, MAX_PHOTOS, ajoute, avecTexte, decale, deplace, elementsDe, fusionPhotos, lignesDe, marquageDe, marques,
   modifiesDepuisOrigine, nombreObjectifs, objectifsInitiaux, photosApresAjout, retire,
@@ -74,7 +75,8 @@ export default function EtapeObjectifs() {
   useEffect(() => {
     if (ouvert && atteinte > cr.phase) setPhase(p => Math.max(p, atteinte))
   }, [ouvert, atteinte, cr.phase])
-  const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
+  const termine = useMemo(() => compteRenduTermine(b, session), [b, session])
+  const statut = termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   const etape = etapes[1]
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/objectifs`, libelle: 'Les objectifs' }

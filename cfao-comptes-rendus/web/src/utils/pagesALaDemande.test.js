@@ -4,8 +4,8 @@ import { CHARGEURS, ETAPES, precharger, prechargerEtapesAuRepos, surApproche } f
 afterEach(() => { vi.useRealTimers() })
 
 describe('pages a la demande', () => {
-  it('chaque page chargee a la demande a son chargeur, les cinq etapes comprises', () => {
-    expect(ETAPES).toHaveLength(5)
+  it('chaque page chargee a la demande a son chargeur, les pages des cinq etapes comprises', () => {
+    expect(ETAPES).toHaveLength(6)
     for (const nom of [...ETAPES, 'Administration', 'JournalErreurs']) expect(typeof CHARGEURS[nom]).toBe('function')
   })
 

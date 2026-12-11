@@ -15,7 +15,7 @@
  * arrete. Chaque acces est garde : un brouillon non synchronise est un
  * desagrement, une page blanche est une panne.
  */
-import { pagesARemplir } from './pagesRapport'
+import { compteRenduTermine, pagesARemplir } from './pagesRapport'
 import { SESSIONS_FORMATEUR } from '../data/mock_sessions_formateur'
 import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSession'
 import { adresse } from '../lib/adresse'
@@ -794,7 +794,7 @@ export function brouillonsEnregistres() {
         // PowerPoint quand plus aucune page n'est a remplir), la meme marque
         // que le statut du serveur. Une page videe ensuite la retire
         // (`enregistrer`) : le compte rendu redevient en cours.
-        termine: !!b.termineLe && pagesARemplir(b, sessionDuBrouillon(b)) === 0,
+        termine: compteRenduTermine(b, sessionDuBrouillon(b)),
         termineLe: b.termineLe || b.modifieLe,
       }
     })

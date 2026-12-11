@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CRITERES_ACCUEIL, CRITERES_FORMATION, reponsesRetenues } from './satisfactionCfao'
 import { etatAvis } from './etapeEvaluations'
-import { versAssistant, versFicheDuRapport } from './adressesModule'
+import { versAssistant, versFicheDuRapport, versRapport } from './adressesModule'
 import { pagesDesFiches } from './productionRapport'
 import { composerPages } from './pagesRapport'
 
@@ -29,8 +29,9 @@ describe('R5e : bloc « Sur l’accueil » désactivable', () => {
 })
 
 describe('R5e : lien « Fiche page N du rapport »', () => {
-  it('ouvre l’étape 5 sur la fiche du stagiaire', () => {
-    expect(versFicheDuRapport('42', 'a')).toBe('/portail/compte-rendu/nouveau?session=42&etape=5&page=fiche-a')
+  it('ouvre la page « Le rapport » sur la fiche du stagiaire', () => {
+    expect(versFicheDuRapport('42', 'a')).toBe('/compte-rendu/42/rapport?page=fiche-a')
+    expect(versRapport('42', '<x>')).toBe('/compte-rendu/42/rapport')
   })
 
   it('la page demandée ne passe qu’à l’étape 5 et avec un nom sûr', () => {

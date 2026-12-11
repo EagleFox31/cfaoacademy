@@ -11,12 +11,13 @@ export const CHARGEURS = {
   EtapeJour: () => import('../pages/EtapeJour'),
   EtapeNotes: () => import('../pages/EtapeNotes'),
   EtapeAvis: () => import('../pages/EtapeAvis'),
+  EtapeRapport: () => import('../pages/EtapeRapport'),
   Administration: () => import('../pages/Administration'),
   JournalErreurs: () => import('../pages/JournalErreurs'),
 }
 
 /** Les etapes, ouvertes par tous les formateurs : prechargees une fois le module affiche. */
-export const ETAPES = ['EtapeFormation', 'EtapeObjectifs', 'EtapeJour', 'EtapeNotes', 'EtapeAvis']
+export const ETAPES = ['EtapeFormation', 'EtapeObjectifs', 'EtapeJour', 'EtapeNotes', 'EtapeAvis', 'EtapeRapport']
 
 export const aLaDemande = nom => lazy(CHARGEURS[nom])
 

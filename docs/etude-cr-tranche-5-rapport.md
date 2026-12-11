@@ -56,7 +56,7 @@ Restes à solder (DECISIONS l.50 et l.52) : téléchargement depuis la liste san
 
 | Lot | Contenu | Critères d'acceptation |
 |---|---|---|
-| **R5a** Extraction | `utils/pagesRapport.js` (composer, manques, états, sections) et `hooks/useProductionRapport.js` (PowerPoint, fiches .zip, photos prêtes) sortis de `PhaseVerification`, qui les importe | 642 tests verts sans modification ; PowerPoint produit identique (même corps envoyé au service, test) |
+| **R5a** Extraction | `utils/pagesRapport.js` (composer, manques, états, sections) et `utils/productionRapport.js` (corps envoyé au service, production du PowerPoint, téléchargement) sortis de `PhaseVerification`, qui les importe | 642 tests verts sans modification ; PowerPoint produit identique (même corps envoyé au service, test) |
 | **R5b** Page « Le rapport » | route `/compte-rendu/:id/rapport` ; sommaire collant, cartes de page (badge, « À compléter : … », aperçu), liens « (étape N) → », pied Clôture ; pont `?etape=5` → cette page ; lecteur : aperçu + téléchargement seuls | rendu conforme à `Rapport.dc.html` (1280 px et 390 px, débordement à 620 px) ; chaque lien mène à la bonne page d'étape ; tests de rendu |
 | **R5c** Modification sur place | « En modification » (`RapportEdition`) via `FormulairePage` : sous-titre, photos (ajout, légende, recadrage, disposition), remarques, bilan, appréciations, rédaction assistée | un seul formulaire ouvert à la fois ; « Enregistrer » ferme et met à jour badge et sommaire ; tests |
 | **R5d** Terminer / télécharger | « Marquer comme terminé » (actif à 0 page à compléter, date `termineLe`) distinct de « Télécharger le PowerPoint » (toujours, ne date rien) ; fiches individuelles (.zip) ; téléchargement depuis la liste (voir P1) | le téléchargement ne modifie jamais le compte rendu ; « terminé » seulement à 0 manque ; tests |
@@ -66,6 +66,18 @@ Restes à solder (DECISIONS l.50 et l.52) : téléchargement depuis la liste san
 
 Chaque lot : tests, build, Playwright headed sur la recette, commit `04-5: …` + `Avancement:`, push (PR n° 32).
 Auditeur à la fin de R5c (>300 lignes) et de R5g.
+
+### R5b — choix d'implémentation
+
+- `pages/EtapeRapport.jsx` + modèle pur `utils/pageRapport.js` (testé) ; le socle `usePageEvaluation` prend l'étape en paramètre (4 par défaut) plutôt qu'un nouveau crochet.
+- Pages = `composerPages` puis intercalaires : même numérotation que le PowerPoint (`corpsDuRapport`, `pagesDesFiches`), vérifiée par test.
+- Sections v115 ↔ parties : Les participants = `participants`, Les objectifs = `objectifs`, Le déroulé = `deroule`, Les résultats = `resultats` + `bilan`, Les fiches des stagiaires = `fiches` ; couverture et clôture obligatoires. L'interrupteur « Dans le rapport » de l'intercalaire écrit `parties` (comme l'écran de structure) ; une section retirée devient une ligne pointillée.
+- Carte de page : badge Prête / À compléter (`manquesDe`), aperçu réel (`ApercuReel`) monté à l'approche de l'écran, cadre neutre avant ; valeurs mémorisées par page pour ne pas relancer les conversions à chaque saisie.
+- Liens « (étape N) → » : couverture et participants → étape 1, objectifs → 2, jour N → page du jour N, résultats et fiches → notes, satisfaction → avis.
+- Modifications sur place (R5c) : en attendant, le bouton ouvre l'assistant sur la page (`?etape=5&page=<clé>`).
+- Lecteur : ni bouton d'action ni interrupteur ; aperçus et téléchargement.
+- Pied : « Marquer comme terminé » (inactif tant qu'il reste une page à compléter ; un clic mène alors à la première ; sinon date `termineLe`), « Télécharger le PowerPoint » (ne date rien), « Revenir à CODE ».
+- `?etape=5` mène à cette page ; `?telecharger=1` reste sur l'assistant jusqu'à R5d (fiches .zip, téléchargement depuis la liste).
 
 ## 6. Impacts
 

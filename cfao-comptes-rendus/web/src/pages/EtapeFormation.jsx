@@ -18,6 +18,7 @@ import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
 import { LISTE, clicSimple, versAssistant, versEtape } from '../utils/adressesModule'
+import { compteRenduTermine } from '../utils/pagesRapport'
 import {
   TYPES, avecPortrait, changementDeType, compteurPortraits, ficheSession, initiales, nomStagiaire,
   nouvellePhoto, typeDe,
@@ -68,7 +69,8 @@ export default function EtapeFormation() {
   // si le brouillon, encore vide, n'est pas enregistre.
   const parcouru = useMemo(() => avecEtape(b, cr.phase), [b, cr.phase])
   const { etapes, commence } = useEtapesCompteRendu(parcouru, session, synthese)
-  const statut = b.termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
+  const termine = useMemo(() => compteRenduTermine(b, session), [b, session])
+  const statut = termine ? 'termine' : commence ? 'en_cours' : 'a_rediger'
   const etape = etapes[0]
   const pageCr = `/compte-rendu/${encodeURIComponent(id)}`
   const depuis = { chemin: `${pageCr}/formation`, libelle: 'La formation' }

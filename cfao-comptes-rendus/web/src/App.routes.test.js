@@ -38,6 +38,7 @@ describe('routes d App : anciennes adresses', () => {
     expect(matchRoutes(ROUTES_PROTEGEES, '/portail/compte-rendu/nouveau')[0].route.path)
       .toBe('/portail/compte-rendu/nouveau')
     expect(matchRoutes(ROUTES_MODULE, '/compte-rendu/42')[0].route.path).toBe('/compte-rendu/:id')
+    expect(matchRoutes(ROUTES_MODULE, '/compte-rendu/42/rapport')[0].route.path).toBe('/compte-rendu/:id/rapport')
   })
   it('l accueil est a la racine, la liste a /comptes-rendus', () => {
     expect(matchRoutes(ROUTES_MODULE, '/')[0].route.path).toBe('/')
@@ -64,9 +65,13 @@ describe('pont /compte-rendu/:id', () => {
   it('sans etape ni telechargement, rend la page du compte rendu', () => {
     expect(rendu('/compte-rendu/42', '/compte-rendu/:id', PontCompteRendu)).toContain('data-page="compte-rendu"')
   })
-  it('etape 4 : la page des notes ; etape 3 : toujours l assistant', () => {
+  it('etape 4 : la page des notes ; etape 5 : le rapport ; etape 3 : toujours l assistant', () => {
     expect(rendu('/compte-rendu/42?etape=4', '/compte-rendu/:id', PontCompteRendu))
       .toContain('data-vers="/compte-rendu/42/notes"')
+    expect(rendu('/compte-rendu/42?etape=5', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/compte-rendu/42/rapport"')
+    expect(rendu('/compte-rendu/42?etape=5&page=fiche-a', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/compte-rendu/42/rapport?page=fiche-a"')
     expect(rendu('/compte-rendu/42?etape=3', '/compte-rendu/:id', PontCompteRendu))
       .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=3"')
   })

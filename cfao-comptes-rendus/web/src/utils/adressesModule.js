@@ -37,13 +37,19 @@ export function versAssistant(id, recherche = '') {
   return `/portail/compte-rendu/nouveau?${p}`
 }
 
-/** La fiche d'un stagiaire dans le rapport (etape 5, ouverte sur sa page). */
+/** La fiche d'un stagiaire dans la page « Le rapport », qui s'ouvre sur sa carte. */
 export function versFicheDuRapport(id, idParticipant) {
-  return versAssistant(id, `?etape=${ETAPES.length}&page=fiche-${idParticipant}`)
+  return versRapport(id, `fiche-${idParticipant}`)
+}
+
+/** La page « Le rapport » (etape 5), ouverte sur la carte `page` si son nom est sur. */
+export function versRapport(id, page = null) {
+  const base = `/compte-rendu/${encodeURIComponent(id)}/rapport`
+  return page && /^[\w-]+$/.test(page) ? `${base}?page=${page}` : base
 }
 
 /** Les pages d'etape deja refaites ; les autres passent par l'assistant. */
-const PAGES_ETAPE = { 1: 'formation', 2: 'objectifs', 3: 'jour', 4: 'notes' }
+const PAGES_ETAPE = { 1: 'formation', 2: 'objectifs', 3: 'jour', 4: 'notes', 5: 'rapport' }
 
 /**
  * L'adresse de l'etape `n` (1 a 5) d'un compte rendu : sa page quand elle
