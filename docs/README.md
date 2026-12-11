@@ -63,6 +63,7 @@ Point d'entrée pour la documentation du dépôt. Les fichiers listés ci-dessou
 | [etude-recette-r4-presence-photos.md](./etude-recette-r4-presence-photos.md) | Étude : recette R4, bloc « Présence » et photos obligatoires (07/12) |
 | [etude-cr-tranche-5-rapport.md](./etude-cr-tranche-5-rapport.md) | Étude : tranche 5 du module /cr, étape 5 « Le rapport » en page dédiée (référence : maquettes v115 Rapport et RapportEdition), retrait de l'assistant |
 | [etude-cr-accueil.md](./etude-cr-accueil.md) | Étude : retour de l'accueil du module /cr (placement, sections, compteurs, adresses) |
+| [etude-cr-chargements.md](./etude-cr-chargements.md) | Étude : chargements du module /cr (mesures, causes, lots C1 à C4) |
 | [etude-recette-r4b-evaluations.md](./etude-recette-r4b-evaluations.md) | Étude : recette R4b, étape 4 · Évaluations sur le modèle de la carte « Présence » (référence : maquettes v115 Notes et Avis) |
 | [etude-referentiel-formations.md](./etude-referentiel-formations.md) | Étude : référentiel des formations, profils, édition partagée, import Excel et reprise des comptes rendus |
 | [etude-evaluations-l0.md](./etude-evaluations-l0.md) | Étude : corrections des évaluations (lot L0) — saisie décimale, notes hors barème, seuil réglable |
