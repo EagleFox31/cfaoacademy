@@ -33,8 +33,17 @@ export function ecrireVisite(nom, valeur, compte) {
   } catch { /* quota plein, navigation privee : la page relira le service */ }
 }
 
+// Les memoires tenues par d'autres modules (en memoire vive), oubliees avec la visite.
+const oublis = new Set()
+
+/** `oublier` sera appele a la deconnexion, avec le reste de la memoire de la visite. */
+export function surOubli(oublier) { oublis.add(oublier) }
+
 /** Efface la memoire de la visite, tous comptes confondus (deconnexion). */
 export function oublierVisite() {
+  oublis.forEach(oublier => {
+    try { oublier() } catch { /* une memoire qui resiste n'empeche pas les autres */ }
+  })
   try {
     const cles = []
     for (let i = 0; i < sessionStorage.length; i += 1) cles.push(sessionStorage.key(i))

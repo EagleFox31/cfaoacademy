@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adresseSessions, chargerEtat, chargerSession, chargerSessions, choisirSource,
-  ErreurSessions, oublierEtat, SOURCE_API, SOURCE_ESSAI,
+  ErreurSessions, oublierEtat, sessionConnue, SOURCE_API, SOURCE_ESSAI,
 } from './sessionsReferentiel'
+import { oublierVisite } from '../utils/memoireVisite'
 
 // Un service qui repond selon l'adresse demandee ; `appels` garde les adresses.
 let appels
@@ -172,5 +173,19 @@ describe('chargerSession', () => {
   it('inconnue : null', async () => {
     service({ '/cr-donnees/sessions/8': { status: 404 } })
     expect(await chargerSession(8)).toBeNull()
+  })
+  it('retient la derniere lecture ; 404 et deconnexion l oublient', async () => {
+    expect(sessionConnue(null)).toBeNull()
+    service({ '/cr-donnees/sessions/9': { json: { id: '9', code: 'A' } } })
+    await chargerSession(9)
+    expect(sessionConnue('9')).toEqual({ id: '9', code: 'A' })
+    service({ '/cr-donnees/sessions/9': { status: 404 } })
+    await chargerSession(9)
+    expect(sessionConnue(9)).toBeNull()
+    service({ '/cr-donnees/sessions/10': { json: { id: '10' } } })
+    await chargerSession(10)
+    vi.stubGlobal('sessionStorage', { length: 0, key: () => null, removeItem() {} })
+    oublierVisite()
+    expect(sessionConnue(10)).toBeNull()
   })
 })

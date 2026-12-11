@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { chargerSession, trouverSession } from '../data/sessionsReferentiel'
+import { chargerSession, sessionConnue, trouverSession } from '../data/sessionsReferentiel'
 import { dejaAffiche } from '../utils/ouvertureCompteRendu'
 import { syntheseGroupe, seuilDe, baremesDe } from '../utils/baremeCfao'
 import { estCertification, syntheseCertification } from '../utils/certification'
@@ -301,6 +301,8 @@ export default function useCompteRendu({
   // Une session du référentiel absente de la liste (filtres, lien direct)
   // se demande au service : son code et son formateur n'ont pas d'autre source.
   const [sessionApi, setSessionApi] = useState(null)
+  // Deja lue pendant la visite : la page la montre en attendant la relecture.
+  const apiLue = sessionApi?.id === brouillon.sessionId ? sessionApi : sessionConnue(brouillon.sessionId)
   const lieeAuReferentiel = !brouillon.manuel && estSessionReferentiel(brouillon.sessionId)
   const dansLaListe = lieeAuReferentiel && sessions.some(s => s.id === brouillon.sessionId)
   // Un appel fait depuis l'etape « Journees » relit la session : l'assiduite suit.
@@ -322,13 +324,13 @@ export default function useCompteRendu({
   // La session du referentiel est arrivee (liste ou service) : le
   // PowerPoint peut en reprendre le code et le formateur.
   const sessionChargee = brouillon.manuel || !lieeAuReferentiel || dansLaListe
-    || sessionApi?.id === brouillon.sessionId
+    || apiLue?.id === brouillon.sessionId
   const session = useMemo(() => {
     if (brouillon.manuel) return sessionDepuisBrouillon(brouillon)
     const connue = sessions.find(s => s.id === brouillon.sessionId)
-      || (sessionApi?.id === brouillon.sessionId ? sessionApi : null)
+      || (apiLue?.id === brouillon.sessionId ? apiLue : null)
     return lieeAuReferentiel ? sessionDepuisBrouillon(brouillon, connue) : connue || null
-  }, [brouillon, sessions, sessionApi, lieeAuReferentiel])
+  }, [brouillon, sessions, apiLue, lieeAuReferentiel])
 
   // L'appel fait foi pour la presence : un brouillon ouvert (local ou serveur) se cale
   // sur les appels valides plus recents que lui (marqueur `maj`) ; jamais de retour
@@ -336,9 +338,9 @@ export default function useCompteRendu({
   const participantsSession = useMemo(() => {
     if (brouillon.manuel || !lieeAuReferentiel) return null
     const connue = sessions.find(s => s.id === brouillon.sessionId)
-      || (sessionApi?.id === brouillon.sessionId ? sessionApi : null)
+      || (apiLue?.id === brouillon.sessionId ? apiLue : null)
     return connue?.participants || null
-  }, [brouillon.manuel, brouillon.sessionId, sessions, sessionApi, lieeAuReferentiel])
+  }, [brouillon.manuel, brouillon.sessionId, sessions, apiLue, lieeAuReferentiel])
   useEffect(() => {
     if (lectureSeule || !participantsSession) return
     setBrouillon(b => alignerSurAppel(b, participantsSession))

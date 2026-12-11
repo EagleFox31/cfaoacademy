@@ -10,6 +10,7 @@
  * perdre.
  */
 import { adresse } from '../lib/adresse'
+import { surOubli } from './memoireVisite'
 
 export const STATUTS = [
   { cle: 'present', libelle: 'Présent' },
@@ -81,10 +82,20 @@ async function requete(url, { delai = 10000, ...options } = {}) {
   return corps
 }
 
+// Les derniers jours d'appel lus, par session : la page suivante les montre
+// tout de suite, puis les relit. Oublies a la deconnexion.
+const joursLus = new Map()
+surOubli(() => joursLus.clear())
+
+/** Les jours d'appel tels qu'ils ont ete lus pour la derniere fois, ou `undefined`. */
+export const joursConnus = session => (session == null ? undefined : joursLus.get(String(session)))
+
 /** Les jours d'appel de la session : `[{ jour, etat, aVenir, inscrits, renseignes }]`. */
 export async function lireJours(session) {
   const corps = await requete(racine(session))
-  return Array.isArray(corps?.jours) ? corps.jours : []
+  const jours = Array.isArray(corps?.jours) ? corps.jours : []
+  joursLus.set(String(session), jours)
+  return jours
 }
 
 export const lireAppel = (session, jour) => requete(`${racine(session)}/${jour}`)

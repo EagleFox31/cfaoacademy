@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   adresseJustificatif, aujourdhuiIso, changementsCorrection, correctionValide, corrigerAppel, issueFermeture,
   deposerJustificatif, enregistrerAppel, ErreurAppel, garderSaisie,
-  ETATS_APPEL, jourDAppel, jourLong, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
+  ETATS_APPEL, joursConnus, jourDAppel, jourLong, libelleHistorique, lireAppel, lireJours, lireSaisie, messageAppel, oublierSaisie, peutJustifier,
   resumeAppel, retirerJustificatif, saisieUtile, tousPresents, validerAppel, vueAppel,
   attendreEnvois, suivreEnvoi, confirmationRetirer, confirmationValider,
   choixDe, envoiAutoPossible, STATUTS_SAISIS, initiales, resumeBlocAppel,
   envoiImmediatPossible, messageApresEnvoiAuto, ouvertureAppel, SUSPENSION, suspensionApresEchec,
 } from './appelQuotidien'
+import { oublierVisite } from './memoireVisite'
 
 const APPEL = {
   session: '7', jour: '2026-03-10', etat: 'en_cours', revision: 2, aVenir: false,
@@ -54,6 +55,17 @@ describe('appels a l’API', () => {
   it('rend une liste vide si la reponse n’a pas de jours', async () => {
     reponse = { status: 200, corps: {} }
     expect(await lireJours('7')).toEqual([])
+  })
+
+  it('retient les derniers jours lus, oublies a la deconnexion', async () => {
+    expect(joursConnus(null)).toBeUndefined()
+    expect(joursConnus('42')).toBeUndefined()
+    reponse = { status: 200, corps: { jours: [{ jour: '2026-03-09', etat: 'valide' }] } }
+    await lireJours(42)
+    expect(joursConnus('42')).toEqual([{ jour: '2026-03-09', etat: 'valide' }])
+    vi.stubGlobal('sessionStorage', { length: 0, key: () => null, removeItem() {} })
+    oublierVisite()
+    expect(joursConnus('42')).toBeUndefined()
   })
 
   it('lit, enregistre puis valide un jour', async () => {

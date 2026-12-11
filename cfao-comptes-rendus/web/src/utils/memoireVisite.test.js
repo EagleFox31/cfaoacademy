@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ecrireVisite, lireVisite, oublierVisite } from './memoireVisite'
+import { ecrireVisite, lireVisite, oublierVisite, surOubli } from './memoireVisite'
 import { CLE_PROFIL } from './roles'
 
 // Un sessionStorage minimal : les tests tournent sous Node.
@@ -42,6 +42,15 @@ describe('memoireVisite', () => {
     expect(() => ecrireVisite('a', 1, 'u1')).not.toThrow()
     expect(lireVisite('a', 'u1')).toBeNull()
     expect(() => oublierVisite()).not.toThrow()
+  })
+  it('la deconnexion vide aussi les memoires inscrites, meme si l une echoue', () => {
+    const videe = vi.fn()
+    surOubli(() => { throw new Error('resiste') })
+    surOubli(videe)
+    ecrireVisite('a', 1, 'u1')
+    oublierVisite()
+    expect(videe).toHaveBeenCalledTimes(1)
+    expect(lireVisite('a', 'u1')).toBeNull()
   })
   it('une valeur illisible vaut rien', () => {
     sessionStorage.setItem('cfao.cr.visite.u1.y', '{abime')

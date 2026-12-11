@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { lireJours } from '../utils/appelQuotidien'
+import { joursConnus, lireJours } from '../utils/appelQuotidien'
 import { estSessionReferentiel } from '../utils/brouillonSession'
 
 /** La session dont on lit l'appel : celle du referentiel, jamais une saisie libre. */
@@ -7,7 +7,8 @@ export const sessionDAppel = b => (!b?.manuel && estSessionReferentiel(b?.sessio
 
 /**
  * Les jours d'appel d'un compte rendu (`lireJours`), pour l'etat des
- * journees. undefined tant qu'ils ne sont pas lus ; null en cas d'echec et
+ * journees. Les derniers jours lus pendant la visite servent en attendant
+ * la relecture ; undefined tant qu'aucun n'est connu ; null en cas d'echec et
  * pour une saisie libre : les journees se calculent alors sans l'appel.
  * `relance` : changer sa valeur relit les jours (apres un enregistrement,
  * ou « Reessayer » apres un echec : la relecture repasse alors par undefined).
@@ -26,5 +27,5 @@ export default function useJoursAppel(b, relance = 0) {
     return () => { actif = false }
   }, [session, relance])
   if (!session) return null
-  return lus?.session === session ? lus.jours : undefined
+  return lus?.session === session ? lus.jours : joursConnus(session)
 }

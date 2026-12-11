@@ -12,6 +12,7 @@
  */
 import { adresse } from '../lib/adresse'
 import { sessionsDuFormateur } from './mock_sessions_formateur'
+import { surOubli } from '../utils/memoireVisite'
 
 const ETAT = adresse('/cr-donnees/referentiel/etat')
 const SESSIONS = adresse('/cr-donnees/sessions')
@@ -147,13 +148,28 @@ export async function chargerSessions(filtres = {}, user = null) {
   return { source, sessions: Array.isArray(corps?.sessions) ? corps.sessions : [] }
 }
 
+// La derniere lecture de chaque session : une page d'etape l'affiche tout
+// de suite, puis la relit. Oubliee a la deconnexion.
+const sessionsLues = new Map()
+surOubli(() => { sessionsLues.clear(); oublierEtat() })
+
+/** La session telle qu'elle a ete lue pour la derniere fois, ou `null`. */
+export function sessionConnue(id) {
+  return id == null ? null : sessionsLues.get(String(id)) ?? null
+}
+
 /** Une session du référentiel, par son identifiant ; `null` si elle n'existe pas. */
 export async function chargerSession(id) {
   const url = `${SESSIONS}/${encodeURIComponent(id)}`
   try {
-    return await unSeulAppel(url, () => lireJson(url))
+    const session = await unSeulAppel(url, () => lireJson(url))
+    if (session && typeof session === 'object') sessionsLues.set(String(id), session)
+    return session
   } catch (e) {
-    if (e?.statut === 404) return null
+    if (e?.statut === 404) {
+      sessionsLues.delete(String(id))
+      return null
+    }
     throw e
   }
 }
