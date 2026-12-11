@@ -19,9 +19,10 @@ import { SOUS_ENSEMBLES, chiffresSuffisants, composerPages, consigneDe, entreeMo
   jalonner, lotsDesFiches, manquesDe, nombreDePhotos } from '../../utils/pagesRapport'
 import { usePhotosDuBrouillon, photosTransmises, relancerPhoto, srcPhoto } from '../../utils/photosService'
 import { proposerTexte } from '../../utils/redaction'
-import { chiffresSession, constatsParDefaut, donneesSession, paragrapheBilan, redigerRemarque, rubriquesBilan }
-  from '../../utils/remarquesSession'
+import useRedactionRapport from '../../hooks/useRedactionRapport'
+import { donneesSession, redigerRemarque } from '../../utils/remarquesSession'
 import BoutonsRedaction, { AlertePerime } from './BoutonsRedaction'
+import RemarquesResultats from './RemarquesResultats'
 import { empreinte, etatTexte, poserRediges } from '../../utils/empreintes'
 import { nouveautes, retenir } from '../../utils/formateurParDefaut'
 import { estCertification, calculerCertification } from '../../utils/certification'
@@ -123,40 +124,9 @@ export default function PhaseVerification({
       .filter(p => p.diapo)
   }, [brouillon, session, synthese, pages, page, refsPhotos])
 
-  function majTexte(cle, valeur) {
-    maj({ textes: { ...(brouillon.textes || {}), [cle]: valeur } })
-  }
-
-  // La redaction assistee des remarques de session. Chaque proposition
-  // garde le texte qu'elle remplace, pour que « Annuler » le rende.
-  const [redigeant, setRedigeant] = useState(null)
-  const [avant, setAvant] = useState({})
-  const [panne, setPanne] = useState(false)
-
-  async function rediger(type, cles, rubrique) {
-    setRedigeant(rubrique ? `bilan.${rubrique}` : type)
-    setPanne(false)
-    const certif = estCertification(brouillon)
-    const sortie = await redigerRemarque(
-      certif && type === 'bilan' ? 'bilan_certification' : type,
-      certif ? donneesCertification(brouillon, session) : donneesSession(brouillon, session),
-      rubrique)
-    setRedigeant(null)
-    if (!sortie) { setPanne(true); return }
-    const textes = brouillon.textes || {}
-    const nouveaux = type === 'bilan'
-      ? Object.fromEntries(cles.map(k => [k, sortie[k.slice('bilan.'.length)] ?? textes[k]]))
-      : { [cles[0]]: sortie }
-    const defauts = {
-      ...Object.fromEntries(rubriquesBilan(brouillon).map(r => [`bilan.${r.cle}`, r.texte])),
-      'bilan.paragraphe': paragrapheBilan(textes, rubriquesBilan(brouillon)),
-    }
-    setAvant(a => ({
-      ...a,
-      ...Object.fromEntries(Object.keys(nouveaux).map(k => [k, textes[k] ?? defauts[k] ?? ''])),
-    }))
-    noterRediges(textes, nouveaux)
-  }
+  // La redaction assistee (remarques, bilan, appreciations), partagee avec la
+  // page « Le rapport ».
+  const { redaction, majTexte } = useRedactionRapport(brouillon, maj, session)
 
   // Premiere redaction : chaque texte que le moteur sait ecrire recoit
   // une proposition des l'arrivee a l'edition, au lieu d'une phrase de
@@ -213,49 +183,6 @@ export default function PhaseVerification({
   // Une seule fois, a l'arrivee dans l'edition.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // Les textes ecrits sur d'anciennes notes : le formateur est prevenu, et
-  // choisit de faire reecrire ou de garder le sien. Un texte jamais
-  // retouche l'est aussi le temps de sa reecriture, ou si elle echoue.
-  const perimes = useMemo(() => new Set(Object.keys(brouillon.empreintes || {})
-    .filter(k => ['perime', 'a-reecrire']
-      .includes(etatTexte(brouillon, k, empreinte(entreeMoteur(brouillon, session, k)))))),
-  [brouillon, session])
-
-  // Le texte que le moteur vient d'ecrire, avec l'empreinte de ses chiffres.
-  function noterRediges(textes, nouveaux) {
-    maj({
-      textes: { ...textes, ...nouveaux },
-      empreintes: {
-        ...(brouillon.empreintes || {}),
-        ...Object.fromEntries(Object.entries(nouveaux).map(([k, texte]) => [k, {
-          texte, chiffres: empreinte(entreeMoteur(brouillon, session, k)),
-        }])),
-      },
-    })
-  }
-
-  const redaction = {
-    redigeant, panne, avant,
-    chiffres: chiffresSession(brouillon),
-    defauts: constatsParDefaut(brouillon),
-    constat: cle => rediger(
-      cle === 'commentaireProgression' ? 'progression' : 'acquisition', [`resultats.${cle}`]),
-    bilan: rubrique => rediger('bilan', [`bilan.${rubrique}`], rubrique),
-    annuler: cle => {
-      majTexte(cle, avant[cle])
-      setAvant(a => { const suite = { ...a }; delete suite[cle]; return suite })
-    },
-    perime: cle => perimes.has(cle),
-    // Garder son texte : l'empreinte suit les chiffres actuels, le texte
-    // reste « retouche » et ne sera pas reecrit d'office.
-    garder: cle => maj({
-      empreintes: {
-        ...(brouillon.empreintes || {}),
-        [cle]: { ...brouillon.empreintes?.[cle], chiffres: empreinte(entreeMoteur(brouillon, session, cle)) },
-      },
-    }),
-  }
 
   function ajouterPhotos(rubrique, fichiers) {
     const neuves = Array.from(fichiers)
@@ -541,18 +468,7 @@ export default function PhaseVerification({
                 (String(p.id) === String(id) ? { ...p, photo } : p)),
             }))}
             redaction={redaction}
-            onProposer={async (pg, cle) => {
-              const k = `${pg.cle}.${cle}`
-              setRedigeant(k)
-              setPanne(false)
-              const texte = await proposerTexte(entreeMoteur(brouillon, session, k),
-                estCertification(brouillon) ? 'certification' : 'accueil')
-              setRedigeant(null)
-              if (!texte) { setPanne(true); return }
-              const textes = brouillon.textes || {}
-              setAvant(a => ({ ...a, [k]: textes[k] ?? '' }))
-              noterRediges(textes, { [k]: texte })
-            }}
+            onProposer={redaction.proposer}
             jours={brouillon.jours || {}}
             appelJours={appelJours}
             onJournee={(n, v) => maj({
@@ -642,28 +558,6 @@ export default function PhaseVerification({
  *  precedentes, et les corriger a deux endroits ferait diverger le
  *  document de ses donnees.
  */
-/**
- * Les deux commentaires libres de la page des resultats.
- *
- * Le modele les pose sous chaque graphique de la diapositive 17 :
- * `Rectangle 21` sous le taux de progression, `Rectangle 30` sous le
- * taux d'acquisition. Les textes d'invite reprennent les tournures du
- * modele, que le formateur adapte.
- */
-const COMMENTAIRES_RESULTATS = [
-  {
-    cle: 'commentaireProgression',
-    titre: 'Remarque sur la progression',
-    exemple: 'Votre constat sur la progression du groupe',
-  },
-  {
-    cle: 'commentaireAcquisition',
-    titre: 'Remarque sur l’acquisition des compétences',
-    exemple: 'Votre constat sur les compétences acquises',
-  },
-]
-
-
 function TableauxResultats({ tableaux, compact }) {
   if (!tableaux?.length) return null
   return (
@@ -963,42 +857,7 @@ function FormulairePage({
           <div className="cr-edition-large cr-res-saisie">
             <TableauxResultats tableaux={page.tableaux} />
             <p className="cr-obj-aide">Calculé avec les notes que vous avez saisies.</p>
-            <div className="cr-res-commentaires">
-              {COMMENTAIRES_RESULTATS.map(c => {
-                const cle = `${page.cle}.${c.cle}`
-                const ch = redaction?.chiffres
-                const possible = c.cle === 'commentaireProgression'
-                  ? ch?.progression != null
-                  : ch?.scoreFinal != null && ch?.saisis > 0
-                const type = c.cle === 'commentaireProgression' ? 'progression' : 'acquisition'
-                return (
-                  <div key={c.cle} className="cr-res-commentaire">
-                    <div className="cr-redac-entete">
-                      <label className="cr-field-label" htmlFor={`cr-${c.cle}`}>{c.titre}</label>
-                      <BoutonsRedaction
-                        aTexte={!!valeur(c.cle, '').trim()}
-                        enCours={redaction?.redigeant === type}
-                        desactive={!possible}
-                        raison="Saisissez d’abord les notes (étape 4)"
-                        onRediger={() => redaction?.constat(c.cle)}
-                        peutAnnuler={cle in (redaction?.avant || {})}
-                        onAnnuler={() => redaction?.annuler(cle)} />
-                    </div>
-                    <textarea id={`cr-${c.cle}`} className="cr-textarea cr-res-texte"
-                      value={valeur(c.cle, '')}
-                      placeholder={redaction?.defauts?.[c.cle] || c.exemple}
-                      onChange={e => onTexte(cle, e.target.value)} />
-                    <AlertePerime cle={cle} redaction={redaction}
-                      onRediger={() => redaction?.constat(c.cle)} />
-                  </div>
-                )
-              })}
-              {redaction?.panne && (
-                <p className="cr-redac-panne">
-                  Le service de rédaction ne répond pas : écrivez la remarque, ou réessayez.
-                </p>
-              )}
-            </div>
+            <RemarquesResultats cle={page.cle} valeur={valeur} onTexte={onTexte} redaction={redaction} />
           </div>
         )}
       </div>

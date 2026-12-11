@@ -11,7 +11,7 @@ vi.mock('../components/cr/AlertesCompteRendu', () => ({ default: () => null }))
 vi.mock('../components/cr/CarteContexte', () => ({ default: ({ children }) => h('aside', null, children) }))
 vi.mock('../components/compte-rendu/ApercuReel', () => ({ default: ({ diapo }) => h('div', { 'data-diapo': diapo }) }))
 
-const { default: EtapeRapport, lienEtape, actionSurPlace } = await import('./EtapeRapport.jsx')
+const { default: EtapeRapport, lienEtape, actionSurPlace, boutonSurPlace } = await import('./EtapeRapport.jsx')
 const { compteRenduTermine } = await import('../utils/pagesRapport')
 
 const P = [{ id: 'a', prenom: 'Awa', nom: 'Fictive' }, { id: 'b', prenom: 'Bilal', nom: 'Exemple' }]
@@ -41,7 +41,11 @@ describe('étape 5 · le rapport : rendu', () => {
     expect(html).toContain('role="switch"')
     expect(html).toContain('Modifier titre et dates (étape 1)')
     expect(html).toContain('href="/compte-rendu/42/formation"')
-    expect(html).toContain('href="/portail/compte-rendu/nouveau?session=42&amp;etape=5&amp;page=couverture"')
+    expect(html).toContain('data-surplace="couverture"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('aria-label="Modifier le sous-titre, sur place"')
+    expect(html).not.toContain('etape=5&amp;page=')
+    expect(html).not.toContain('crr-ed')
     expect(html).toContain('Marquer comme terminé')
     expect(html).toContain('aria-disabled="true"')
     expect(html).toContain('Télécharger le PowerPoint')
@@ -106,5 +110,27 @@ describe('liens et actions d’une page', () => {
     expect(actionSurPlace('bilan', ['le bilan'])).toEqual({ libelle: 'Rédiger le bilan', primaire: true })
     expect(actionSurPlace('bilan', [])).toEqual({ libelle: 'Modifier le bilan', primaire: false })
     expect(actionSurPlace('objectifs', ['les objectifs'])).toBeNull()
+  })
+})
+
+describe('boutonSurPlace : une page à la fois', () => {
+  const action = { libelle: 'Rédiger le bilan', primaire: true }
+  it('rien d’ouvert : actif, infobulle « Sur place »', () => {
+    const b = boutonSurPlace('bilan', action, null)
+    expect(b).toMatchObject({ libelle: 'Rédiger le bilan', nom: 'Rédiger le bilan, sur place', actif: true, ouvert: false })
+    expect(b.infobulle).toMatch(/^Sur place : le bilan\./)
+  })
+  it('la page ouverte devient « En modification »', () => {
+    expect(boutonSurPlace('bilan', action, 'bilan')).toMatchObject({
+      libelle: 'En modification', nom: 'En modification : le bilan', actif: true, ouvert: true,
+    })
+  })
+  it('une autre page ouverte : inactif, avec la raison', () => {
+    expect(boutonSurPlace('bilan', action, 'couverture')).toMatchObject({
+      actif: false, ouvert: false, infobulle: 'Une page à la fois : enregistrez ou annulez d’abord la page en cours.',
+    })
+  })
+  it('pas d’action sur place : pas de bouton', () => {
+    expect(boutonSurPlace('objectifs', null, null)).toBeNull()
   })
 })

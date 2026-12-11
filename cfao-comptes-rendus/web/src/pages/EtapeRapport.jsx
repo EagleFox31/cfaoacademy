@@ -10,7 +10,9 @@ import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
 import Coche from '../components/cr/Coche'
 import ApercuReel from '../components/compte-rendu/ApercuReel'
-import { versAssistant, versAvis, versEtape } from '../utils/adressesModule'
+import EditionSurPlace from '../components/cr/EditionSurPlace'
+import { versAvis, versEtape } from '../utils/adressesModule'
+import { champsSurPlace } from '../utils/editionSurPlace'
 import { composerPages } from '../utils/pagesRapport'
 import { corpsDuRapport, rapportProduit, telecharger } from '../utils/productionRapport'
 import { photosTransmises } from '../utils/photosService'
@@ -42,16 +44,47 @@ export function lienEtape(id, cle) {
   return null
 }
 
+const OBJET_SUR_PLACE = {
+  sousTitre: 'le sous-titre', participants: 'les photos', photos: 'les photos',
+  remarques: 'les remarques', bilan: 'le bilan', appreciation: 'l’appréciation',
+}
+// Ce que le formulaire modifie, dit en entier (infobulle et nom accessible, v115).
+const QUOI_SUR_PLACE = {
+  sousTitre: 'le sous-titre', participants: 'les portraits et la photo de groupe',
+  photos: 'disposition, ordre et légendes des photos',
+  remarques: 'les remarques sur les chiffres', bilan: 'le bilan', appreciation: 'l’appréciation du formateur',
+}
+const UNE_A_LA_FOIS = 'Une page à la fois : enregistrez ou annulez d’abord la page en cours.'
+// Le formulaire s'efface en glissant (v115 `rpout`) avant d'etre retire.
+const DUREE_SORTIE = 200
+
 /**
- * Ce qui se modifie sur la page elle-meme (R5c) ; en attendant, le bouton
- * ouvre l'assistant sur cette page. « Rédiger » quand il manque ce qu'il remplit.
+ * Le bouton « sur place » d'une carte selon la page ouverte (une a la fois) :
+ * celui de la page ouverte devient « En modification », les autres sont
+ * inactifs (`aria-disabled`, qui garde l'infobulle au clavier).
+ */
+export function boutonSurPlace(cle, action, ouverte) {
+  if (!action) return null
+  const quoi = QUOI_SUR_PLACE[champsSurPlace(cle)]
+  if (ouverte === cle) {
+    return {
+      libelle: 'En modification', nom: `En modification : ${quoi}`, actif: true, ouvert: true,
+      infobulle: 'Formulaire ouvert juste en dessous : Enregistrer, ou la croix pour fermer sans enregistrer.',
+    }
+  }
+  if (ouverte) return { libelle: action.libelle, nom: `${action.libelle}, sur place`, actif: false, ouvert: false, infobulle: UNE_A_LA_FOIS }
+  return {
+    libelle: action.libelle, nom: `${action.libelle}, sur place`, actif: true, ouvert: false,
+    infobulle: `Sur place : ${quoi}. Le formulaire s’ouvre sous ce bandeau, la page reste visible dessous.`,
+  }
+}
+
+/**
+ * Ce qui se modifie sur la page elle-meme (R5c, `champsSurPlace`).
+ * « Rédiger » quand il manque ce qu'il remplit.
  */
 export function actionSurPlace(cle, manques = []) {
-  const objet = cle === 'couverture' ? 'le sous-titre'
-    : cle === 'participants' || cle.startsWith('jour-') ? 'les photos'
-      : cle === 'resultats' ? 'les remarques'
-        : cle === 'bilan' ? 'le bilan'
-          : cle.startsWith('fiche-') ? 'l’appréciation' : null
+  const objet = OBJET_SUR_PLACE[champsSurPlace(cle)]
   if (!objet) return null
   // Seul ce que l'action remplit la rend « à faire » : une fiche sans notes
   // se complete a l'etape 4, pas par son appreciation ; le sous-titre et les
@@ -98,7 +131,7 @@ function Interrupteur({ section, dans, onBasculer }) {
 }
 
 /** Une carte : une page du rapport, ou l'intercalaire d'une section (retiree ou non). */
-function CartePage({ id, carte, section, vue, lecture, basculer }) {
+function CartePage({ id, carte, section, vue, lecture, basculer, edition }) {
   const { cle, n, titre, manques } = carte
   if (carte.retiree) {
     return (
@@ -112,6 +145,8 @@ function CartePage({ id, carte, section, vue, lecture, basculer }) {
   }
   const etape = !lecture && !carte.intercalaire && lienEtape(id, cle)
   const surPlace = !lecture && !carte.intercalaire && actionSurPlace(cle, manques)
+  const bouton = edition && boutonSurPlace(cle, surPlace, edition.ouverte)
+  const ouverte = !!bouton?.ouvert
   return (
     <li className="crr-pg" id={ancre(cle)} tabIndex={-1}>
       <div className="crr-pb">
@@ -122,15 +157,27 @@ function CartePage({ id, carte, section, vue, lecture, basculer }) {
         {(etape || surPlace || (carte.intercalaire && !lecture && !section.obligatoire)) && (
           <div className="crr-acts">
             {carte.intercalaire && <Interrupteur section={section} dans onBasculer={v => basculer(section.id, v)} />}
-            {surPlace && (
-              <Link className={`crm-btn crm-btn--sm ${surPlace.primaire ? 'crm-btn--p' : 'crm-btn--s'}`}
-                to={versAssistant(id, `?etape=5&page=${cle}`)}>{surPlace.libelle}</Link>
+            {bouton && (
+              <button type="button" data-surplace={cle}
+                className={`crm-btn crm-btn--sm ${surPlace.primaire && !ouverte ? 'crm-btn--p' : 'crm-btn--s'}${ouverte ? ' crr-ed-on' : ''}`}
+                aria-expanded={ouverte} aria-controls={ouverte ? `crr-ed-${cle}` : undefined}
+                aria-disabled={!bouton.actif || undefined} aria-label={bouton.nom} title={bouton.infobulle}
+                onClick={() => {
+                  if (!bouton.actif) return
+                  if (ouverte) edition.fermer(false)
+                  else edition.ouvrir(cle, n)
+                }}>
+                {bouton.libelle}</button>
             )}
             {etape && <Link className="crm-btn crm-btn--sm crm-btn--s" to={etape.vers}>{etape.libelle} <span aria-hidden="true">→</span></Link>}
           </div>
         )}
       </div>
       {manques.length > 0 && <p className="crr-manque">{phraseManques(manques)}</p>}
+      {ouverte && (
+        <EditionSurPlace carte={carte} b={edition.b} session={edition.session}
+          sortante={edition.sortante} onEnregistrer={edition.enregistrer} onFermer={edition.fermer} />
+      )}
       <Apercu vue={vue} titre={`page ${n}, ${titre}`} />
     </li>
   )
@@ -287,6 +334,59 @@ export default function EtapeRapport() {
     interAFocaliser.current = null
   }, [rapport])
 
+  // « En modification » : une page a la fois. Toute fermeture passe par
+  // `fermerEdition` : annonce (v115), focus rendu au bouton d'origine (a la
+  // carte, au titre s'il a disparu). Le formulaire libere lui-meme ses
+  // apercus en se demontant.
+  const [ouverte, setOuverte] = useState(null)
+  const [sortante, setSortante] = useState(false)
+  const [annonceEdition, setAnnonceEdition] = useState('')
+  const refocus = useRef(null)
+  const minuteur = useRef(null)
+  useEffect(() => () => clearTimeout(minuteur.current), [])
+  function fermerEdition(texte, { glisser = true } = {}) {
+    if (!ouverte || (sortante && glisser)) return
+    // Le focus n'est rendu que s'il etait dans le formulaire (ou perdu) :
+    // une fermeture d'office ne le prend pas a l'interrupteur qui l'a causee.
+    const actif = document.activeElement
+    const dedans = !actif || actif === document.body || !!document.getElementById(`crr-ed-${ouverte}`)?.contains(actif)
+    refocus.current = dedans ? ouverte : null
+    setAnnonceEdition(texte || '')
+    clearTimeout(minuteur.current)
+    const retirer = () => { setSortante(false); setOuverte(null) }
+    if (glisser) { setSortante(true); minuteur.current = setTimeout(retirer, DUREE_SORTIE) } else retirer()
+  }
+  const edition = lectureSeule ? null : {
+    ouverte, sortante, b, session,
+    ouvrir: (cle, n) => {
+      setOuverte(cle)
+      setAnnonceEdition(`Formulaire ouvert au-dessus de la page ${n}.`)
+    },
+    fermer: enregistre => fermerEdition(enregistre
+      ? 'Page enregistrée : la page du rapport est à jour.'
+      : 'Modifications annulées : la page du rapport est inchangée.'),
+    enregistrer: fn => pg.maj(fn),
+  }
+  useEffect(() => {
+    if (ouverte || !refocus.current || !liste.current) return
+    const cle = refocus.current
+    refocus.current = null
+    const cible = liste.current.querySelector(`[data-surplace="${cle}"]`) || document.getElementById(ancre(cle))
+    ;(cible || h1.current)?.focus()
+  }, [ouverte])
+  // Le formulaire ne survit pas a ce qui change le compte rendu sous lui :
+  // page retiree, passage en lecture seule, adoption d'un autre compte rendu.
+  useEffect(() => {
+    if (ouverte && rapport && !rapport.pages.some(p => p.cle === ouverte && !p.retiree)) {
+      fermerEdition('Page retirée du rapport : le formulaire est fermé.', { glisser: false })
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rapport, ouverte])
+  useEffect(() => {
+    if (ouverte && (lectureSeule || cr.adoption)) fermerEdition('', { glisser: false })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lectureSeule, cr.adoption])
+
   if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
   if (ailleurs) return <Navigate to={ailleurs} replace state={lieu?.state} />
 
@@ -319,7 +419,7 @@ export default function EtapeRapport() {
                     <ol className="crr-pgs">
                       {cartes.map(c => (
                         <CartePage key={c.cle} id={id} carte={c} section={s} vue={vues[c.n]}
-                          lecture={lectureSeule} basculer={basculer} />
+                          lecture={lectureSeule} basculer={basculer} edition={edition} />
                       ))}
                     </ol>
                   </section>
@@ -340,6 +440,7 @@ export default function EtapeRapport() {
                 {enProduction ? 'Préparation du PowerPoint…' : 'Télécharger le PowerPoint'}</button>
             )}
             <Link className="crm-btn crm-btn--s crr-retour" to={pageCr}>Revenir à {code}</Link>
+            <p className="crm-vh" role="status">{annonceEdition}</p>
             <p className="crr-msg" role="status" id="crr-reste">
               {message || (pret && rapport?.aCompleter && !termine && !lectureSeule
                 ? `Possible quand les ${rapport.aCompleter} page${rapport.aCompleter > 1 ? 's' : ''} à compléter seront prêtes.` : '')}

@@ -58,7 +58,7 @@ Restes à solder (DECISIONS l.50 et l.52) : téléchargement depuis la liste san
 |---|---|---|
 | **R5a** Extraction | `utils/pagesRapport.js` (composer, manques, états, sections) et `utils/productionRapport.js` (corps envoyé au service, production du PowerPoint, téléchargement) sortis de `PhaseVerification`, qui les importe | 642 tests verts sans modification ; PowerPoint produit identique (même corps envoyé au service, test) |
 | **R5b** Page « Le rapport » | route `/compte-rendu/:id/rapport` ; sommaire collant, cartes de page (badge, « À compléter : … », aperçu), liens « (étape N) → », pied Clôture ; pont `?etape=5` → cette page ; lecteur : aperçu + téléchargement seuls | rendu conforme à `Rapport.dc.html` (1280 px et 390 px, débordement à 620 px) ; chaque lien mène à la bonne page d'étape ; tests de rendu |
-| **R5c** Modification sur place | « En modification » (`RapportEdition`) via `FormulairePage` : sous-titre, photos (ajout, légende, recadrage, disposition), remarques, bilan, appréciations, rédaction assistée | un seul formulaire ouvert à la fois ; « Enregistrer » ferme et met à jour badge et sommaire ; tests |
+| **R5c** Modification sur place | « En modification » (`RapportEdition`) via `EditionSurPlace` (option B ci-dessous) : sous-titre, photos (ajout, légende, recadrage, disposition), remarques, bilan, appréciations, rédaction assistée | un seul formulaire ouvert à la fois ; « Enregistrer » ferme et met à jour badge et sommaire ; tests |
 | **R5d** Terminer / télécharger | « Marquer comme terminé » (actif à 0 page à compléter, date `termineLe`) distinct de « Télécharger le PowerPoint » (toujours, ne date rien) ; fiches individuelles (.zip) ; téléchargement depuis la liste (voir P1) | le téléchargement ne modifie jamais le compte rendu ; « terminé » seulement à 0 manque ; tests |
 | **R5e** Restes de l'étape 4 (fait, `f6e630f`) | interrupteur « Sur l'accueil » (Avis) : désactivé, le bloc et ses critères sortent du rapport et du taux ; lien « Fiche page N du rapport » (Notes) vers l'ancre de la page | page 14 sans bloc accueil quand désactivé ; le lien ouvre la bonne fiche ; tests |
 | **R5f** Confirmations | tous les `window.confirm` du module → `Confirmer` (+ bandeau « Annuler » là où l'action est réversible) | `grep window.confirm` vide hors tests ; tests des fenêtres |
@@ -74,10 +74,58 @@ Auditeur à la fin de R5c (>300 lignes) et de R5g.
 - Sections v115 ↔ parties : Les participants = `participants`, Les objectifs = `objectifs`, Le déroulé = `deroule`, Les résultats = `resultats` + `bilan`, Les fiches des stagiaires = `fiches` ; couverture et clôture obligatoires. L'interrupteur « Dans le rapport » de l'intercalaire écrit `parties` (comme l'écran de structure) ; une section retirée devient une ligne pointillée.
 - Carte de page : badge Prête / À compléter (`manquesDe`), aperçu réel (`ApercuReel`) monté à l'approche de l'écran, cadre neutre avant ; valeurs mémorisées par page pour ne pas relancer les conversions à chaque saisie.
 - Liens « (étape N) → » : couverture et participants → étape 1, objectifs → 2, jour N → page du jour N, résultats et fiches → notes, satisfaction → avis.
-- Modifications sur place (R5c) : en attendant, le bouton ouvre l'assistant sur la page (`?etape=5&page=<clé>`).
+- Modifications sur place : faites en R5c (formulaire sous le bandeau de la carte, voir § R5c) ; le bouton n'ouvre plus l'assistant.
 - Lecteur : ni bouton d'action ni interrupteur ; aperçus et téléchargement.
 - Pied : « Marquer comme terminé » (inactif tant qu'il reste une page à compléter ; un clic mène alors à la première ; sinon date `termineLe`), « Télécharger le PowerPoint » (ne date rien), « Revenir à CODE ».
 - `?etape=5` mène à cette page ; `?telecharger=1` reste sur l'assistant jusqu'à R5d (fiches .zip, téléchargement depuis la liste).
+
+### R5c — choix d'implémentation (modification sur place)
+
+**Existant mesuré.** `FormulairePage` (privé dans `PhaseVerification.jsx`) édite une page de l'assistant en écriture
+directe (`maj` à chaque frappe) et montre tout ce que la page accepte (couverture : code, intitulé, période, lieu ;
+jour : textes, photos, appel). La v115 (`Rapport.dc.html`, `rp-ed`) n'ouvre que ce qui se fait sur place (le reste
+passe par le lien « (étape N) → ») et travaille sur un brouillon local : « Enregistrer » ou la croix
+« Fermer sans enregistrer ». La rédaction assistée (`rediger`, `noterRediges`, `avant`, `perime`, `garder`) vit dans
+le corps de `PhaseVerification`. Les éditeurs `EditeurParticipants`, `EditeurJournee`, `EditeurBilan`,
+`BoutonsRedaction`/`AlertePerime` sont réutilisables tels quels.
+
+| Option | Pour | Contre |
+|---|---|---|
+| A. Exporter `FormulairePage` et l'ouvrir dans la carte | aucun code nouveau | champs de l'étape 1/3 en double (≠ v115) ; écriture directe : la croix ne peut rien annuler |
+| **B. `EditionSurPlace` (nouveau, `components/cr/`) composant les éditeurs existants, sur un brouillon local ; rédaction extraite en crochet partagé** | conforme v115 (champs propres à la page, Enregistrer / Fermer sans enregistrer) ; une seule logique de rédaction pour l'assistant et la page | extraction à faire sans casser l'assistant (tests existants comme filet) |
+| C. Réécrire les éditeurs selon la v115 (barre d'outils photo, etc.) | fidélité pixel | nouvelle maquette de fait, gros volume, contraire à « partir des écrans validés » |
+
+**Choix : B.**
+- Champs par page (`champsSurPlace`, même table que `actionSurPlace`) : couverture → sous-titre ; participants →
+  `EditeurParticipants` limité aux portraits et à la photo de groupe (options `seulementPhotos`, `sansLiberation`) ; jour N → `EditeurJournee` limité au volet photos
+  (nouvelle option `seulementPhotos`) ; résultats → les deux remarques (+ rédaction) ; bilan → `EditeurBilan` ;
+  fiche → l'appréciation (+ rédaction) et le rappel des notes.
+- Brouillon local : copie du compte rendu à l'ouverture ; « Enregistrer » envoie seulement ce qui a changé,
+  fusionné clé par clé dans les objets (`fusionEdition` : `textes`, `photos`, `empreintes`…) pour ne rien écraser
+  d'une autre page ; seuls les objets rangés par page (`textes`, `empreintes`, `photos`, `legendes`, `dispositions`,
+  `modesLegende`) sont fusionnés sous-clé par sous-clé, les autres (`photoGroupe`, `formateurs`) remplacés entiers ;
+  la croix ferme sans rien écrire. Aperçus locaux (`blob:`) : les éditeurs ne libèrent rien sur la copie ; le
+  formulaire, à son démontage (tout chemin de fermeture), libère ce que plus rien ne montre (`issueEdition`).
+- Une page à la fois : le formulaire s'ouvre sous le bandeau de la carte (l'aperçu enregistré reste dessous) ; les
+  autres boutons sur place sont inactifs (`aria-disabled`, pour garder l'infobulle v115 au clavier) ; le bouton de la page ouverte devient
+  « En modification » (`aria-expanded`). Focus : premier champ à l'ouverture, bouton d'origine à la fermeture.
+- Rédaction : crochet `useRedactionRapport(brouillon, maj, session)` extrait de `PhaseVerification` (même
+  comportement), appelé par l'assistant et par `EditionSurPlace` (sur le brouillon local).
+- Badge, phrase « À compléter » et sommaire se recalculent à l'enregistrement (même `pagesDuRapport`).
+- Une seule fermeture (`fermerEdition`) : annonces v115 (« Formulaire ouvert au-dessus de la page N. », « Page
+  enregistrée : … », « Modifications annulées : … »), glissement de sortie, focus au bouton d'origine (à la carte,
+  puis au titre s'il a disparu). Fermeture d'office si la page est retirée, si le compte rendu passe en lecture seule
+  ou si un autre compte rendu est adopté.
+- Écarts assumés à la v115 (audit 7g, n° 7 et 17) :
+  - objectifs : la v115 ouvre sur place disposition, ordre et légendes de leurs photos ; différé (le panneau photo
+    des objectifs est privé à `EditeurObjectifs`, à extraire) : la page passe par « (étape 2) → » ;
+  - bilan : un seul bouton (textes et images dans `EditeurBilan`) au lieu des deux de la v115 (« images », « textes ») ;
+  - jour N : ajout et retrait de photos possibles sur place (la v115 les renvoie à l'étape 3), conformément au
+    tableau des tranches ;
+  - participants : sur place (portraits, photo de groupe) alors que la v115 renvoie tout à l'étape 1 ;
+  - la croix reste active pendant une rédaction : la réponse du moteur est alors ignorée (rien n'est écrit).
+- Hors R5c : la première rédaction automatique de l'assistant (reste à l'assistant) ; confirmation à la fermeture
+  d'un formulaire modifié (R5f, `Confirmer`).
 
 ## 6. Impacts
 
