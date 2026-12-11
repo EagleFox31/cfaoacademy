@@ -21,6 +21,7 @@ import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSessio
 import { adresse } from '../lib/adresse'
 import { etapeDe } from './etapesCompteRendu'
 import { lecteurSeulement, profilRetenu } from './roles'
+import { ecrireVisite, lireVisite } from './memoireVisite'
 
 const CLE_ANCIENNE = 'cfao.comptes-rendus'
 const API = adresse('/cr-donnees/brouillons')
@@ -740,7 +741,17 @@ export async function synchroniser() {
   if (reponse.formateurs && typeof reponse.formateurs === 'object') {
     try { localStorage.setItem(cleFormateurs(), JSON.stringify(reponse.formateurs)) } catch { /* quota plein */ }
   }
+  ecrireVisite('brouillonsSynchro', true)
   return brouillonsEnregistres()
+}
+
+/**
+ * Vrai quand ce navigateur a deja ete rapproche du serveur pendant la
+ * visite : ses brouillons sont fiables, la page les montre sans attendre
+ * la synchronisation suivante.
+ */
+export function dejaSynchronise() {
+  return lireVisite('brouillonsSynchro') === true
 }
 
 /** Les brouillons en cours, du plus recent au plus ancien. */

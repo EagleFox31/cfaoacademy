@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adresseSessions, chargerEtat, chargerSession, chargerSessions, choisirSource,
-  ErreurSessions, SOURCE_API, SOURCE_ESSAI,
+  ErreurSessions, oublierEtat, SOURCE_API, SOURCE_ESSAI,
 } from './sessionsReferentiel'
 
 // Un service qui repond selon l'adresse demandee ; `appels` garde les adresses.
@@ -17,7 +17,7 @@ function service(routes) {
   })
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); oublierEtat() })
 
 describe('choisirSource', () => {
   it('referentiel renseigne : l\'API', () => {
@@ -112,6 +112,26 @@ describe('chargerSessions', () => {
     expect(erreur).toBeInstanceOf(ErreurSessions)
     expect(erreur.statut).toBe(statut)
     expect(appels.every(a => a.includes('/referentiel/etat'))).toBe(true)
+  })
+
+  it('l\'etat du referentiel est retenu : la liste suivante ne le redemande pas', async () => {
+    service({
+      '/referentiel/etat': { json: { vide: false } },
+      '/cr-donnees/sessions': { json: { sessions: [] } },
+    })
+    await chargerSessions({}, user)
+    await chargerSessions({ q: 'x' }, user)
+    expect(appels.filter(a => a.includes('/referentiel/etat'))).toHaveLength(1)
+  })
+
+  it('un etat en erreur n\'est pas retenu : la demande suivante le relit', async () => {
+    service({ '/referentiel/etat': { status: 500 } })
+    await chargerSessions({}, user).catch(() => {})
+    service({
+      '/referentiel/etat': { json: { vide: false } },
+      '/cr-donnees/sessions': { json: { sessions: [{ id: '1' }] } },
+    })
+    expect((await chargerSessions({}, user)).sessions).toEqual([{ id: '1' }])
   })
 
   it('reseau coupe : erreur lisible, jamais les sessions d\'essai', async () => {

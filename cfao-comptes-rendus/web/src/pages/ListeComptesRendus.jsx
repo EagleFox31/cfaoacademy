@@ -7,7 +7,7 @@ import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import Onglets from '../components/cr/Onglets'
 import { EtatErreur, EtatVide } from '../components/cr/Etats'
-import { brouillonsEnregistres, synchroniser } from '../utils/brouillonsCompteRendu'
+import { brouillonsEnregistres, dejaSynchronise, synchroniser } from '../utils/brouillonsCompteRendu'
 import { aujourdhui } from '../utils/planningFormateur'
 import { filtreFormateurVisible } from '../utils/filtresSessions'
 import { lecteurSeulement, peutRediger } from '../utils/roles'
@@ -111,11 +111,13 @@ export default function ListeComptesRendus() {
 
   const { sessions, chargement: sessionsEnCours, erreur: erreurSessions, recharger } = useSessionsFormateur(user)
   const [brouillons, setBrouillons] = useState(() => brouillonsEnregistres())
-  const [synchro, setSynchro] = useState('chargement')
+  // Deja rapproches du serveur pendant la visite : les brouillons d'ici
+  // s'affichent tout de suite, la synchronisation les met a jour derriere.
+  const [synchro, setSynchro] = useState(() => (dejaSynchronise() ? 'ok' : 'chargement'))
   const [essai, setEssai] = useState(0)
   useEffect(() => {
     let actif = true
-    setSynchro('chargement')
+    if (essai || !dejaSynchronise()) setSynchro('chargement')
     synchroniser().then(liste => {
       if (!actif) return
       if (liste) { setBrouillons(liste); setSynchro('ok') } else setSynchro('erreur')

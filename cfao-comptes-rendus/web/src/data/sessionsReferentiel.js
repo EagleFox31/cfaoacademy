@@ -123,8 +123,24 @@ async function lireJson(url) {
  * quelques lignes). Une panne ou un refus du service (etat ou liste) leve
  * une `ErreurSessions` : on ne retombe pas sur les sessions d'essai.
  */
+// L'etat du referentiel (vide ou renseigne) ne change pas d'une page a
+// l'autre : retenu quelques minutes, il ne retarde plus chaque liste.
+// Une erreur n'est jamais retenue.
+const DUREE_ETAT = 5 * 60 * 1000
+let etatRetenu = null
+
+/** Oublie l'etat retenu (deconnexion, tests). */
+export function oublierEtat() { etatRetenu = null }
+
+async function etatDuReferentiel() {
+  if (etatRetenu && Date.now() - etatRetenu.le < DUREE_ETAT) return etatRetenu.etat
+  const etat = await chargerEtat()
+  etatRetenu = { etat, le: Date.now() }
+  return etat
+}
+
 export async function chargerSessions(filtres = {}, user = null) {
-  const source = choisirSource(await chargerEtat())
+  const source = choisirSource(await etatDuReferentiel())
   if (source === SOURCE_ESSAI) return { source, sessions: sessionsDuFormateur(user) }
   const url = adresseSessions(filtres)
   const corps = await unSeulAppel(url, () => lireJson(url))
