@@ -122,6 +122,19 @@ export function detailParCritere(parStagiaire = {}, criteres) {
   })
 }
 
+/**
+ * Les reponses retenues pour les taux et le rapport. Bloc « Sur l'accueil »
+ * desactive (`sansAccueil`) : ses reponses restent dans le brouillon (on
+ * les retrouve en le reactivant) mais ne comptent plus nulle part.
+ */
+export function reponsesRetenues(b) {
+  const toutes = b?.satisfaction || {}
+  if (!b?.sansAccueil) return toutes
+  const accueil = new Set(CRITERES_ACCUEIL.map(c => c.cle))
+  return Object.fromEntries(Object.entries(toutes).map(([id, r]) => [
+    id, Object.fromEntries(Object.entries(r || {}).filter(([k]) => !accueil.has(k)))]))
+}
+
 /** Un pourcentage affichable, ou un tiret quand rien n'est saisi. */
 export function afficherTaux(valeur) {
   return valeur == null ? '—' : `${Math.round(valeur * 10) / 10} %`

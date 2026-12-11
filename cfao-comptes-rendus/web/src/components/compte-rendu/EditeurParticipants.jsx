@@ -27,12 +27,20 @@ export const RATIO_GROUPE = 1.38
 /** Un formateur vierge, pour demarrer ou prolonger la liste. */
 export const FORMATEUR_VIDE = { nom: '', fonction: '', portrait: null }
 
+/**
+ * `seulementPhotos` : sur la page « Le rapport », seuls les portraits et la
+ * photo de groupe se modifient (noms, fonctions et stagiaires : etape 1).
+ * `sansLiberation` : l'editeur travaille sur une copie ; l'apercu remplace
+ * ou retire peut encore etre celui du compte rendu, que seul le
+ * formulaire libere a sa fermeture.
+ */
 export default function EditeurParticipants({
   formateurs, stagiaires, photoGroupe,
-  onFormateurs, onPhotoGroupe,
+  onFormateurs, onPhotoGroupe, seulementPhotos = false, sansLiberation = false,
 }) {
   const liste = formateurs?.length ? formateurs : [FORMATEUR_VIDE]
   const [volet, setVolet] = useState('formateurs')
+  const liberer = url => { if (url && !sansLiberation) URL.revokeObjectURL(url) }
 
   function majChamp(i, champ, valeur) {
     const suite = liste.map((f, j) => (j === i ? { ...f, [champ]: valeur } : f))
@@ -45,7 +53,7 @@ export default function EditeurParticipants({
 
   function retirer(i) {
     const cible = liste[i]
-    if (cible?.portrait?.apercu) URL.revokeObjectURL(cible.portrait.apercu)
+    liberer(cible?.portrait?.apercu)
     const suite = liste.filter((_, j) => j !== i)
     onFormateurs(suite.length ? suite : [{ ...FORMATEUR_VIDE }])
   }
@@ -54,7 +62,7 @@ export default function EditeurParticipants({
     const image = Array.from(fichiers).find(f => f.type.startsWith('image/'))
     if (!image) return
     const ancien = liste[i]?.portrait
-    if (ancien?.apercu) URL.revokeObjectURL(ancien.apercu)
+    liberer(ancien?.apercu)
     majChamp(i, 'portrait', {
       id: `portrait-${Date.now()}`,
       nom: image.name,
@@ -77,16 +85,19 @@ export default function EditeurParticipants({
         ton={nommes ? 'ok' : null}
         ouvert={volet === 'formateurs'}
         onOuvrir={() => setVolet('formateurs')}>
-        <div className="cr-part-tete">
-          <button type="button" className="cr-part-ajout" onClick={ajouter}>
-            + Ajouter un formateur
-          </button>
-        </div>
+        {!seulementPhotos && (
+          <div className="cr-part-tete">
+            <button type="button" className="cr-part-ajout" onClick={ajouter}>
+              + Ajouter un formateur
+            </button>
+          </div>
+        )}
 
         <div className="cr-part-formateurs">
           {liste.map((f, i) => (
             <LigneFormateur key={i} formateur={f} rang={i}
-              seul={liste.length === 1}
+              seul={liste.length === 1} seulementPhotos={seulementPhotos}
+              onRetirerPortrait={() => { liberer(f.portrait?.apercu); majChamp(i, 'portrait', null) }}
               onChamp={(champ, v) => majChamp(i, champ, v)}
               onPortrait={fichiers => poserPortrait(i, fichiers)}
               onRetirer={() => retirer(i)} />
@@ -101,8 +112,8 @@ export default function EditeurParticipants({
         ouvert={volet === 'stagiaires'}
         onOuvrir={() => setVolet('stagiaires')}>
         <div className="cr-part-saisie">
-          <TableauStagiaires stagiaires={stagiaires} />
-          <CadreGroupe photo={photoGroupe} onPhoto={onPhotoGroupe} />
+          {!seulementPhotos && <TableauStagiaires stagiaires={stagiaires} />}
+          <CadreGroupe photo={photoGroupe} onPhoto={onPhotoGroupe} liberer={liberer} />
         </div>
       </Bloc>
     </div>
@@ -130,7 +141,7 @@ function Bloc({ titre, resume, valeur, ton, ouvert, onOuvrir, children }) {
 }
 
 /** Un formateur : portrait carre, nom, fonction, sur une seule ligne. */
-function LigneFormateur({ formateur, rang, seul, onChamp, onPortrait, onRetirer }) {
+function LigneFormateur({ formateur, rang, seul, seulementPhotos, onChamp, onPortrait, onRetirer, onRetirerPortrait }) {
   const champ = `cr-portrait-${rang}`
   const [survol, setSurvol] = useState(false)
   const [cadrage, setCadrage] = useState(false)
@@ -160,26 +171,40 @@ function LigneFormateur({ formateur, rang, seul, onChamp, onPortrait, onRetirer 
               onCadrer={c => onChamp('portrait', { ...formateur.portrait, cadrage: c })} />
             <BoutonRecadrer actif={cadrage} rang={rang + 1}
               onBasculer={() => setCadrage(!cadrage)} />
+            {seulementPhotos && (
+              <button type="button" className="cr-case-retirer"
+                onClick={e => { e.stopPropagation(); onRetirerPortrait() }}
+                aria-label={`Retirer le portrait de ${formateur.nom || `formateur ${rang + 1}`}`}>×</button>
+            )}
           </>
         ) : <span className="cr-portrait-vide">photo</span>}
         <input id={champ} type="file" accept="image/*" hidden
           onChange={e => { onPortrait(e.target.files); e.target.value = '' }} />
       </div>
 
-      <div className="cr-part-identite">
-        <input className="cr-input" value={formateur.nom || ''}
-          placeholder="Nom et prénom"
-          aria-label={`Nom du formateur ${rang + 1}`}
-          onChange={e => onChamp('nom', e.target.value)} />
-        <input className="cr-input cr-input--discret" value={formateur.fonction || ''}
-          placeholder="Fonction"
-          aria-label={`Fonction du formateur ${rang + 1}`}
-          onChange={e => onChamp('fonction', e.target.value)} />
-      </div>
+      {seulementPhotos ? (
+        <div className="cr-part-identite">
+          <b>{formateur.nom || `Formateur ${rang + 1}`}</b>
+          {formateur.fonction && <span>{formateur.fonction}</span>}
+        </div>
+      ) : (
+        <>
+          <div className="cr-part-identite">
+            <input className="cr-input" value={formateur.nom || ''}
+              placeholder="Nom et prénom"
+              aria-label={`Nom du formateur ${rang + 1}`}
+              onChange={e => onChamp('nom', e.target.value)} />
+            <input className="cr-input cr-input--discret" value={formateur.fonction || ''}
+              placeholder="Fonction"
+              aria-label={`Fonction du formateur ${rang + 1}`}
+              onChange={e => onChamp('fonction', e.target.value)} />
+          </div>
 
-      <button type="button" className="cr-obj-retirer"
-        onClick={onRetirer} disabled={seul}
-        aria-label={`Retirer le formateur ${rang + 1}`}>×</button>
+          <button type="button" className="cr-obj-retirer"
+            onClick={onRetirer} disabled={seul}
+            aria-label={`Retirer le formateur ${rang + 1}`}>×</button>
+        </>
+      )}
     </div>
   )
 }
@@ -279,14 +304,14 @@ export function PhotoStagiaire({ stagiaire, onPhoto }) {
   )
 }
 
-function CadreGroupe({ photo, onPhoto }) {
+function CadreGroupe({ photo, onPhoto, liberer }) {
   const [survol, setSurvol] = useState(false)
   const [cadrage, setCadrage] = useState(false)
 
   function poser(fichiers) {
     const image = Array.from(fichiers).find(f => f.type.startsWith('image/'))
     if (!image) return
-    if (photo?.apercu) URL.revokeObjectURL(photo.apercu)
+    liberer(photo?.apercu)
     onPhoto({ id: `groupe-${Date.now()}`, nom: image.name, apercu: URL.createObjectURL(image) })
   }
 
@@ -314,7 +339,7 @@ function CadreGroupe({ photo, onPhoto }) {
             <button type="button" className="cr-case-retirer"
               onClick={e => {
                 e.stopPropagation()
-                URL.revokeObjectURL(photo.apercu)
+                liberer(photo.apercu)
                 onPhoto(null)
               }}
               aria-label="Retirer la photo de groupe">×</button>

@@ -10,6 +10,7 @@
  * perdre.
  */
 import { adresse } from '../lib/adresse'
+import { surOubli } from './memoireVisite'
 
 export const STATUTS = [
   { cle: 'present', libelle: 'Présent' },
@@ -81,16 +82,29 @@ async function requete(url, { delai = 10000, ...options } = {}) {
   return corps
 }
 
+// Les derniers jours d'appel lus, par session : la page suivante les montre
+// tout de suite, puis les relit. Oublies a la deconnexion.
+const joursLus = new Map()
+surOubli(() => joursLus.clear())
+
+/** Les jours d'appel tels qu'ils ont ete lus pour la derniere fois, ou `undefined`. */
+export const joursConnus = session => (session == null ? undefined : joursLus.get(String(session)))
+
 /** Les jours d'appel de la session : `[{ jour, etat, aVenir, inscrits, renseignes }]`. */
 export async function lireJours(session) {
   const corps = await requete(racine(session))
-  return Array.isArray(corps?.jours) ? corps.jours : []
+  const jours = Array.isArray(corps?.jours) ? corps.jours : []
+  joursLus.set(String(session), jours)
+  return jours
 }
 
 export const lireAppel = (session, jour) => requete(`${racine(session)}/${jour}`)
 
-export const enregistrerAppel = (session, jour, revision, statuts) =>
-  requete(`${racine(session)}/${jour}`, { method: 'PUT', body: JSON.stringify({ revision, statuts }) })
+/** `keepalive` : la requete survit a la fermeture de la page (envoi au depart). */
+export const enregistrerAppel = (session, jour, revision, statuts, { keepalive = false } = {}) =>
+  requete(`${racine(session)}/${jour}`, {
+    method: 'PUT', body: JSON.stringify({ revision, statuts }), ...(keepalive ? { keepalive } : {}),
+  })
 
 export const validerAppel = (session, jour, revision) =>
   requete(`${racine(session)}/${jour}/validation`, { method: 'POST', body: JSON.stringify({ revision }) })
@@ -141,6 +155,31 @@ export function garderSaisie(session, jour, saisie) {
 
 export const oublierSaisie = (session, jour) => garderSaisie(session, jour, {})
 
+// Envois partis au depart d'une page (`keepalive`) encore en vol, par jour :
+// a un retour rapide, l'appel se relit apres eux (sinon leurs choix seraient
+// « retrouves sur l'appareil » et l'envoi suivant buterait sur la revision).
+const envoisEnVol = new Map()
+
+/** Enregistre un envoi de l'appel `session/jour` en vol ; rend la promesse. */
+export function suivreEnvoi(session, jour, promesse) {
+  const k = cle(session, jour)
+  const lot = envoisEnVol.get(k) || new Set()
+  envoisEnVol.set(k, lot)
+  const suivie = Promise.resolve(promesse).finally(() => {
+    lot.delete(suivie)
+    if (!lot.size && envoisEnVol.get(k) === lot) envoisEnVol.delete(k)
+  })
+  lot.add(suivie)
+  return suivie
+}
+
+/** Se resout quand plus aucun envoi de `session/jour` n'est en vol (succes ou echec). */
+export async function attendreEnvois(session, jour) {
+  for (let lot = envoisEnVol.get(cle(session, jour)); lot?.size; lot = envoisEnVol.get(cle(session, jour))) {
+    await Promise.allSettled([...lot])
+  }
+}
+
 // ── Calculs de l'ecran ──────────────────────────────────────────────────
 
 /**
@@ -172,6 +211,103 @@ export function tousPresents(appel, saisie) {
   return suite
 }
 
+/** Les choix proposes (decision du 07/12) : « Absent excuse », ancien, ne se saisit plus. */
+export const STATUTS_SAISIS = STATUTS.filter(s => s.cle !== 'absent_excuse')
+
+/** Les choix d'une ligne : les trois proposes, plus l'ancien statut excuse s'il est deja pose (affiche, pas saisissable). */
+export const choixDe = statut =>
+  (statut === 'absent_excuse' ? [...STATUTS_SAISIS, { ...STATUTS[3], ancien: true }] : STATUTS_SAISIS)
+
+/** Les libelles courts des segments du bloc d'appel (maquette). */
+export const LIBELLE_SEGMENT = { present: 'Présent', retard: 'Retard', absent: 'Absent', absent_excuse: 'Absent excusé' }
+
+const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
+
+/**
+ * L'en-tete du bloc « L'appel » d'apres les lignes affichees (`vueAppel`) :
+ * `{ statut, libelle, compte, complet }` ; statut `a_rediger` / `en_cours` /
+ * `termine` (couleurs de `BadgeStatut`), libelle « Pas commencé » /
+ * « 3 sur 12 » / « Terminé », compte « 10 présents · 1 retard · 1 absent ·
+ * 2 à renseigner » (un absent excuse compte parmi les absents).
+ */
+export function resumeBlocAppel(inscrits) {
+  const total = (inscrits || []).length
+  const nb = cle => (inscrits || []).filter(i => (cle === 'absent'
+    ? i.statut === 'absent' || i.statut === 'absent_excuse' : i.statut === cle)).length
+  const faits = (inscrits || []).filter(i => i.statut).length
+  const statut = !total || faits === total ? 'termine' : faits ? 'en_cours' : 'a_rediger'
+  const compte = total ? [
+    pluriel(nb('present'), 'présent', 'présents'),
+    nb('retard') ? pluriel(nb('retard'), 'retard', 'retards') : '',
+    nb('absent') ? pluriel(nb('absent'), 'absent', 'absents') : '',
+    faits < total ? `${total - faits} à renseigner` : '',
+  ].filter(Boolean).join(' · ') : 'Aucun stagiaire inscrit'
+  return {
+    statut,
+    libelle: statut === 'termine' ? 'Terminé' : statut === 'a_rediger' ? 'Pas commencé' : `${faits} sur ${total}`,
+    compte,
+    complet: statut === 'termine',
+  }
+}
+
+/** Les initiales d'un nom (pastille de la ligne) : « Kouassi Ama » → « KA ». */
+export const initiales = nom => String(nom || '').split(/[\s-]+/).filter(Boolean)
+  .map(m => m[0]).join('').slice(0, 2).toUpperCase()
+
+/** Delai sans nouveau choix avant l'envoi automatique de l'appel. */
+export const DELAI_ENVOI_AUTO = 1000
+
+/**
+ * Pourquoi l'envoi automatique est suspendu (`false` : il ne l'est pas).
+ * `retrouves` : choix retrouves sur l'appareil a l'ouverture (un collegue a pu
+ * faire l'appel entre-temps) ; `reseau` : pas de reseau ; `refus` : le
+ * serveur a refuse. Le formateur reprend la main par un nouveau choix ou
+ * « Enregistrer maintenant » ; seul `reseau` repart aussi au retour du reseau.
+ */
+export const SUSPENSION = { retrouves: 'retrouves', reseau: 'reseau', refus: 'refus' }
+
+/** La suspension apres un envoi qui echoue. */
+export const suspensionApresEchec = e => (e?.statut === 0 ? SUSPENSION.reseau : SUSPENSION.refus)
+
+/**
+ * L'etat a l'arrivee de l'appel du serveur, d'apres les choix gardes sur
+ * l'appareil : `{ saisie, oublier, suspendu, message }`. Un appel valide ou
+ * en lecture seule oublie ces choix ; des choix utiles retrouves attendent
+ * le formateur (pas d'envoi seul).
+ */
+export function ouvertureAppel(appel, saisieAppareil) {
+  if (appel?.etat === 'valide' || !appel?.peutFaire) {
+    return { saisie: {}, oublier: true, suspendu: false, message: null }
+  }
+  const saisie = saisieUtile(appel, saisieAppareil)
+  return Object.keys(saisie).length
+    ? {
+      saisie, oublier: false, suspendu: SUSPENSION.retrouves,
+      message: { ton: 'info', texte: 'Des choix non envoyés ont été retrouvés sur cet appareil : vérifiez, puis enregistrez-les.' },
+    }
+    : { saisie, oublier: false, suspendu: false, message: null }
+}
+
+/** Apres un envoi automatique accepte : l'erreur et l'avis des choix retrouves s'effacent, un autre message reste. */
+export const messageApresEnvoiAuto = m => (m?.ton === 'erreur' || m?.ton === 'info' ? null : m)
+
+/**
+ * L'appel part seul quand des choix attendent, que rien n'est en cours
+ * d'envoi (appel ni justificatif), que l'appel se saisit (ni lecture, ni
+ * correction) et que l'envoi automatique n'est pas suspendu (`SUSPENSION`).
+ */
+export const envoiAutoPossible = ({ enAttente, envoi, lecture, edition, suspendu, justif = false }) =>
+  enAttente > 0 && !envoi && !justif && !lecture && !edition && !suspendu
+
+/**
+ * Envoi sans attendre la minuterie : au retour du reseau et au depart de la
+ * page (jour suivant, sommaire, onglet ferme). Memes conditions que l'envoi
+ * automatique, mais une suspension pour `reseau` ne le retient pas ; des
+ * choix retrouves ou refuses attendent toujours le formateur.
+ */
+export const envoiImmediatPossible = ({ suspendu, ...reste }) =>
+  envoiAutoPossible({ ...reste, suspendu: suspendu === SUSPENSION.reseau ? false : suspendu })
+
 /** Les statuts qui changent vraiment par rapport a l'appel du serveur : `[{ id, avant, apres }]`. Un statut vide n'est pas une correction. */
 export function changementsCorrection(inscrits, saisie) {
   return (inscrits || [])
@@ -182,6 +318,18 @@ export function changementsCorrection(inscrits, saisie) {
 /** Une correction s'envoie avec au moins un changement et un motif de 3 caracteres. */
 export const correctionValide = (changements, motif) =>
   Array.isArray(changements) && changements.length > 0 && String(motif || '').trim().length >= 3
+
+/**
+ * Ce que fait le repli d'une presence ouverte (clic hors du bloc, depart) :
+ * 'justifs' (envoyer les justificatifs choisis), 'correction' (envoyer la
+ * modification), 'motif' (modification sans motif : le bloc reste ouvert)
+ * ou 'replier' (rien a enregistrer).
+ */
+export function issueFermeture({ mode, nbJustifs = 0, changements = [], motif = '' }) {
+  if (mode === 'voir') return nbJustifs > 0 ? 'justifs' : 'replier'
+  if (mode !== 'modifier' || !changements.length) return 'replier'
+  return correctionValide(changements, motif) ? 'correction' : 'motif'
+}
 
 /** Un justificatif se joint a un retard ou une absence (excusee ou non). */
 export const peutJustifier = statut => statut === 'retard' || statut === 'absent' || statut === 'absent_excuse'
@@ -203,22 +351,13 @@ export function libelleHistorique(entree) {
   return `Correction : ${corps}${entree?.motif ? ` — ${entree.motif}` : ''}`
 }
 
-/** Le jour ouvert par defaut : aujourd'hui s'il fait partie de la session, sinon le dernier jour passe, sinon le premier. */
-export function jourParDefaut(jours, aujourdhui) {
-  if (!jours?.length) return null
-  const iso = jours.map(j => j.jour)
-  if (iso.includes(aujourdhui)) return aujourdhui
-  const passes = iso.filter(j => j < aujourdhui)
-  return passes.length ? passes[passes.length - 1] : iso[0]
-}
-
-/** « lun. 09/03 », pour une puce de jour. */
-export function jourCourt(iso) {
-  const [a, m, j] = iso.split('-').map(Number)
-  const d = new Date(a, m - 1, j)
-  const semaine = d.toLocaleDateString('fr-FR', { weekday: 'short' })
-  return `${semaine} ${String(j).padStart(2, '0')}/${String(m).padStart(2, '0')}`
-}
+/** Textes de confirmation des gestes de l'appel (dialogue du module, `window.confirm` de l'assistant). */
+export const confirmationValider = jour =>
+  `L’appel du ${jourLong(jour)} sera figé : il ne se modifiera plus qu’en correction, avec un motif.`
+export const confirmationRetirer = nom => `Le justificatif de ${nom} sera retiré de l’appel.`
+/** Bloc « Présence » de la page d'un jour (recette R4). */
+export const confirmationPresence = jour =>
+  `La présence du ${jourLong(jour)} sera enregistrée : elle ne se modifiera plus qu’avec un motif. Les justificatifs des absences et retards se joignent ensuite.`
 
 /** « lundi 9 mars 2026 ». */
 export function jourLong(iso) {
@@ -252,7 +391,7 @@ export function jourDAppel(jours, numero) {
 }
 
 /** Libelle de l'etat d'un jour d'appel : un jour futur encore a faire est « À venir ». */
-export function libelleEtatJour(j, aujourdhui) {
+function libelleEtatJour(j, aujourdhui) {
   if (!j) return '—'
   if (j.etat === 'a_faire' && j.jour > aujourdhui) return 'À venir'
   return ETATS_APPEL[j.etat]?.libelle || '—'

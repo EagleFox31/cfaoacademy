@@ -1,4 +1,6 @@
 import { useRef } from 'react'
+import { useLectureSeule } from './lectureSeule'
+import { confirmerNatif } from '../../hooks/useClasseursEvaluation'
 import { seuilDe, lireNote, nettoyerNote, afficher } from '../../utils/baremeCfao'
 import {
   calculerCertification, moduleVide, STATUTS_ELEARNING, CERTIFIE, VALIDE,
@@ -17,9 +19,15 @@ import {
  *
  * La saisie va vite : Entree descend au module suivant, et une plage
  * copiee dans Excel se colle d'un coup a partir de la case choisie.
+ *
+ * `confirmer({ titre, texte, action, retour })` : promesse de booleen (la
+ * boite du navigateur par defaut). En lecture seule, ni ajout, ni retrait,
+ * ni effacement.
  */
-export default function SaisieCertification({ brouillon, maj, onEffacer }) {
+export default function SaisieCertification({ brouillon, maj, onEffacer, confirmer = confirmerNatif }) {
   const table = useRef(null)
+  const ajout = useRef(null)
+  const lecture = useLectureSeule()
   const modules = brouillon.modules || []
   const seuil = seuilDe(brouillon)
   const candidats = (brouillon.participants || []).filter(p => p.present !== false)
@@ -37,11 +45,15 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
     }, 0)
   }
 
-  function retirerModule(m) {
+  async function retirerModule(m, bouton) {
     const notee = candidats.some(p => String(p.notesModules?.[m.id] ?? '').trim())
-    if (notee && !window.confirm(
-      `Retirer le module ${m.code || m.intitule || ''} et ses notes ?`)) return
+    if (notee && !await confirmer({
+      titre: 'Retirer ce module ?', action: 'Retirer', retour: bouton,
+      texte: `Le module ${m.code || m.intitule || ''} et ses notes seront retirés.`,
+    })) return
     maj({ modules: modules.filter(x => x.id !== m.id) })
+    // Sa ligne disparait : le curseur va au bouton d'ajout.
+    setTimeout(() => ajout.current?.focus(), 0)
   }
 
   // Une note est un entier de 0 a 100 ; le reste est ecarte a la frappe.
@@ -112,7 +124,7 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
               <th key={p.id} scope="col" className="cr-certif-nom" title={`${p.prenom} ${p.nom}`}>
                 <span className="cr-certif-nom-texte">{p.prenom} {p.nom}</span>
                 <small>{calculs[p.id].saisies}/{modules.length}</small>
-                {onEffacer && (calculs[p.id].saisies > 0
+                {onEffacer && !lecture && (calculs[p.id].saisies > 0
                   || Object.values(p.elearning || {}).some(v => String(v ?? '').trim())) && (
                   <button type="button" className="cr-effacer-un cr-effacer-un--tete"
                     onClick={() => onEffacer(p)}
@@ -135,9 +147,11 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
                   onChange={e => majModule(m.id, 'intitule', e.target.value)}
                   placeholder="Intitulé du module" title={m.intitule}
                   aria-label={`Intitulé du module ${i + 1}`} />
-                <button type="button" className="cr-module-retirer"
-                  onClick={() => retirerModule(m)}
-                  title="Retirer ce module" aria-label={`Retirer le module ${m.code || i + 1}`}>×</button>
+                {!lecture && (
+                  <button type="button" className="cr-module-retirer"
+                    onClick={e => retirerModule(m, e.currentTarget)}
+                    title="Retirer ce module" aria-label={`Retirer le module ${m.code || i + 1}`}>×</button>
+                )}
               </th>
               {candidats.map((p, j) => {
                 const v = p.notesModules?.[m.id] ?? ''
@@ -162,14 +176,16 @@ export default function SaisieCertification({ brouillon, maj, onEffacer }) {
           ))}
           {/* Le bouton est dans la colonne des modules, figee comme elle :
               il reste en place quand on fait defiler les candidats. */}
-          <tr className="cr-certif-ajout">
-            <th scope="row" className="cr-certif-libelle">
-              <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit" onClick={ajouterModule}>
-                + Ajouter un module
-              </button>
-            </th>
-            <td colSpan={colonnes} />
-          </tr>
+          {!lecture && (
+            <tr className="cr-certif-ajout">
+              <th scope="row" className="cr-certif-libelle">
+                <button ref={ajout} type="button" className="cr-btn cr-btn--ghost cr-btn--petit" onClick={ajouterModule}>
+                  + Ajouter un module
+                </button>
+              </th>
+              <td colSpan={colonnes} />
+            </tr>
+          )}
         </tbody>
 
         <tbody className="cr-certif-calculs">

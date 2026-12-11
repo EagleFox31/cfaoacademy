@@ -33,7 +33,42 @@ Sources : `frontend/src/styles/`, `frontend/src/components/`, `frontend/src/page
 
 Definis dans `frontend/src/styles/index.css`. A utiliser via `var(--token)`, jamais en valeur brute.
 
-Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/styles/tokens.css`. Toute evolution des tokens se fait ici puis se reporte a la main dans cette copie.
+Le module des comptes rendus en garde une copie : `cfao-comptes-rendus/web/src/styles/portail/index.css` (bloc `:root`). Toute evolution des tokens se fait ici puis se reporte a la main dans cette copie.
+
+**Module des comptes rendus — teintes propres** (`cfao-comptes-rendus/web/src/styles/cr.css`, sur `.crm`) :
+
+| Jeton | Valeur | Usage |
+|---|---|---|
+| `--crm-texte-2` | `#5A5E70` | Texte secondaire sur fond neutre (5,5:1 sur `--crm-fond-neutre`) |
+| `--crm-fond-neutre` | `#EEEEF1` | Badges « À rédiger », squelettes |
+| `--crm-survol` | `#FAFAFB` | Survol d'une ligne de tableau |
+| `--crm-bouton` / `--crm-bouton-survol` | `#E9E9EE` / `#DCDCE3` | Boutons secondaires |
+| `--crm-ok` / `--crm-ok-fond` | `#147a41` / `#E6F6EC` | « Terminé » : vert assombri, car `#1aab5b` de la colorimétrie du portail ne fait que 2,6:1 sur ce fond (4,8:1 ici) |
+| `--crm-cours` / `--crm-cours-fond` / `--crm-cours-point` | `#8A4700` / `#FFF1E0` / `#e67e00` | « En cours » (décision du 03/12/2026) |
+| `--crm-ko` | `#8A0010` | Texte d'erreur sur `--red-soft` (8,4:1) |
+| `--crm-ko-fond` / `--crm-ko-bord` | `#FDECEE` / `#F2C4C9` | Fond d'un « Absent » de l'appel, survol d'une suppression ; bord de la pastille d'erreur |
+| `--crm-reflet` | `#F7F7F9` | Reflet animé des squelettes ; fond des bandeaux et messages d'information |
+| `--crm-segment` | `#F1F2F6` | Fond des choix segmentés (appel, échelles), des initiales, des icônes au survol |
+| `--crm-filet` | `#F0F0F2` | Filet des lignes de l'appel et des bandeaux d'information |
+| `--crm-ici` / `--crm-ici-fort` | `#F4F5F9` / `#ECEDF3` | Ligne courante (étape, jour, sommaire) ; la même au survol et au focus, sur toutes les pages |
+| `--crm-trait` | `#E6E7EC` | Traits de séparation (carte de contexte, frise des étapes, sommaire) |
+| `--crm-icone` | `#4A4F63` | Contour des pastilles d'icône |
+| `--crm-tirets` / `--crm-tirets-fort` | `#C9CCD8` / `#9A9EB0` | Cadres en tirets (zones d'ajout) ; leur survol |
+| `--crm-bord-fort` | `#8A8E9C` | Bords qui doivent se voir (≥ 3:1) : pastilles d'étape, champs d'objectif, poignées |
+| `--crm-inactif` | `#B4B7C2` | Icône d'un bouton indisponible |
+| `--crm-voile` / `--crm-voile-sombre` | `rgba(255,255,255,.88)` / `rgba(26,31,60,.78)` | Étiquettes posées sur une photo, clair ou sombre |
+| `--crm-voile-leger` | `rgba(255,255,255,.6)` | Survol du bouton × d'un bandeau coloré |
+| `--crm-champ` | `#FAFAFB` | Fond d'un champ de note (étape 4) ; même valeur que `--crm-survol`, usage distinct |
+| `--crm-total` | `#ECEDF3` | Ligne de total d'un tableau de notes (texte `--crm-texte-2` : 5,5:1) ; même valeur que `--crm-ici-fort`, usage distinct |
+| `--crm-fond-rapport` | `#EEEFF3` | Fond de la page « Le rapport », où sont posés les aperçus des pages |
+| `--crm-bord-section` / `--crm-bord-page` | `#C4C7D2` / `#D5D7E0` | Page « Le rapport » : filet entre deux sections ; filet entre deux pages |
+| `--crm-ombre-page` | `0 1px 3px rgba(26,31,60,.12)` | Page « Le rapport » : ombre de l'aperçu d'une page, posé sur `--crm-fond-rapport` |
+| `--crm-mention-0` … `-4` | `--crm-ok` / `#467F29` / `#9A6B00` / `#B85500` / `--red-deep` | Les cinq mentions d'un questionnaire, de « Très satisfaisant » à « Pas du tout » : trait du choix (≥ 3:1 sur son fond) |
+| `--crm-mention-1..3-titre` | `#3F7A25` / `#8A5F00` / `#A84E00` | Titres de colonne des mentions, plus sombres (≥ 5:1 sur `--crm-survol`) ; 0 et 4 reprennent le trait |
+| `--crm-mention-0..4-fond` | `#E7F4EC` / `#EEF5E8` / `#FBF3DE` / `#FDEEE2` / `#FDE8EA` | Fond de la case choisie (trait ≥ 4,2:1 dessus) |
+| `--crm-manque-trait` / `--crm-manque-fond` | `#C77700` / `#FFFBF2` | Note à compléter : tirets (3,4:1, élément graphique) et fond d'attente |
+| `--crm-haut-collant` (sur `<html>`) | mesurée | Hauteur de la bande collante du module : décale l'en-tête du tableau et le défilement vers un focus |
+| `--crp-entete-h`, `--crm-entete-tableau` (sur `<html>`) | mesurées | En-tête collant d'un compte rendu, du tableau de la liste : ajoutés au `scroll-padding-top` |
 
 ```css
 :root {

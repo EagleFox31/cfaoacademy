@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { libelleDe } from '../../utils/roles'
+import { confirmationEtatCompte, confirmationMotDePasse } from '../../utils/textesConfirmation'
+import Confirmer from '../cr/Confirmer'
+import useConfirmation from '../../hooks/useConfirmation'
 import {
   basculer, creerCompte, estMoi, lireComptes, modifierCompte, nomComplet, nouveauMotDePasse, texteTrace,
 } from '../../utils/comptesLocaux'
@@ -62,6 +65,7 @@ export default function ComptesLocaux({ user }) {
   const [enCours, setEnCours] = useState('')
   const [secret, setSecret] = useState(null)
   const [nouveau, setNouveau] = useState(null)
+  const { confirmer, fenetre } = useConfirmation()
   const [edition, setEdition] = useState(null)
 
   const charger = useCallback(() => {
@@ -94,17 +98,14 @@ export default function ComptesLocaux({ user }) {
     if (ok) setNouveau(null)
   }
 
-  const changerEtat = c => {
-    const texte = c.actif
-      ? `Désactiver le compte ${c.identifiant} (${nomComplet(c)}) ? La personne ne pourra plus se connecter ; ses comptes rendus sont conservés.`
-      : `Réactiver le compte ${c.identifiant} (${nomComplet(c)}) ?`
-    if (!window.confirm(texte)) return
+  const changerEtat = async c => {
+    if (!await confirmer(confirmationEtatCompte(c.identifiant, nomComplet(c), c.actif))) return
     agir(c.identifiant, () => modifierCompte(c.identifiant, { actif: !c.actif }),
       () => setMessage(`Compte ${c.identifiant} ${c.actif ? 'désactivé' : 'réactivé'}.`))
   }
 
-  const motDePasse = c => {
-    if (!window.confirm(`Donner un nouveau mot de passe à ${c.identifiant} ? L’ancien ne fonctionnera plus.`)) return
+  const motDePasse = async c => {
+    if (!await confirmer(confirmationMotDePasse(c.identifiant))) return
     agir(c.identifiant, () => nouveauMotDePasse(c.identifiant),
       r => {
         setSecret({ identifiant: c.identifiant, motDePasse: r.motDePasse })
@@ -258,6 +259,7 @@ export default function ComptesLocaux({ user }) {
           )}
         </>
       )}
+      <Confirmer {...fenetre} />
     </div>
   )
 }

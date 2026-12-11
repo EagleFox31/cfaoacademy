@@ -99,7 +99,7 @@ export default function PhaseSession({
   const presents = participants.filter(p => p.present !== false).length
 
   // Un compte rendu termine n'est plus a faire : sa formation quitte la
-  // liste et se retrouve dans « Mes comptes rendus ». Une session deja
+  // liste et se retrouve dans l'onglet « Terminés » de la liste. Une session deja
   // documentee au planning n'y revient que si une saisie la reprend.
   const proposables = sessions.filter(s => {
     if (s.statut === 'a_venir') return false

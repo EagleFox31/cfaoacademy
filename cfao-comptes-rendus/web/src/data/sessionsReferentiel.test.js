@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adresseSessions, chargerEtat, chargerSession, chargerSessions, choisirSource,
-  ErreurSessions, SOURCE_API, SOURCE_ESSAI,
+  ErreurSessions, oublierEtat, sessionConnue, SOURCE_API, SOURCE_ESSAI,
 } from './sessionsReferentiel'
+import { oublierVisite } from '../utils/memoireVisite'
 
 // Un service qui repond selon l'adresse demandee ; `appels` garde les adresses.
 let appels
@@ -17,7 +18,7 @@ function service(routes) {
   })
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); oublierEtat() })
 
 describe('choisirSource', () => {
   it('referentiel renseigne : l\'API', () => {
@@ -114,6 +115,26 @@ describe('chargerSessions', () => {
     expect(appels.every(a => a.includes('/referentiel/etat'))).toBe(true)
   })
 
+  it('l\'etat du referentiel est retenu : la liste suivante ne le redemande pas', async () => {
+    service({
+      '/referentiel/etat': { json: { vide: false } },
+      '/cr-donnees/sessions': { json: { sessions: [] } },
+    })
+    await chargerSessions({}, user)
+    await chargerSessions({ q: 'x' }, user)
+    expect(appels.filter(a => a.includes('/referentiel/etat'))).toHaveLength(1)
+  })
+
+  it('un etat en erreur n\'est pas retenu : la demande suivante le relit', async () => {
+    service({ '/referentiel/etat': { status: 500 } })
+    await chargerSessions({}, user).catch(() => {})
+    service({
+      '/referentiel/etat': { json: { vide: false } },
+      '/cr-donnees/sessions': { json: { sessions: [{ id: '1' }] } },
+    })
+    expect((await chargerSessions({}, user)).sessions).toEqual([{ id: '1' }])
+  })
+
   it('reseau coupe : erreur lisible, jamais les sessions d\'essai', async () => {
     service({})
     const erreur = await chargerSessions({}, user).catch(e => e)
@@ -152,5 +173,19 @@ describe('chargerSession', () => {
   it('inconnue : null', async () => {
     service({ '/cr-donnees/sessions/8': { status: 404 } })
     expect(await chargerSession(8)).toBeNull()
+  })
+  it('retient la derniere lecture ; 404 et deconnexion l oublient', async () => {
+    expect(sessionConnue(null)).toBeNull()
+    service({ '/cr-donnees/sessions/9': { json: { id: '9', code: 'A' } } })
+    await chargerSession(9)
+    expect(sessionConnue('9')).toEqual({ id: '9', code: 'A' })
+    service({ '/cr-donnees/sessions/9': { status: 404 } })
+    await chargerSession(9)
+    expect(sessionConnue(9)).toBeNull()
+    service({ '/cr-donnees/sessions/10': { json: { id: '10' } } })
+    await chargerSession(10)
+    vi.stubGlobal('sessionStorage', { length: 0, key: () => null, removeItem() {} })
+    oublierVisite()
+    expect(sessionConnue(10)).toBeNull()
   })
 })

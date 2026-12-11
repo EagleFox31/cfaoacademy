@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { adresse } from '../lib/adresse'
 
 /**
@@ -46,6 +46,17 @@ export function useRefsPhotos(photosParRubrique) {
   }, [photosParRubrique])
 
   return refs
+}
+
+/**
+ * Vrai quand chaque photo transmissible (deja au serveur, ou lisible ici)
+ * a son identifiant dans la table : un PowerPoint produit avant lui
+ * garderait des cadres vides. Une photo sans source n'est pas attendue.
+ */
+export function photosTransmises(photosParRubrique, refs) {
+  return Object.values(photosParRubrique || {}).flat()
+    .filter(p => p?.id && (p.ref || p.apercu))
+    .every(p => refs?.[p.id])
 }
 
 /**
@@ -107,4 +118,43 @@ export function ancrerPhotos(b, refs) {
     ...(b.photoGroupe ? { photoGroupe } : {}),
     ...(b.participants ? { participants } : {}),
   }
+}
+
+/**
+ * Les photos d'un brouillon par rubrique, portraits des formateurs, photo
+ * de groupe et portraits des stagiaires compris.
+ */
+export const photosATransmettre = b => ({
+  ...(b.photos || {}),
+  portraits: (b.formateurs || []).map(f => f.portrait).filter(Boolean),
+  groupe: b.photoGroupe ? [b.photoGroupe] : [],
+  stagiaires: (b.participants || []).map(p => p.photo).filter(Boolean),
+})
+
+/**
+ * La table `id -> identifiant du service` des photos deja conservees par
+ * le serveur : sans page ouverte, seules celles-la peuvent aller au PowerPoint.
+ */
+export const refsConservees = photos => Object.fromEntries(Object.values(photos || {}).flat()
+  .filter(p => p?.id && p.ref).map(p => [p.id, p.ref]))
+
+/**
+ * Toutes les photos d'un brouillon (rubriques, portraits des formateurs,
+ * photo de groupe, portraits des stagiaires), envoyees au service des
+ * qu'elles apparaissent ; chacune garde ensuite son identifiant serveur
+ * dans le brouillon, enregistree avec lui et retrouvee sur un autre poste.
+ * Le meme pour l'assistant et les pages d'etape.
+ */
+export function usePhotosDuBrouillon(brouillon, maj) {
+  const aTransmettre = useMemo(() => photosATransmettre(brouillon),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+    [brouillon.photos, brouillon.formateurs, brouillon.photoGroupe, brouillon.participants])
+  const refs = useRefsPhotos(aTransmettre)
+  useEffect(() => {
+    if (!ancrerPhotos(brouillon, refs)) return
+    maj(b => ancrerPhotos(b, refs) || {})
+  // `maj` change a chaque rendu ; seul l'etat des photos compte ici.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refs, brouillon])
+  return { aTransmettre, refs }
 }

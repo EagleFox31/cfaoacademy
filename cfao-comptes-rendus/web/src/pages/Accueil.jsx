@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import Footer from '../components/portail/Footer'
 import Nav from '../components/portail/Nav'
@@ -15,12 +15,13 @@ import usePortalBackground from '../hooks/usePortalBackground'
 import usePortalHeaderHeight from '../hooks/usePortalHeaderHeight'
 import useSiteEffects from '../hooks/useSiteEffects'
 import { useAuth } from '../lib/auth'
-import {
-  brouillonsEnregistres, brouillonsTermines, synchroniser,
-} from '../utils/brouillonsCompteRendu'
+import { brouillonsEnregistres, synchroniser } from '../utils/brouillonsCompteRendu'
 import { periodeLongue } from '../utils/compteRendu'
 import { lireErreurs } from '../utils/journalErreurs'
-import { aDocumenter, sessionEnCours, sessionsAVenir } from '../utils/planningFormateur.js'
+import { aujourdhui, sessionEnCours, sessionsAVenir } from '../utils/planningFormateur.js'
+import { lignesComptesRendus } from '../utils/listeComptesRendus'
+import { resumeAccueil, venuDe } from '../utils/accueilModule'
+import { LISTE, versListeDepuisAccueil } from '../utils/adressesModule'
 import { resolvePortalCardBrand } from '../utils/portalCardMedia.js'
 import { scrollToPortalSection } from '../utils/portalScroll.js'
 import { adresse } from '../lib/adresse'
@@ -52,15 +53,6 @@ const VISUEL_ENTREE = {
   brouillon: adresse('/assets/publics/process-sav.jpg'),
 }
 
-/** « il y a 2 jours », pour situer une reprise sans afficher une date brute. */
-function venuDe(iso) {
-  const jours = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
-  if (jours <= 0) return "aujourd'hui"
-  if (jours === 1) return 'hier'
-  if (jours < 14) return `il y a ${jours} jours`
-  return `il y a ${Math.round(jours / 7)} semaines`
-}
-
 function visuelSession(session) {
   const { logo, label } = resolvePortalCardBrand(session.marque)
   return {
@@ -88,7 +80,13 @@ function visuelSession(session) {
  *      bientot.
  */
 export default function Accueil() {
-  useEnHautDePage('Accueil')
+  // Ancien favori de la liste (`/?onglet=…`) : la liste, pas l'accueil.
+  const vers = versListeDepuisAccueil(useLocation().search)
+  return vers ? <Navigate to={vers} replace /> : <TableauDeBord />
+}
+
+function TableauDeBord() {
+  useEnHautDePage('Accueil des comptes rendus')
   useSiteEffects()
   const { user } = useAuth()
   const naviguer = useNavigate()
@@ -105,22 +103,16 @@ export default function Accueil() {
 
   // Les sessions arrivent du service : sans elles, la liste est vide le
   // temps du chargement, sans message d'erreur sur cette page.
-  const { sessions } = useSessionsFormateur(user)
+  const { sessions, chargement } = useSessionsFormateur(user)
   const aVenir = useMemo(() => sessionsAVenir(sessions), [sessions])
   // Ceux de ce navigateur tout de suite, puis ceux du service — saisis
   // sur un autre poste — des qu'il repond.
   const [brouillons, setBrouillons] = useState(() => brouillonsEnregistres())
   useEffect(() => {
     let actif = true
-    synchroniser().then(liste => { if (actif && liste) setBrouillons(liste) })
+    synchroniser().then(liste => { if (actif && liste) setBrouillons(liste) }).catch(() => {})
     return () => { actif = false }
   }, [])
-  // Les comptes rendus termines vont a l'archive ; a documenter : les
-  // saisies a continuer et les sessions passees encore sans compte rendu.
-  const termines = brouillonsTermines(brouillons)
-  const { aContinuer: enCours, aCommencer } = aDocumenter(sessions, brouillons)
-
-  const nbADocumenter = aCommencer.length + enCours.length
   // Equipe technique : le journal des erreurs, que Cerbos reserve au superadmin.
   const superadmin = (user?.roles ?? []).includes('superadmin')
   // Lecteur ou superadmin sans role de formateur : l'appel s'ouvre en lecture seule.
@@ -140,13 +132,19 @@ export default function Accueil() {
   const lecteur = lecteurSeulement(user)
   // Rediger : roles qui ecrivent un compte rendu (admin_referentiel en est exclu, D3).
   const redacteur = peutRediger(user)
+  // Memes lignes, donc memes nombres, que les onglets de la liste (D17).
+  const lignes = useMemo(() => lignesComptesRendus({
+    sessions, brouillons, jour: aujourdhui(), avecARediger: redacteur,
+  }), [sessions, brouillons, redacteur])
+  const n = resumeAccueil(lignes)
+  const nbARediger = n.aRediger + n.enCours
   const priorites = [
     ...(redacteur ? [{
-      id: 'cr', img: VISUEL_PRIORITE.comptesRendus, nombre: nbADocumenter,
-      enAttente: 'à rédiger', titre: 'Comptes rendus à rédiger',
-      meta: `${enCours.length} en cours, ${aCommencer.length} à commencer.`,
-      metaVide: 'Tous vos comptes rendus sont à jour.', vide: 'Aucun compte rendu à rédiger',
-      lien: '/portail/compte-rendu/a-documenter', cta: 'Voir les comptes rendus à rédiger',
+      id: 'cr', img: VISUEL_PRIORITE.comptesRendus, nombre: nbARediger,
+      enAttente: 'à terminer', titre: 'Comptes rendus à terminer',
+      meta: `${n.enCours} en cours, ${n.aRediger} à rédiger.`,
+      metaVide: 'Tous vos comptes rendus sont à jour.', vide: 'Aucun compte rendu à terminer',
+      lien: `${LISTE}${n.aRediger ? '?onglet=a-rediger' : ''}`, cta: 'Voir les comptes rendus à terminer',
     }] : []),
     {
       id: 'sessions', img: VISUEL_PRIORITE.sessions, nombre: aVenir.length,
@@ -189,7 +187,7 @@ export default function Accueil() {
               <p className="portal-section-eyebrow">Vos priorités</p>
               <h2 className="portal-section-title">À faire maintenant</h2>
             </div>
-            {aTraiter.length === 0 ? (
+            {aTraiter.length === 0 && chargement ? null : aTraiter.length === 0 ? (
               <div className="portal-plan-subsection-empty">
                 <span className="portal-plan-subsection-empty-dot" aria-hidden="true" />
                 <p>Rien à faire pour l’instant.</p>
@@ -256,18 +254,18 @@ export default function Accueil() {
                   img={VISUEL_ENTREE.brouillon}
                   kicker={
                     <span className="portal-status-chip todo">
-                      {enCours.length} en cours
+                      {n.enCours} en cours
                     </span>
                   }
                   title="Comptes rendus en cours"
                   meta={`${lecteur ? 'Consulter' : 'Reprendre ou supprimer'} un compte rendu commencé${
-                    enCours.length ? ` — le dernier modifié ${venuDe(enCours[0].modifieLe)}` : ''}.`}
-                  cta={enCours.length ? 'Voir les comptes rendus en cours' : undefined}
-                  hoverHint={enCours.length
+                    n.dernierEnCours ? ` — le dernier modifié ${venuDe(n.dernierEnCours)}` : ''}.`}
+                  cta={n.enCours ? 'Voir les comptes rendus en cours' : undefined}
+                  hoverHint={n.enCours
                     ? (lecteur ? 'Consulter un compte rendu' : 'Terminer un compte rendu')
                     : 'Aucun compte rendu en cours'}
-                  onClick={enCours.length ? () => naviguer('/portail/compte-rendu/en-cours') : undefined}
-                  corner={enCours.length > 0}
+                  onClick={n.enCours ? () => naviguer(LISTE) : undefined}
+                  corner={n.enCours > 0}
                 />
               </div>
 
@@ -276,17 +274,17 @@ export default function Accueil() {
                   img={VISUEL_ENTREE.archive}
                   kicker={
                     <span className="portal-status-chip done">
-                      {termines.length} terminé{termines.length > 1 ? 's' : ''}
+                      {n.termines} terminé{n.termines > 1 ? 's' : ''}
                     </span>
                   }
                   title="Comptes rendus terminés"
-                  meta={termines.length
-                    ? `Les comptes rendus terminés — le dernier ${venuDe(termines[0].termineLe)}.`
+                  meta={n.dernierTermine
+                    ? `Les comptes rendus terminés — le dernier ${venuDe(n.dernierTermine)}.`
                     : 'Les comptes rendus terminés.'}
-                  cta={termines.length ? 'Ouvrir l’archive' : undefined}
-                  hoverHint={termines.length ? 'Voir les comptes rendus terminés' : 'Aucun compte rendu terminé'}
-                  onClick={termines.length ? () => naviguer('/portail/compte-rendu/mes-rapports') : undefined}
-                  corner={termines.length > 0}
+                  cta={n.termines ? 'Ouvrir l’archive' : undefined}
+                  hoverHint={n.termines ? 'Voir les comptes rendus terminés' : 'Aucun compte rendu terminé'}
+                  onClick={n.termines ? () => naviguer(`${LISTE}?onglet=termines`) : undefined}
+                  corner={n.termines > 0}
                 />
               </div>
             </PortalStaggerGrid>

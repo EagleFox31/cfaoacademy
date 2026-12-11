@@ -43,12 +43,19 @@ class FauxPDP:
         self.lots.append(len(resources))
         return {str(r.get("id") or "_new"): bool(self(principal, r, action)) for r in resources}
 
+    def actions(self, principal, resources, actions):
+        """`check_resources_actions` : un seul appel note pour toutes les actions."""
+        self.lots.append(len(resources))
+        return {str(r.get("id") or "_new"): {a: bool(self(principal, r, a)) for a in actions}
+                for r in resources}
+
 
 @pytest.fixture(autouse=True)
 def pdp(monkeypatch):
     faux = FauxPDP()
     monkeypatch.setattr(cerbos, "check_permission", faux)
     monkeypatch.setattr(cerbos, "check_resources", faux.lot)
+    monkeypatch.setattr(cerbos, "check_resources_actions", faux.actions)
     return faux
 
 

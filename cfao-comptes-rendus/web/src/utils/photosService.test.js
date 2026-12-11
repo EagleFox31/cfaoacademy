@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adressePhoto, ancrerPhotos, relancerPhoto, srcPhoto } from './photosService'
+import { adressePhoto, ancrerPhotos, photosTransmises, relancerPhoto, srcPhoto } from './photosService'
 
 describe('adresse affichee des photos', () => {
   it('ignore l\'adresse sans version gardee dans un ancien brouillon', () => {
@@ -41,5 +41,24 @@ describe('photo qui ne se charge pas', () => {
     const e = img('blob:http://h/1')
     relancerPhoto(e)
     expect(e.currentTarget.src).toBe('blob:http://h/1')
+  })
+})
+
+describe('photos pretes pour le PowerPoint', () => {
+  const photos = {
+    accueil: [{ id: 'a', ref: 'srv-a' }, { id: 'b', apercu: 'blob:b' }],
+    groupe: [{ id: 'g', ref: 'srv-g' }],
+  }
+  it('attend que chaque photo ait son identifiant du service', () => {
+    expect(photosTransmises(photos, { a: 'srv-a', g: 'srv-g' })).toBe(false)
+    expect(photosTransmises(photos, {})).toBe(false)
+  })
+  it('pret quand toutes sont connues', () => {
+    expect(photosTransmises(photos, { a: 'srv-a', b: 'x', g: 'srv-g' })).toBe(true)
+  })
+  it("une photo sans source n'est pas attendue ; sans photo, rien a attendre", () => {
+    expect(photosTransmises({ accueil: [{ id: 'z' }, null] }, {})).toBe(true)
+    expect(photosTransmises({}, {})).toBe(true)
+    expect(photosTransmises(undefined, undefined)).toBe(true)
   })
 })

@@ -41,6 +41,13 @@ def _permis_lot(request, kind, elements, action):
         [{"kind": kind, "id": ident, "attr": attr} for ident, attr in elements], action)
 
 
+def _permis_actions(request, kind, elements, actions):
+    """{id: {action: autorise}} : toutes les actions dans la meme demande au PDP."""
+    return cerbos.check_resources_actions(
+        request.user.to_cerbos(),
+        [{"kind": kind, "id": ident, "attr": attr} for ident, attr in elements], actions)
+
+
 def _permis(request, kind, ident, action, **attr):
     return _permis_lot(request, kind, [(ident, attr)], action).get(str(ident or "_new"), False)
 
@@ -241,8 +248,12 @@ def completion(contenu, jours=None):
     return min(99, round(100 * fait / attendu))
 
 
-def statut(avancement, valide, fin, aujourdhui=None):
+def statut(avancement, valide, debut, aujourdhui=None):
     """a_venir, a_rediger, en_cours ou termine, d'apres le brouillon le plus avance.
+
+    Sans brouillon, le compte rendu est a rediger des le premier jour de la
+    session (D17 de la maquette basse fidelite v6, cf. docs/DECISIONS.md du
+    04/12/2026), et non plus a partir de sa fin.
 
     Termine des que le compte rendu a ete produit complet (`termineLe`, pose par
     l'ecran quand plus aucune page n'est a remplir) : l'ecran fait foi, le % reste
@@ -252,7 +263,7 @@ def statut(avancement, valide, fin, aujourdhui=None):
         return "termine"
     if avancement > 0:
         return "en_cours"
-    return "a_rediger" if fin < aujourdhui else "a_venir"
+    return "a_rediger" if debut <= aujourdhui else "a_venir"
 
 
 def _avancement_des_sessions(sessions):
@@ -306,7 +317,7 @@ def session_json(session, avancement=None, aujourdhui=None, assiduite=None):
         "formateur": ", ".join(a.nom_fichier for a in animations),
         "formateurs": [{"nom": a.nom_fichier, "id": a.formateur_id, "externe": a.externe} for a in animations],
         "seuil": formation.seuil if formation else 70,
-        "statut": statut(c, valide, session.fin, aujourdhui),
+        "statut": statut(c, valide, session.debut, aujourdhui),
         "completion": c,
         "participants": _participants(session, assiduite),
         # « planning » : formation, dates, lieu et animateurs viennent du planning.
@@ -367,17 +378,16 @@ class SessionsListe(APIView):
         # Le filtre reduit d'abord la liste ; le PDP tranche ensuite, toutes les
         # sessions retenues dans une seule demande (par lots).
         candidates = [s for s in sessions if _correspond(s, *filtres)]
-        lisibles = _permis_lot(request, SESSION,
-                               [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in candidates], "read")
-        visibles = [s for s in candidates if lisibles.get(str(s.pk))]
         # Lire n'est pas rediger : l'ecran ne propose que les sessions animees.
-        redigeables = _permis_lot(request, SESSION,
-                                  [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in visibles],
-                                  "rediger") if visibles else {}
+        # Les deux droits sont tranches dans la meme demande.
+        droits = _permis_actions(request, SESSION,
+                                 [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in candidates],
+                                 ("read", "rediger"))
+        visibles = [s for s in candidates if droits.get(str(s.pk), {}).get("read")]
         avancement = _avancement_des_sessions(visibles)
         assiduite = assiduites(visibles)
         return Response({"sessions": [{**session_json(s, avancement.get(str(s.pk)), assiduite=assiduite[s.pk]),
-                                       "peutRediger": bool(redigeables.get(str(s.pk)))}
+                                       "peutRediger": bool(droits.get(str(s.pk), {}).get("rediger"))}
                                       for s in visibles]})
 
 

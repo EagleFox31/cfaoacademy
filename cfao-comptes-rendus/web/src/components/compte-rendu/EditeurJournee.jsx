@@ -105,11 +105,13 @@ export default function EditeurJournee({
   jour, journee, photos, disposition, legende, modeLegende, onModeLegende,
   onJournee, onLegende,
   onAjouter, onRetirer, onReordonner, onDisposition, onLegender, onCadrer,
-  jourPrecedent, onCopierVeille, appel,
+  jourPrecedent, onCopierVeille, appel, seulementPhotos = false,
 }) {
   const contenu = journee || {}
   const cliches = photos || []
-  const [volet, setVolet] = useState('journee')
+  // Sur la page « Le rapport », seules les photos se modifient (le texte du
+  // jour se saisit a l'etape 3).
+  const [volet, setVolet] = useState(seulementPhotos ? 'images' : 'journee')
 
   const total = RUBRIQUES.reduce(
     (n, r) => n + retenues(contenu[r.cle]), 0)
@@ -131,6 +133,7 @@ export default function EditeurJournee({
 
   return (
     <div className="cr-blocs cr-blocs--journee">
+      {!seulementPhotos && (
       <Bloc titre={`Le texte du jour ${jour}`}
         resume={total ? `${total} ligne${total > 1 ? 's' : ''}` : '3 cases à remplir'}
         valeur={total || '—'}
@@ -176,6 +179,7 @@ export default function EditeurJournee({
         </div>
 
       </Bloc>
+      )}
 
       <Bloc titre="Ajouter des photos"
         resume={cliches.length
@@ -251,7 +255,7 @@ export default function EditeurJournee({
           )}
           {resume.explication && <p className="cr-panel-hint">{resume.explication}</p>}
           {appel.jour && (
-            <AppelDuJour integre session={appel.session} jour={appel.jour.jour}
+            <AppelDuJour key={appel.jour.jour} integre session={appel.session} jour={appel.jour.jour}
               onEnregistre={appel.onEnregistre} />
           )}
         </Bloc>

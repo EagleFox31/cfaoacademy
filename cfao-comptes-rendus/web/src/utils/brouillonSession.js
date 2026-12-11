@@ -6,7 +6,8 @@
  * modifient pas ici. Les sessions d'essai (`ses-…`) et les saisies
  * manuelles (`manuel-…`) restent libres.
  */
-import { typeDepuisCode } from './certification'
+import { estCertification, syntheseCertification, typeDepuisCode } from './certification'
+import { baremesDe, seuilDe, syntheseGroupe } from './baremeCfao'
 import { nombreDeJours } from './compteRendu'
 
 export function brouillonVide() {
@@ -84,3 +85,19 @@ export function sessionDepuisBrouillon(b, connue = null) {
     nbJours: b.nbJours,
   }
 }
+
+/**
+ * La session d'un compte rendu pour ses pages et son PowerPoint : d'apres le
+ * brouillon pour une saisie manuelle ; d'apres le brouillon complete par
+ * `connue` (code de session, formateur) pour une session du référentiel ;
+ * sinon `connue` elle-meme. La meme pour la page et pour la liste.
+ */
+export function sessionDuRapport(b, connue = null) {
+  if (b.manuel) return sessionDepuisBrouillon(b)
+  return estSessionReferentiel(b.sessionId) ? sessionDepuisBrouillon(b, connue) : connue || null
+}
+
+/** La synthese des notes d'un compte rendu : par module (certification) ou par barème. */
+export const syntheseDu = b => (estCertification(b)
+  ? syntheseCertification(b.participants, b.modules, seuilDe(b))
+  : syntheseGroupe(b.participants, baremesDe(b), seuilDe(b)))

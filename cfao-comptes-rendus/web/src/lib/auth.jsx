@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { adresse } from './adresse'
 import { CLE_PROFIL as CLE } from '../utils/roles'
+import { oublierVisite } from '../utils/memoireVisite'
 
 const AuthContext = createContext(null)
 
@@ -12,7 +13,10 @@ const SESSION = adresse('/cr-donnees/session')
 function retenir(profil) {
   try {
     if (profil) sessionStorage.setItem(CLE, JSON.stringify(profil))
-    else sessionStorage.removeItem(CLE)
+    else {
+      sessionStorage.removeItem(CLE)
+      oublierVisite()
+    }
   } catch { /* stockage indisponible : la session du service suffit */ }
 }
 

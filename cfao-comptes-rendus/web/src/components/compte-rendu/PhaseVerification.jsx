@@ -1,32 +1,32 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { dispositionsPour, partieRetenue } from '../../data/mock_sessions_formateur'
 import { idDisposition, modeLegende } from '../../data/dispositions_photos'
-import { calculer, afficher, afficherProgression, seuilDe, baremesDe } from '../../utils/baremeCfao'
-import { periodeLongue, nombreDeJours, titreDeCouverture }
-  from '../../utils/compteRendu'
-import { syntheseSatisfaction, satisfactionStagiaire, afficherTaux, detailParCritere,
-  CRITERES_FORMATION, CRITERES_ACCUEIL } from '../../utils/satisfactionCfao'
+import { calculer, seuilDe, baremesDe } from '../../utils/baremeCfao'
+import { titreDeCouverture } from '../../utils/compteRendu'
 import { nomCompteRendu } from '../../utils/exportEvaluation'
 import ApercuReel from './ApercuReel'
 import { useLectureSeule } from './lectureSeule'
+import { objectifsInitiaux } from '../../utils/etapeObjectifs'
 import { signalerErreur } from '../../utils/journalErreurs'
 import Consigne from './Consigne'
 import EditeurObjectifs from './EditeurObjectifs'
 import EditeurParticipants, { PhotoStagiaire } from './EditeurParticipants'
 import EditeurJournee, { MAX_PHOTOS_JOUR } from './EditeurJournee'
 import EditeurBilan from './EditeurBilan'
-import { avecIntercalaires, diapoDe, valeursDrapeaux } from '../../utils/diapositives'
-import { useRefsPhotos, ancrerPhotos, relancerPhoto, srcPhoto } from '../../utils/photosService'
-import { participantPourMoteur, proposerTexte } from '../../utils/redaction'
-import { chiffresSession, satisfactionPresents, constatsParDefaut, donneesSession, formeBilan, paragrapheBilan,
-  redigerRemarque, rubriquesBilan }
-  from '../../utils/remarquesSession'
+import { diapoDe, valeursDrapeaux } from '../../utils/diapositives'
+import { corpsDuRapport, dateLaFin, lotsDuRapport, rapportProduit, telecharger, telechargementAutoPret } from '../../utils/productionRapport'
+import { SOUS_ENSEMBLES, chiffresSuffisants, composerPages, consigneDe, entreeMoteur, etatPage, formateursInitiaux,
+  jalonner, manquesDe, nombreDePhotos } from '../../utils/pagesRapport'
+import { usePhotosDuBrouillon, photosTransmises, relancerPhoto, srcPhoto } from '../../utils/photosService'
+import { proposerTexte } from '../../utils/redaction'
+import useRedactionRapport from '../../hooks/useRedactionRapport'
+import { donneesSession, redigerRemarque } from '../../utils/remarquesSession'
 import BoutonsRedaction, { AlertePerime } from './BoutonsRedaction'
+import RemarquesResultats from './RemarquesResultats'
 import { empreinte, etatTexte, poserRediges } from '../../utils/empreintes'
-import { formateurInitial, nouveautes, retenir } from '../../utils/formateurParDefaut'
-import { estCertification, calculerCertification, libelleModule } from '../../utils/certification'
-import { candidatPourMoteur, donneesCertification, statutElearning }
-  from '../../utils/remarquesCertification'
+import { nouveautes, retenir } from '../../utils/formateurParDefaut'
+import { estCertification, calculerCertification } from '../../utils/certification'
+import { donneesCertification } from '../../utils/remarquesCertification'
 import { adresse } from '../../lib/adresse'
 import { estSessionReferentiel } from '../../utils/brouillonSession'
 import { jourDAppel, lireJours } from '../../utils/appelQuotidien'
@@ -47,76 +47,13 @@ import { jourDAppel, lireJours } from '../../utils/appelQuotidien'
  * proportions, ce qui evite la surprise d'un texte qui deborde une fois
  * le fichier produit.
  */
-const SEPARATEUR_OBJECTIFS = new RegExp('\r?\n|(?<=\.)\s+(?=[A-Z\u00C0-\u00DE])')
-const PUCE_INITIALE = new RegExp('^[-\u2022*\u2013]\s*')
 
 /** Le modele ne prevoit pas de disposition au-dela de cinq images. */
 const MAX_PHOTOS = 5
 
-/**
- * Ce que le moteur recoit pour ecrire le texte `cle` — et dont l'empreinte
- * dit si le texte suit encore les notes. Les constats de resultats ne
- * dependent que des chiffres, pas des journees ni de l'intitule.
- */
-function entreeMoteur(b, session, cle) {
-  const certif = estCertification(b)
-  const fiche = /^fiche-(.+)\.appreciation$/.exec(cle)
-  if (fiche) {
-    const p = (b.participants || []).find(x => String(x.id) === fiche[1])
-    if (!p) return null
-    if (certif) return candidatPourMoteur(p, b)
-    const propre = satisfactionStagiaire(b.satisfaction?.[p.id] || {})
-    return participantPourMoteur(p, calculer(p, baremesDe(b), seuilDe(b)), propre?.formation, propre?.accueil, seuilDe(b))
-  }
-  const d = certif ? donneesCertification(b, session) : donneesSession(b, session)
-  if (!cle.startsWith('resultats.')) return d
-  const { effectif, reussis, entree, sortie, progression, taux, theorie, pratique, participants } = d
-  return { effectif, reussis, entree, sortie, progression, taux, theorie, pratique, participants }
-}
-
-/** Les objectifs d'un brouillon anterieur, repris ligne a ligne.
- *
- *  Les objectifs se saisissaient dans un paragraphe libre. Un brouillon
- *  commence avant ce changement garde ce texte : on le redecoupe en
- *  lignes plutot que de le perdre ou de le laisser invisible.
- */
-function objectifsInitiaux(b, page) {
-  const texte = b.textes?.['objectifs.objectifs']
-    ?? b.textes?.objectifs
-    ?? page?.blocs?.[0]?.texte
-    ?? ''
-  // Une ligne par objectif, ou a defaut une phrase : le paragraphe
-  // d'origine tenait souvent les deux formes.
-  const lignes = String(texte)
-    .split(SEPARATEUR_OBJECTIFS)
-    .map(l => l.replace(PUCE_INITIALE, '').trim())
-    .filter(Boolean)
-  if (!lignes.length) return null
-  return [...lignes.map(t => ({ code: '', intitule: '', texte: t })),
-    { code: '', intitule: '', texte: '' }]
-}
-
-/** Le formateur de la session, prerempli et modifiable — tel qu'il a
- *  choisi de se presenter, s'il l'a retenu apres un compte rendu.
- *
- *  La session n'en designe qu'un ; une formation peut en compter
- *  plusieurs, que le formateur ajoute lui-meme. On part donc de celui
- *  qui est connu plutot que d'une ligne vide.
- */
-function formateursInitiaux(session) {
-  return [formateurInitial(session)]
-}
-
-// Les etapes 2 et 3 du parcours ne montrent que leurs pages. La partie
-// est forcee a la saisie : decochee dans le rapport, elle se remplit
-// quand meme, et l'ecran le dit.
-const SOUS_ENSEMBLES = {
-  objectifs: { partie: 'objectifs', garde: p => p.cle === 'objectifs' },
-  journees: { partie: 'deroule', garde: p => /^jour-\d+$/.test(p.cle) },
-}
 
 export default function PhaseVerification({
-  brouillon, maj, session, synthese, onTerminer, seulement, onAppel,
+  brouillon, maj, session, synthese, onTerminer, seulement, onAppel, pageDemandee, telechargerDesQuePret = false, onTelechargementAuto,
 }) {
   // L'appel de chaque journee, pour un compte rendu lie au referentiel :
   // la page `jour-N` porte l'appel du N-ieme jour d'appel de la session.
@@ -152,7 +89,8 @@ export default function PhaseVerification({
     return composerPages(force, session, synthese).filter(sous.garde)
   }, [brouillon, session, synthese, sous])
   const horsRapport = sous && !partieRetenue(brouillon.parties, sous.partie)
-  const [active, setActive] = useState(0)
+  // Ouverte sur une page demandee (lien « Fiche page N » des notes), sinon la premiere.
+  const [active, setActive] = useState(() => Math.max(0, pages.findIndex(p => p.cle === pageDemandee)))
   const [etat, setEtat] = useState('revue')
   // Deux modes plutot qu'une page a moitie editable : on remplit, ou
   // on regarde le resultat. Un texte cliquable dans un apercu ne dit
@@ -168,24 +106,7 @@ export default function PhaseVerification({
 
   // Les drapeaux transmis au service d'apercu. Memorises : une nouvelle
   // reference relancerait une conversion a chaque rendu.
-  // Toutes les images a transmettre au service : celles des rubriques,
-  // les portraits des formateurs, la photo de groupe et celles des stagiaires.
-  const aTransmettre = useMemo(() => ({
-    ...(brouillon.photos || {}),
-    portraits: (brouillon.formateurs || []).map(f => f.portrait).filter(Boolean),
-    groupe: brouillon.photoGroupe ? [brouillon.photoGroupe] : [],
-    stagiaires: (brouillon.participants || []).map(p => p.photo).filter(Boolean),
-  }), [brouillon.photos, brouillon.formateurs, brouillon.photoGroupe, brouillon.participants])
-  const refsPhotos = useRefsPhotos(aTransmettre)
-
-  // Chaque photo envoyee garde son identifiant serveur dans le brouillon :
-  // elle est enregistree avec lui, et se retrouve sur un autre poste.
-  useEffect(() => {
-    if (!ancrerPhotos(brouillon, refsPhotos)) return
-    maj(b => ancrerPhotos(b, refsPhotos) || {})
-  // `maj` change a chaque rendu ; seul l'etat des photos compte ici.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refsPhotos, brouillon])
+  const { aTransmettre, refs: refsPhotos } = usePhotosDuBrouillon(brouillon, maj)
   const valeurs = useMemo(
     () => valeursDrapeaux(brouillon, session, synthese, page, refsPhotos),
     [brouillon, session, synthese, page, refsPhotos],
@@ -203,40 +124,9 @@ export default function PhaseVerification({
       .filter(p => p.diapo)
   }, [brouillon, session, synthese, pages, page, refsPhotos])
 
-  function majTexte(cle, valeur) {
-    maj({ textes: { ...(brouillon.textes || {}), [cle]: valeur } })
-  }
-
-  // La redaction assistee des remarques de session. Chaque proposition
-  // garde le texte qu'elle remplace, pour que « Annuler » le rende.
-  const [redigeant, setRedigeant] = useState(null)
-  const [avant, setAvant] = useState({})
-  const [panne, setPanne] = useState(false)
-
-  async function rediger(type, cles, rubrique) {
-    setRedigeant(rubrique ? `bilan.${rubrique}` : type)
-    setPanne(false)
-    const certif = estCertification(brouillon)
-    const sortie = await redigerRemarque(
-      certif && type === 'bilan' ? 'bilan_certification' : type,
-      certif ? donneesCertification(brouillon, session) : donneesSession(brouillon, session),
-      rubrique)
-    setRedigeant(null)
-    if (!sortie) { setPanne(true); return }
-    const textes = brouillon.textes || {}
-    const nouveaux = type === 'bilan'
-      ? Object.fromEntries(cles.map(k => [k, sortie[k.slice('bilan.'.length)] ?? textes[k]]))
-      : { [cles[0]]: sortie }
-    const defauts = {
-      ...Object.fromEntries(rubriquesBilan(brouillon).map(r => [`bilan.${r.cle}`, r.texte])),
-      'bilan.paragraphe': paragrapheBilan(textes, rubriquesBilan(brouillon)),
-    }
-    setAvant(a => ({
-      ...a,
-      ...Object.fromEntries(Object.keys(nouveaux).map(k => [k, textes[k] ?? defauts[k] ?? ''])),
-    }))
-    noterRediges(textes, nouveaux)
-  }
+  // La redaction assistee (remarques, bilan, appreciations), partagee avec la
+  // page « Le rapport ».
+  const { redaction, majTexte } = useRedactionRapport(brouillon, maj, session)
 
   // Premiere redaction : chaque texte que le moteur sait ecrire recoit
   // une proposition des l'arrivee a l'edition, au lieu d'une phrase de
@@ -294,49 +184,6 @@ export default function PhaseVerification({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Les textes ecrits sur d'anciennes notes : le formateur est prevenu, et
-  // choisit de faire reecrire ou de garder le sien. Un texte jamais
-  // retouche l'est aussi le temps de sa reecriture, ou si elle echoue.
-  const perimes = useMemo(() => new Set(Object.keys(brouillon.empreintes || {})
-    .filter(k => ['perime', 'a-reecrire']
-      .includes(etatTexte(brouillon, k, empreinte(entreeMoteur(brouillon, session, k)))))),
-  [brouillon, session])
-
-  // Le texte que le moteur vient d'ecrire, avec l'empreinte de ses chiffres.
-  function noterRediges(textes, nouveaux) {
-    maj({
-      textes: { ...textes, ...nouveaux },
-      empreintes: {
-        ...(brouillon.empreintes || {}),
-        ...Object.fromEntries(Object.entries(nouveaux).map(([k, texte]) => [k, {
-          texte, chiffres: empreinte(entreeMoteur(brouillon, session, k)),
-        }])),
-      },
-    })
-  }
-
-  const redaction = {
-    redigeant, panne, avant,
-    chiffres: chiffresSession(brouillon),
-    defauts: constatsParDefaut(brouillon),
-    constat: cle => rediger(
-      cle === 'commentaireProgression' ? 'progression' : 'acquisition', [`resultats.${cle}`]),
-    bilan: rubrique => rediger('bilan', [`bilan.${rubrique}`], rubrique),
-    annuler: cle => {
-      majTexte(cle, avant[cle])
-      setAvant(a => { const suite = { ...a }; delete suite[cle]; return suite })
-    },
-    perime: cle => perimes.has(cle),
-    // Garder son texte : l'empreinte suit les chiffres actuels, le texte
-    // reste « retouche » et ne sera pas reecrit d'office.
-    garder: cle => maj({
-      empreintes: {
-        ...(brouillon.empreintes || {}),
-        [cle]: { ...brouillon.empreintes?.[cle], chiffres: empreinte(entreeMoteur(brouillon, session, cle)) },
-      },
-    }),
-  }
-
   function ajouterPhotos(rubrique, fichiers) {
     const neuves = Array.from(fichiers)
       .filter(f => f.type.startsWith('image/'))
@@ -392,79 +239,26 @@ export default function PhaseVerification({
   const [fichier, setFichier] = useState(null)
   const [echec, setEchec] = useState(false)
 
-  // Un simple lien : le navigateur ecrit le fichier sur le disque au fil
-  // de l'eau. Le lire d'abord en memoire (blob) echouait sur les gros
-  // rapports, pourtant bien produits.
-  function telecharger(url) {
-    const a = document.createElement('a')
-    a.href = url
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-  }
-
-
-  /**
-   * Le PowerPoint, produit en tache de fond par le service.
-   *
-   * La production dure de 40 s a plus d'une minute sans que rien ne
-   * transite : des postes coupent une requete aussi longtemps muette, et
-   * le rapport, pourtant pret, n'arrivait jamais. On lance donc la
-   * production, on suit son etat par des requetes courtes, puis on
-   * telecharge le fichier. Quelques coupures pendant le suivi sont
-   * tolerees ; au-dela de dix minutes, on abandonne.
-   */
-  async function rapportProduit(corps, nom = nomCompteRendu(brouillon, session)) {
-    const json = { 'Content-Type': 'application/json' }
-    const lancement = await fetch(adresse('/apercu/rapports'), { method: 'POST', headers: json, body: JSON.stringify(corps) })
-    if (!lancement.ok) throw new Error(String(lancement.status))
-    const { id } = await lancement.json()
-    const limite = Date.now() + 10 * 60_000
-    let coupures = 0
-    for (;;) {
-      await new Promise(r => setTimeout(r, 2000))
-      if (Date.now() > limite) throw new Error('delai')
-      let etat
-      try {
-        const r = await fetch(adresse(`/apercu/rapports/${id}`))
-        if (!r.ok) throw new Error(String(r.status))
-        ;({ etat } = await r.json())
-        coupures = 0
-      } catch (e) {
-        if (++coupures > 5) throw e
-        continue
-      }
-      if (etat === 'pret') break
-      if (etat === 'echec') throw new Error('echec')
-    }
-    return adresse(`/apercu/rapports/${id}/fichier?nom=${encodeURIComponent(nom)}`)
-  }
 
   // Le document final reprend page par page ce que montrent les
   // apercus : meme diapositive, memes valeurs. Les pages repetees
   // (jours, fiches) y gardent chacune les leurs ; chaque section y est
   // annoncee par l'intercalaire du modele.
-  async function produire() {
+  // `auto` : ouvert depuis la liste pour un simple telechargement ; le
+  // compte rendu n'est pas touche (sa date de fin reste celle d'origine).
+  async function produire({ auto = false } = {}) {
+    setAuto(auto)
     setEtat('production')
     setEchec(false)
-    const corps = {
-      pages: avecIntercalaires(pages
-        .map(p => ({
-          cle: p.cle,
-          diapo: diapoDe(p, brouillon),
-          valeurs: valeursDrapeaux(brouillon, session, synthese, p, refsPhotos),
-        }))
-        .filter(p => p.diapo))
-        .map(({ diapo, valeurs }) => ({ diapo, valeurs })),
-    }
+    const corps = corpsDuRapport({ pages, brouillon, session, synthese, refsPhotos })
     try {
-      const url = await rapportProduit(corps)
+      const url = await rapportProduit(corps, nomCompteRendu(brouillon, session))
       setFichier(url)
       telecharger(url)
       // Toutes les pages remplies, le compte rendu est deja a l'archive ;
       // on y date sa sortie. Sinon le PowerPoint n'est qu'une version de
       // travail, et la saisie reste en cours.
-      if (resteAFaire === 0) maj({ termineLe: new Date().toISOString() })
+      if (dateLaFin({ resteAFaire, auto })) maj({ termineLe: new Date().toISOString() })
       setEtat('fait')
     } catch (e) {
       console.error('Rapport non produit :', e)
@@ -478,11 +272,7 @@ export default function PhaseVerification({
   // (D9) : offertes une fois le compte rendu termine, lecteur compris.
   const [fiches, setFiches] = useState('repos')
   async function produireFiches() {
-    const code = brouillon.codeFormation || session?.codeFormation || ''
-    const lots = lotsDesFiches(pages, code, p => ({
-      diapo: diapoDe(p, brouillon),
-      valeurs: valeursDrapeaux(brouillon, session, synthese, p, refsPhotos),
-    }))
+    const lots = lotsDuRapport({ pages, brouillon, session, synthese, refsPhotos })
     if (!lots.length) return
     setFiches('production')
     try {
@@ -497,17 +287,34 @@ export default function PhaseVerification({
 
   const resteAFaire = pages.filter(p => etatPage(p, brouillon, session) === 'afaire').length
 
+  // Ouvert depuis la liste pour telecharger : le PowerPoint part de lui-meme,
+  // une seule fois, quand tout est la. La page fournit la version du serveur
+  // et la session (`telechargerDesQuePret`) ; reste que chaque photo ait son
+  // identifiant aupres du service, sans quoi elle sortirait vide.
+  const [auto, setAuto] = useState(false)
+  const autoTelecharge = useRef(false)
+  const photosPretes = photosTransmises(aTransmettre, refsPhotos)
+  useEffect(() => {
+    if (autoTelecharge.current || !telechargementAutoPret({
+      demande: telechargerDesQuePret, termine: Boolean(brouillon.termineLe), pages: pages.length, photosPretes,
+    })) return
+    autoTelecharge.current = true
+    onTelechargementAuto?.()
+    produire({ auto: true })
+  })
+
   // Apres le telechargement : ce qui s'est passe, ou est le fichier, et
-  // deux suites seulement — revenir a l'edition ou rentrer a l'accueil.
+  // deux suites seulement — revenir a l'edition ou a la liste.
   if (etat === 'fait') {
     const termine = resteAFaire === 0
     return (
       <div className="cr-panel cr-fin">
         <Consigne
-          faire={lecture ? 'Le compte rendu est téléchargé.'
+          faire={lecture || auto ? 'Le compte rendu est téléchargé.'
             : termine ? 'Votre compte rendu est terminé.' : 'Votre version de travail est téléchargée.'}
-          ensuite={lecture ? 'Vous le consultez en lecture : rien n’a été modifié.' : termine
-            ? 'Il est rangé dans « Mes comptes rendus » : vous pourrez le rouvrir et le modifier à tout moment.'
+          ensuite={lecture ? 'Vous le consultez en lecture : rien n’a été modifié.' : auto
+            ? 'Rien n’a été modifié : vous pouvez le rouvrir et le modifier à tout moment.' : termine
+            ? 'Il est rangé dans « Tous les comptes rendus » : vous pourrez le rouvrir et le modifier à tout moment.'
             : `${resteAFaire} page${resteAFaire > 1 ? 's restent' : ' reste'} à remplir : le compte rendu reste « en cours » tant que tout n’est pas rempli.`} />
 
         <p className="cr-fin-fichier">
@@ -541,7 +348,7 @@ export default function PhaseVerification({
           </button>
           <button type="button" className={`cr-btn ${termine ? 'cr-btn--primary' : 'cr-btn--ghost'}`}
             onClick={onTerminer}>
-            Retour à l’accueil
+            Retour à tous les comptes rendus
           </button>
         </div>
       </div>
@@ -640,7 +447,7 @@ export default function PhaseVerification({
             page={page}
             textes={brouillon.textes || {}}
             onTexte={majTexte}
-            objectifs={brouillon.objectifs ?? objectifsInitiaux(brouillon, page)}
+            objectifs={brouillon.objectifs ?? objectifsInitiaux(brouillon)}
             marquage={brouillon.marquageObjectifs}
             onObjectifs={v => maj({ objectifs: v })}
             onMarquage={v => maj({ marquageObjectifs: v })}
@@ -657,18 +464,7 @@ export default function PhaseVerification({
                 (String(p.id) === String(id) ? { ...p, photo } : p)),
             }))}
             redaction={redaction}
-            onProposer={async (pg, cle) => {
-              const k = `${pg.cle}.${cle}`
-              setRedigeant(k)
-              setPanne(false)
-              const texte = await proposerTexte(entreeMoteur(brouillon, session, k),
-                estCertification(brouillon) ? 'certification' : 'accueil')
-              setRedigeant(null)
-              if (!texte) { setPanne(true); return }
-              const textes = brouillon.textes || {}
-              setAvant(a => ({ ...a, [k]: textes[k] ?? '' }))
-              noterRediges(textes, { [k]: texte })
-            }}
+            onProposer={redaction.proposer}
             jours={brouillon.jours || {}}
             appelJours={appelJours}
             onJournee={(n, v) => maj({
@@ -722,7 +518,7 @@ export default function PhaseVerification({
             {!sous && (
             <button type="button"
               className={`cr-btn ${active < pages.length - 1 ? 'cr-btn--ghost' : 'cr-btn--primary'}`}
-              onClick={produire} disabled={etat === 'production'}>
+              onClick={() => produire()} disabled={etat === 'production'}>
               {etat === 'production' && <span className="cr-btn-roue" aria-hidden="true" />}
               {etat === 'production' ? 'Préparation du PowerPoint…' : libelleProduire}
             </button>
@@ -758,209 +554,6 @@ export default function PhaseVerification({
  *  precedentes, et les corriger a deux endroits ferait diverger le
  *  document de ses donnees.
  */
-/**
- * Les deux commentaires libres de la page des resultats.
- *
- * Le modele les pose sous chaque graphique de la diapositive 17 :
- * `Rectangle 21` sous le taux de progression, `Rectangle 30` sous le
- * taux d'acquisition. Les textes d'invite reprennent les tournures du
- * modele, que le formateur adapte.
- */
-const COMMENTAIRES_RESULTATS = [
-  {
-    cle: 'commentaireProgression',
-    titre: 'Remarque sur la progression',
-    exemple: 'Votre constat sur la progression du groupe',
-  },
-  {
-    cle: 'commentaireAcquisition',
-    titre: 'Remarque sur l’acquisition des compétences',
-    exemple: 'Votre constat sur les compétences acquises',
-  },
-]
-
-/**
- * Le moteur a-t-il de quoi rediger ?
- *
- * Il n'invente rien : chaque champ absent retire simplement le
- * mouvement de phrase qui en depend. Sans note, il ne resterait qu'une
- * formule d'accueil, et la proposition serait plus pauvre qu'une
- * saisie. On exige donc le score final et la progression.
- */
-/** Une seule epreuve de sortie saisie : « evaluation incomplete » (D7). */
-function incompleteSaisie(c) {
-  return !!c?.incomplet && (c.sortieTheorique != null || c.sortiePratique != null)
-}
-
-function chiffresSuffisants(calcul) {
-  // En certification, pas de progression : le resultat pratique en tient lieu.
-  return calcul?.scoreFinal != null && (calcul?.progression != null || calcul?.pratique != null)
-}
-
-/** `CODE_NOM_Prénom` : le nom de la fiche d'un stagiaire dans le .zip (D9). */
-export function nomDeFiche(code, p) {
-  return [code, (p?.nom || '').toUpperCase(), p?.prenom].map(x => (x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join('_')
-}
-
-/** Un lot par fiche de stagiaire : son nom et sa page, telle que l'apercu la montre. */
-export function lotsDesFiches(pages, code, pageVers) {
-  return pages
-    .filter(p => p.cle?.startsWith('fiche-') && p.participant)
-    .map(p => ({ nom: nomDeFiche(code, p.participant), pages: [pageVers(p)].filter(x => x.diapo) }))
-    .filter(l => l.pages.length)
-}
-
-/**
- * Les photos posees sur une page. Celles de la page des stagiaires ne
- * sont pas des photos de rubrique : les portraits des formateurs et la
- * photo de groupe comptent avec elles.
- */
-export function nombreDePhotos(page, b) {
-  const rubrique = page?.rubrique ? (b.photos?.[page.rubrique] || []).length : 0
-  if (page?.cle !== 'participants') return rubrique
-  return rubrique + (b.formateurs || []).filter(f => f.portrait).length + (b.photoGroupe ? 1 : 0)
-}
-
-/**
- * Ce qui manque a une page pour etre terminee, en mots ; vide si rien.
- *
- * La regle est stricte : une page est remplie quand tout ce que sa
- * diapositive affiche est renseigne — sinon le PowerPoint garderait le
- * drapeau ou l'emplacement photo du modele. Les pages qui ne se
- * remplissent pas (resultats, satisfaction, derniere page) sont
- * remplies d'office : leurs chiffres viennent de l'etape 2.
- */
-function manquesDe(page, b, session) {
-  const cle = page?.cle || ''
-  const t = b.textes || {}
-  const rempli = v => String(v ?? '').trim() !== ''
-  const lignes = v => (v || []).some(rempli)
-  const photos = rubrique => (b.photos?.[rubrique] || []).length > 0
-  const manques = []
-  const exiger = (ok, quoi) => { if (!ok) manques.push(quoi) }
-
-  if (cle === 'couverture') {
-    const champ = (k, defaut) => t[`couverture.${k}`] ?? defaut
-    exiger(rempli(champ('code', page.code)) || rempli(champ('intitule', page.intitule)), 'le titre')
-    exiger(rempli(champ('periode', page.periode)), 'les dates')
-    exiger(rempli(champ('lieu', page.lieu)), 'le lieu')
-  } else if (cle === 'objectifs') {
-    const objectifs = b.objectifs ?? objectifsInitiaux(b, page) ?? []
-    exiger(objectifs.some(o => rempli(o?.texte)), 'les objectifs')
-  } else if (cle === 'participants') {
-    // Le formateur et la photo de groupe ne sont pas des photos de
-    // rubrique : ils vivent dans `formateurs` et `photoGroupe`.
-    // Sans saisie, la page montre le formateur de la session.
-    const formateurs = (b.formateurs || formateursInitiaux(session)).filter(f => rempli(f.nom))
-    exiger(formateurs.length > 0, 'le formateur')
-    exiger(formateurs.every(f => f.portrait), 'le portrait du formateur')
-    exiger((b.participants || []).some(p => p.present !== false), 'les stagiaires')
-    exiger(!!b.photoGroupe, 'la photo de groupe')
-  } else if (cle.startsWith('jour-')) {
-    const j = b.jours?.[cle.slice(5)] || {}
-    exiger(lignes(j.thematiques), 'les thématiques')
-    exiger(lignes(j.forts), 'les points forts')
-    exiger(lignes(j.ameliorations), 'les points d’amélioration')
-    exiger(photos(cle), 'les photos')
-  } else if (cle === 'bilan' && formeBilan(t) === 'paragraphe') {
-    exiger(rempli(paragrapheBilan(t, page.blocs)), 'le bilan')
-  } else if (cle === 'bilan') {
-    const vides = (page.blocs || []).filter(r => !rempli(t[`bilan.${r.cle}`] ?? r.texte))
-    exiger(!vides.length, vides.map(r => r.titre.toLowerCase()).join(', '))
-  } else if (cle.startsWith('fiche-')) {
-    const c = page.calcul || {}
-    // Une seule epreuve de sortie suffit a remplir la fiche : le stagiaire
-    // qui n'a pas passe l'autre est « evaluation incomplete » (D7), et le
-    // compte rendu doit pouvoir se terminer quand meme.
-    exiger(estCertification(b) ? c.final != null
-      : c.scoreFinal != null || incompleteSaisie(c),
-      estCertification(b) ? 'les notes et l’e-learning (étape 4)' : 'les notes (étape 4)')
-    exiger(rempli(t[`${cle}.appreciation`]), 'l’appréciation')
-  }
-  return manques
-}
-
-/**
- * Le nombre de pages encore a remplir d'un compte rendu, hors de
- * l'ecran de saisie : les listes s'en servent pour ranger un compte
- * rendu termine (zero) dans l'archive. Meme composition, meme regle
- * que le sommaire.
- */
-export function pagesARemplir(b, session) {
-  return composerPages(b, session, {}).filter(p => manquesDe(p, b, session).length).length
-}
-
-/**
- * Les pages d'une etape (objectifs ou journees) sont toutes remplies :
- * le fil d'etapes ne coche que ce qui l'est, pas ce qui a ete atteint.
- */
-export function etapeRemplie(cle, b, session, synthese) {
-  const sous = SOUS_ENSEMBLES[cle]
-  if (!sous) return true
-  const force = { ...b, parties: { ...(b.parties || {}), [sous.partie]: true } }
-  const pages = composerPages(force, session, synthese || {}).filter(sous.garde)
-  return pages.length > 0 && pages.every(p => !manquesDe(p, force, session).length)
-}
-
-/** Ce qui reste a faire sur une page : `afaire`, ou `fait` quand rien ne manque (`manquesDe`). */
-function etatPage(page, b, session) {
-  return manquesDe(page, b, session).length ? 'afaire' : 'fait'
-}
-
-/** Ce que le formateur doit faire sur une page, en une phrase. */
-function consigneDe(page) {
-  const cle = page?.cle || ''
-  if (cle === 'couverture') return 'Vérifiez le titre, les dates et le lieu.'
-  if (cle === 'objectifs') return 'Écrivez les objectifs de la formation, un par ligne.'
-  if (cle === 'participants') return 'Vérifiez la liste et ajoutez la photo de groupe.'
-  if (cle.startsWith('jour-')) {
-    return `Écrivez ce que vous avez fait le jour ${cle.slice(5)}. Une idée par ligne.`
-  }
-  if (cle === 'resultats') return 'Relisez les chiffres, puis écrivez une remarque sous chaque tableau.'
-  if (cle === 'satisfaction') return 'Relisez l’avis des stagiaires. Rien d’autre à faire.'
-  if (cle === 'bilan') return 'Relisez le bilan de la session et modifiez-le si besoin.'
-  if (cle.startsWith('fiche-')) {
-    const prenom = page.participant?.prenom || 'ce stagiaire'
-    if (incompleteSaisie(page.calcul)) {
-      return `Il manque une épreuve de sortie à ${prenom} : son évaluation est incomplète, `
-        + 'sans note finale. Écrivez son appréciation.'
-    }
-    return page.calcul?.scoreFinal == null
-      ? `Saisissez d’abord les notes de ${prenom} (étape 4, « Les évaluations »).`
-      : `Relisez l’appréciation de ${prenom}. Modifiez-la si besoin.`
-  }
-  if (cle === 'cloture') return 'Rien à remplir sur cette page.'
-  return 'Vérifiez cette page.'
-}
-
-/**
- * Les pages regroupees par grande partie du document.
- *
- * Le rapport a ses diapositives de titre — « Detail journalier »,
- * « Resultat individuel » — qui ouvrent chaque partie. Le sommaire les
- * reprend comme jalons pour qu'on se repere autrement qu'en comptant.
- */
-function jalonner(pages) {
-  const partie = p => {
-    const cle = p.cle || ''
-    if (cle.startsWith('jour-')) return ['deroule', 'Les journées']
-    if (cle.startsWith('fiche-')) return ['fiches', 'Fiches des stagiaires']
-    if (cle === 'resultats' || cle === 'satisfaction' || cle === 'bilan') {
-      return ['bilan', 'Résultats et bilan']
-    }
-    if (cle === 'cloture') return ['cloture', 'Fin']
-    return ['ouverture', 'Présentation']
-  }
-  const sections = []
-  pages.forEach((page, index) => {
-    const [cle, titre] = partie(page)
-    const derniere = sections[sections.length - 1]
-    if (derniere && derniere.cle === cle) derniere.pages.push({ page, index })
-    else sections.push({ cle, titre, pages: [{ page, index }] })
-  })
-  return sections
-}
-
 function TableauxResultats({ tableaux, compact }) {
   if (!tableaux?.length) return null
   return (
@@ -1260,42 +853,7 @@ function FormulairePage({
           <div className="cr-edition-large cr-res-saisie">
             <TableauxResultats tableaux={page.tableaux} />
             <p className="cr-obj-aide">Calculé avec les notes que vous avez saisies.</p>
-            <div className="cr-res-commentaires">
-              {COMMENTAIRES_RESULTATS.map(c => {
-                const cle = `${page.cle}.${c.cle}`
-                const ch = redaction?.chiffres
-                const possible = c.cle === 'commentaireProgression'
-                  ? ch?.progression != null
-                  : ch?.scoreFinal != null && ch?.saisis > 0
-                const type = c.cle === 'commentaireProgression' ? 'progression' : 'acquisition'
-                return (
-                  <div key={c.cle} className="cr-res-commentaire">
-                    <div className="cr-redac-entete">
-                      <label className="cr-field-label" htmlFor={`cr-${c.cle}`}>{c.titre}</label>
-                      <BoutonsRedaction
-                        aTexte={!!valeur(c.cle, '').trim()}
-                        enCours={redaction?.redigeant === type}
-                        desactive={!possible}
-                        raison="Saisissez d’abord les notes (étape 4)"
-                        onRediger={() => redaction?.constat(c.cle)}
-                        peutAnnuler={cle in (redaction?.avant || {})}
-                        onAnnuler={() => redaction?.annuler(cle)} />
-                    </div>
-                    <textarea id={`cr-${c.cle}`} className="cr-textarea cr-res-texte"
-                      value={valeur(c.cle, '')}
-                      placeholder={redaction?.defauts?.[c.cle] || c.exemple}
-                      onChange={e => onTexte(cle, e.target.value)} />
-                    <AlertePerime cle={cle} redaction={redaction}
-                      onRediger={() => redaction?.constat(c.cle)} />
-                  </div>
-                )
-              })}
-              {redaction?.panne && (
-                <p className="cr-redac-panne">
-                  Le service de rédaction ne répond pas : écrivez la remarque, ou réessayez.
-                </p>
-              )}
-            </div>
+            <RemarquesResultats cle={page.cle} valeur={valeur} onTexte={onTexte} redaction={redaction} />
           </div>
         )}
       </div>
@@ -1542,283 +1100,6 @@ function Vignette({ disposition: d }) {
   )
 }
 
-/**
- * La fiche d'un candidat de certification (diapositive 26).
- *
- * Elle montre ce que la diapositive posera : les notes de chaque module,
- * l'e-learning et le resultat final. Seule l'appreciation s'ecrit ici ;
- * le reste vient de l'etape 2.
- */
-function ficheCertification(b, p) {
-  const c = calculerCertification(p, b.modules, seuilDe(b))
-  const pc = v => (v == null ? '—' : `${Math.round(v)} %`)
-  const e = c.elearning
-  return {
-    cle: `fiche-${p.id}`, titre: `${p.prenom} ${p.nom}`, type: 'texte',
-    participant: p, calcul: c,
-    titrePage: `RÉSULTAT INDIVIDUEL DE CERTIFICATION — ${p.prenom} ${p.nom}`.toUpperCase(),
-    sousTitre: `Pratique ${pc(c.pourcentage)}${c.pratique ? ` (${c.pratique})` : ''}`
-      + ` · e-learning ${statutElearning(c).toLowerCase()}`
-      + (c.final ? ` · ${c.final}` : ''),
-    blocs: [{ cle: 'appreciation', titre: 'Appréciation du formateur', texte: p.appreciation || '' }],
-    tableaux: [
-      {
-        titre: 'Modules pratiques',
-        lignes: [
-          ...(b.modules || []).map((m, i) => ({
-            libelle: libelleModule(m) || `Module ${i + 1}`,
-            valeur: c.notes[i] == null ? '—' : String(c.notes[i]),
-          })),
-          { libelle: 'Résultat de la session pratique', valeur: c.pratique || pc(c.pourcentage), total: true },
-        ],
-      },
-      {
-        titre: 'E-learning',
-        lignes: [
-          { libelle: 'Modules requis', valeur: e.requis ?? '—' },
-          { libelle: 'Modules validés', valeur: e.valides ?? '—' },
-          { libelle: 'Taux de participation', valeur: pc(e.taux) },
-          { libelle: 'Statut', valeur: statutElearning(c) },
-          { libelle: 'Résultat final', valeur: c.final || '—', total: true },
-        ],
-      },
-    ],
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Composition des pages depuis les donnees saisies.
-   ───────────────────────────────────────────────────────────── */
-function composerPages(b, session, s) {
-  const periode = periodeLongue(b.debut, b.fin)
-  const participants = (b.participants || []).filter(p => p.present !== false)
-  const pages = []
-  // Une certification garde les memes pages, sous son nom ; seules ses
-  // fiches different, et elle n'a pas de page de progression.
-  const certif = estCertification(b)
-  const quoi = certif ? 'CERTIFICATION' : 'FORMATION'
-
-  // La phase « structure » a dit ce que le document contient. Une
-  // partie ecartee ne doit pas reapparaitre ici : composer puis laisser
-  // retirer page a page reviendrait a ignorer ce choix.
-  const retenue = id => partieRetenue(b.parties, id)
-
-  if (retenue('couverture')) {
-    // La couverture du modele : mention centree, intitule, puis periode
-    // et lieu sur deux lignes, le tout au centre de la diapositive.
-    pages.push({
-      cle: 'couverture', titre: 'Page de garde', type: 'couverture',
-      mention: `COMPTE RENDU DE ${quoi}`,
-      titrePage: titreDeCouverture(b.codeFormation, b.intitule).toUpperCase(),
-      // Le titre de couverture assemble ces deux champs ; ils restent
-      // separes a la saisie, comme a l'etape 1.
-      code: b.codeFormation || '',
-      intitule: b.intitule || '',
-      // Le code est passe dans le titre : le sous-titre est libre.
-      sousTitre: '',
-      periode,
-      lieu: b.lieu || '',
-    })
-  }
-
-  // L'ordre du modele : la photo de groupe et les stagiaires (section 1)
-  // precedent les objectifs (section 2).
-  if (retenue('participants')) {
-    pages.push({
-      cle: 'participants', titre: 'Stagiaires', type: 'tableau',
-      titrePage: 'LES PARTICIPANTS',
-      rubrique: 'participants',
-      colonnes: ['Nom et prénom', 'Pays', 'Fonction'],
-      lignes: participants.map(p => [`${p.prenom} ${p.nom}`, p.pays, p.fonction]),
-    })
-  }
-
-  if (retenue('objectifs')) {
-    pages.push({
-      cle: 'objectifs', titre: 'Objectifs', type: 'texte',
-      titrePage: `OBJECTIFS DE LA ${quoi}`,
-      rubrique: 'objectifs',
-      blocs: [{
-        cle: 'objectifs',
-        titre: `À l’issue de la ${quoi.toLowerCase()}`,
-        texte: b.textes?.objectifs || '',
-      }],
-    })
-  }
-
-  const jours = session ? nombreDeJours(session) : 0
-  if (retenue('deroule')) {
-    for (let i = 1; i <= Math.max(jours, 1); i++) {
-      pages.push({
-        cle: `jour-${i}`, titre: `Jour ${i}`, type: 'photos',
-        titrePage: `${i}ᵉ JOUR DE ${quoi}`,
-        rubrique: `jour-${i}`,
-        sousTitre: '',
-      })
-    }
-  }
-
-  if (retenue('resultats')) {
-    // Le modele consacre deux diapositives distinctes aux resultats :
-    // la 17 pour la progression et l'acquisition, la 19 pour les taux
-    // de satisfaction. On compose donc deux pages, pas une.
-    // Les présents seuls, comme le rapport : un absent n'a rien évalué.
-    const reponsesPresents = satisfactionPresents(b)
-    const sat = syntheseSatisfaction(reponsesPresents)
-    // Les deux tableaux de la diapositive 17, lignes comprises : ils
-    // se lisent mieux ainsi que sous forme de compteurs isoles.
-    const pc = v => (v == null ? '—' : `${Math.round(v)} %`)
-    if (!certif) pages.push({
-      cle: 'resultats', titre: 'Résultats', type: 'chiffres',
-      titrePage: 'RÉSULTAT GLOBAL DE LA SESSION',
-      tableaux: [
-        {
-          titre: 'Taux de progression',
-          lignes: [
-            { libelle: 'Test théorique d’entrée', valeur: pc(s.entree) },
-            { libelle: 'Test théorique de sortie', valeur: pc(s.sortieTheorique) },
-            {
-              libelle: 'Taux de progression des stagiaires',
-              valeur: s.progression == null ? '—'
-                : `${s.progression > 0 ? '+' : ''}${Math.round(s.progression)} %`,
-              total: true,
-            },
-          ],
-        },
-        {
-          titre: 'Acquisition des compétences',
-          lignes: [
-            { libelle: 'Test théorique durant la formation', valeur: pc(s.sortieTheorique) },
-            { libelle: 'Test pratique durant la formation', valeur: pc(s.sortiePratique) },
-            {
-              libelle: 'Taux d’acquisition des compétences',
-              valeur: pc(s.scoreFinal), total: true,
-            },
-          ],
-        },
-      ],
-    })
-    // La satisfaction ne se saisit pas : elle sort des questionnaires
-    // de l'etape 2 et la diapositive n'a aucune zone libre.
-    const critere = (criteres, titre, total, valeur) => ({
-      titre,
-      lignes: [
-        ...detailParCritere(reponsesPresents, criteres).map(c => ({
-          libelle: c.libelle,
-          valeur: c.moyenne == null ? '—' : `${Math.round(c.moyenne)} %`,
-        })),
-        { libelle: total, valeur: afficherTaux(valeur), total: true },
-      ],
-    })
-    // Sans note sur la formation ni sur l'accueil, la page n'a rien à
-    // montrer : ni tableau, ni anneau. Avec une seule des deux, seul le
-    // tableau (et l'anneau) de celle-ci reste, comme dans le rapport.
-    const tableauxSatisfaction = [
-      sat.formation != null && critere(CRITERES_FORMATION, 'Qualité de la formation',
-        'Qualité de la formation', sat.formation),
-      sat.accueil != null && critere(CRITERES_ACCUEIL, 'Qualité de l’accueil',
-        'Qualité de l’accueil', sat.accueil),
-    ].filter(Boolean)
-    if (tableauxSatisfaction.length) pages.push({
-      cle: 'satisfaction', titre: 'Satisfaction', type: 'chiffres',
-      titrePage: 'RÉSULTAT GLOBAL DE LA SESSION',
-      sansCommentaires: true,
-      tableaux: tableauxSatisfaction,
-    })
-  }
-
-  if (retenue('bilan')) {
-    pages.push({
-      cle: 'bilan', titre: 'Bilan', type: 'texte',
-      titrePage: `BILAN DE LA ${quoi}`,
-      rubrique: 'bilan',
-      blocs: rubriquesBilan(b),
-    })
-  }
-
-  if (retenue('fiches')) {
-    const pourcent = v => (v == null ? '—' : `${Math.round(v)} %`)
-    const critere = (reponses, criteres, titre, total, valeur) => ({
-      titre,
-      lignes: [
-        // Sur la fiche, on reprend l'intitule exact du classeur de la
-        // diapositive 27 : c'est ce que le lecteur compare.
-        ...detailParCritere(reponses, criteres).map(cr => ({
-          libelle: cr.modele || cr.libelle,
-          valeur: cr.moyenne == null ? '—' : `${Math.round(cr.moyenne)} %`,
-        })),
-        { libelle: total, valeur: afficherTaux(valeur), total: true },
-      ],
-    })
-    if (certif) participants.forEach(p => pages.push(ficheCertification(b, p)))
-    else participants.forEach(p => {
-      const c = calculer(p, baremesDe(b), seuilDe(b))
-      // Les reponses du seul stagiaire : la fiche est la sienne.
-      const siennes = b.satisfaction?.[p.id] ? { [p.id]: b.satisfaction[p.id] } : {}
-      const satPropre = syntheseSatisfaction(siennes)
-      pages.push({
-        cle: `fiche-${p.id}`, titre: `${p.prenom} ${p.nom}`, type: 'texte',
-        // La fiche de formation accepte une photo du stagiaire.
-        participant: p, calcul: c, photo: true,
-        titrePage: `RÉSULTAT INDIVIDUEL — ${p.prenom} ${p.nom}`.toUpperCase(),
-        sousTitre: `${incompleteSaisie(c) ? 'Évaluation incomplète'
-          : `Score final ${afficher(c.scoreFinal)}`} · progression `
-          + afficherProgression(c.progression),
-        blocs: [{
-          cle: 'appreciation',
-          titre: 'Appréciation de la formation et de l’accueil',
-          texte: p.appreciation || '',
-        }],
-        tableaux: [
-          // Une note absente n'a ni tableau ni anneau dans le rapport :
-          // l'écran non plus.
-          ...(satPropre.formation != null ? [critere(siennes, CRITERES_FORMATION,
-            'Qualité de la formation', 'Qualité de la formation', satPropre.formation)] : []),
-          ...(satPropre.accueil != null ? [critere(siennes, CRITERES_ACCUEIL,
-            'Qualité de l’accueil', 'Qualité de l’accueil', satPropre.accueil)] : []),
-          {
-            titre: 'Acquisition des compétences',
-            lignes: [
-              { libelle: 'Test théorique durant la formation', valeur: pourcent(c.sortieTheorique) },
-              { libelle: 'Test pratique durant la formation', valeur: pourcent(c.sortiePratique) },
-              {
-                libelle: 'Niveau d’acquisition des compétences',
-                valeur: incompleteSaisie(c) ? 'Évaluation incomplète' : pourcent(c.scoreFinal),
-                total: true,
-              },
-            ],
-          },
-          {
-            titre: 'Taux de progression',
-            lignes: [
-              { libelle: 'Test théorique d’entrée', valeur: pourcent(c.entree) },
-              { libelle: 'Test théorique de sortie', valeur: pourcent(c.sortieTheorique) },
-              {
-                libelle: 'Taux de progression',
-                valeur: c.progression == null ? '—'
-                  : `${c.progression > 0 ? '+' : ''}${Math.round(c.progression)} %`,
-                total: true,
-              },
-            ],
-          },
-        ],
-      })
-    })
-  }
-
-  if (retenue('cloture')) {
-    pages.push({
-      cle: 'cloture', titre: 'Dernière page', type: 'couverture',
-      mention: 'MERCI DE VOTRE ATTENTION',
-      titrePage: '',
-      sousTitre: '',
-      periode: '',
-      lieu: '',
-    })
-  }
-
-  return pages
-}
 
 /**
  * Apres un compte rendu termine : garder, pour les prochains, le nom, la

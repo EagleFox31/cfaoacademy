@@ -1,5 +1,5 @@
 import { calculer, syntheseGroupe, seuilDe, baremesDe } from './baremeCfao'
-import { satisfactionStagiaire, detailParCritere, CRITERES_FORMATION, CRITERES_ACCUEIL }
+import { satisfactionStagiaire, detailParCritere, reponsesRetenues, CRITERES_FORMATION, CRITERES_ACCUEIL }
   from './satisfactionCfao'
 import { periodeLongue } from './compteRendu'
 import { estCertification } from './certification'
@@ -43,7 +43,7 @@ function lignesDesJours(b, rubrique) {
 /** La satisfaction des seuls presents : un absent n'a rien evalue. */
 export function satisfactionPresents(b) {
   const ids = new Set(presents(b).map(p => String(p.id)))
-  return Object.fromEntries(Object.entries(b?.satisfaction || {})
+  return Object.fromEntries(Object.entries(reponsesRetenues(b))
     .filter(([id]) => ids.has(String(id))))
 }
 
@@ -205,7 +205,8 @@ export function valeursClasseurs(b) {
 export function valeursClasseursStagiaire(b, id) {
   const p = (b?.participants || []).find(x => String(x.id) === String(id))
   if (!p) return valeursClasseurs(b)
-  const reponses = b?.satisfaction?.[p.id] ?? b?.satisfaction?.[String(p.id)]
+  const retenues = reponsesRetenues(b)
+  const reponses = retenues[p.id] ?? retenues[String(p.id)]
   return valeursClasseurs({
     ...b,
     participants: [{ ...p, present: true }],

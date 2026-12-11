@@ -12,6 +12,7 @@
  */
 import { adresse } from '../lib/adresse'
 import { sessionsDuFormateur } from './mock_sessions_formateur'
+import { surOubli } from '../utils/memoireVisite'
 
 const ETAT = adresse('/cr-donnees/referentiel/etat')
 const SESSIONS = adresse('/cr-donnees/sessions')
@@ -55,7 +56,7 @@ export class ErreurSessions extends Error {
   }
 }
 
-// Un appel identique deja parti n'est pas relance : l'accueil, la barre du
+// Un appel identique deja parti n'est pas relance : la liste, la barre du
 // haut et l'assistant demandent la meme liste au meme instant.
 const enVol = new Map()
 function unSeulAppel(url, produire) {
@@ -123,21 +124,52 @@ async function lireJson(url) {
  * quelques lignes). Une panne ou un refus du service (etat ou liste) leve
  * une `ErreurSessions` : on ne retombe pas sur les sessions d'essai.
  */
+// L'etat du referentiel (vide ou renseigne) ne change pas d'une page a
+// l'autre : retenu quelques minutes, il ne retarde plus chaque liste.
+// Une erreur n'est jamais retenue.
+const DUREE_ETAT = 5 * 60 * 1000
+let etatRetenu = null
+
+/** Oublie l'etat retenu (deconnexion, tests). */
+export function oublierEtat() { etatRetenu = null }
+
+async function etatDuReferentiel() {
+  if (etatRetenu && Date.now() - etatRetenu.le < DUREE_ETAT) return etatRetenu.etat
+  const etat = await chargerEtat()
+  etatRetenu = { etat, le: Date.now() }
+  return etat
+}
+
 export async function chargerSessions(filtres = {}, user = null) {
-  const source = choisirSource(await chargerEtat())
+  const source = choisirSource(await etatDuReferentiel())
   if (source === SOURCE_ESSAI) return { source, sessions: sessionsDuFormateur(user) }
   const url = adresseSessions(filtres)
   const corps = await unSeulAppel(url, () => lireJson(url))
   return { source, sessions: Array.isArray(corps?.sessions) ? corps.sessions : [] }
 }
 
+// La derniere lecture de chaque session : une page d'etape l'affiche tout
+// de suite, puis la relit. Oubliee a la deconnexion.
+const sessionsLues = new Map()
+surOubli(() => { sessionsLues.clear(); oublierEtat() })
+
+/** La session telle qu'elle a ete lue pour la derniere fois, ou `null`. */
+export function sessionConnue(id) {
+  return id == null ? null : sessionsLues.get(String(id)) ?? null
+}
+
 /** Une session du référentiel, par son identifiant ; `null` si elle n'existe pas. */
 export async function chargerSession(id) {
   const url = `${SESSIONS}/${encodeURIComponent(id)}`
   try {
-    return await unSeulAppel(url, () => lireJson(url))
+    const session = await unSeulAppel(url, () => lireJson(url))
+    if (session && typeof session === 'object') sessionsLues.set(String(id), session)
+    return session
   } catch (e) {
-    if (e?.statut === 404) return null
+    if (e?.statut === 404) {
+      sessionsLues.delete(String(id))
+      return null
+    }
     throw e
   }
 }
