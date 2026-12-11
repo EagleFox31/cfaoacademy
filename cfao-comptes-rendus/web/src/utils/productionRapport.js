@@ -40,6 +40,19 @@ export function corpsDuRapport({ pages, brouillon, session, synthese, refsPhotos
 }
 
 /**
+ * Le numero de page de chaque fiche de stagiaire dans le rapport telecharge
+ * (`{ idParticipant: n }`), intercalaires compris, comme `corpsDuRapport`.
+ */
+export function pagesDesFiches(pages, brouillon) {
+  const numeros = {}
+  avecIntercalaires(pages
+    .map(p => ({ cle: p.cle, diapo: diapoDe(p, brouillon) }))
+    .filter(p => p.diapo))
+    .forEach((p, i) => { if (p.cle?.startsWith('fiche-')) numeros[p.cle.slice(6)] = i + 1 })
+  return numeros
+}
+
+/**
  * Un simple lien : le navigateur ecrit le fichier sur le disque au fil
  * de l'eau. Le lire d'abord en memoire (blob) echouait sur les gros
  * rapports, pourtant bien produits.

@@ -297,6 +297,7 @@ export default function TrainerReportNew() {
                     brouillon={brouillon} maj={maj}
                     session={session} synthese={synthese}
                     onAppel={apresAppel}
+                    pageDemandee={params.get('page')}
                     telechargerDesQuePret={aTelecharger && ouvert && sessionChargee}
                     onTelechargementAuto={() => setATelecharger(false)}
                     onTerminer={() => naviguer(depuis.chemin)}

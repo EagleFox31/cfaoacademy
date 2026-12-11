@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import usePageEvaluation from '../hooks/usePageEvaluation'
 import useClasseursEvaluation from '../hooks/useClasseursEvaluation'
@@ -19,7 +19,9 @@ import MenuExcel from '../components/compte-rendu/MenuExcel'
 import SaisieCertification from '../components/compte-rendu/SaisieCertification'
 import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { estCertification } from '../utils/certification'
-import { versAvis } from '../utils/adressesModule'
+import { versAvis, versFicheDuRapport } from '../utils/adressesModule'
+import { composerPages } from '../utils/pagesRapport'
+import { pagesDesFiches } from '../utils/productionRapport'
 import {
   COLONNES_NOTES, baremesDe, calculer, horsBareme, nettoyerNote, seuilDe,
 } from '../utils/baremeCfao'
@@ -77,6 +79,9 @@ export default function EtapeNotes() {
   const seuil = seuilDe(b)
   const etat = etatNotes(b, synthese, certif)
   const avis = etatAvis(b)
+  // La page de chaque fiche dans le rapport, pour le lien « Fiche page N ».
+  const fiches = useMemo(() => (pret && session ? pagesDesFiches(composerPages(b, session, synthese || {}), b) : {}),
+    [pret, b, session, synthese])
   const { mode, choisir, saisir } = useModeBloc(etat.complet, lectureSeule)
   const majBrute = patch => { saisir(); pg.maj(patch) }
 
@@ -212,6 +217,12 @@ export default function EtapeNotes() {
               <tr key={p.id}>
                 <th scope="row">
                   <span className="crn-qui"><span className="cra-av" aria-hidden="true">{initialesDe(p)}</span>{nom}</span>
+                  {fiches[p.id] && (
+                    <Link className="crn-fiche" to={versFicheDuRapport(id, p.id)}
+                      aria-label={`Fiche de ${nom}, page ${fiches[p.id]} du rapport`}>
+                      Fiche page {fiches[p.id]} du rapport
+                    </Link>
+                  )}
                 </th>
                 {EPREUVES.map(e => {
                   const max = baremes[e.bareme]

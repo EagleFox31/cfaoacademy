@@ -52,7 +52,7 @@ const MAX_PHOTOS = 5
 
 
 export default function PhaseVerification({
-  brouillon, maj, session, synthese, onTerminer, seulement, onAppel, telechargerDesQuePret = false, onTelechargementAuto,
+  brouillon, maj, session, synthese, onTerminer, seulement, onAppel, pageDemandee, telechargerDesQuePret = false, onTelechargementAuto,
 }) {
   // L'appel de chaque journee, pour un compte rendu lie au referentiel :
   // la page `jour-N` porte l'appel du N-ieme jour d'appel de la session.
@@ -88,7 +88,8 @@ export default function PhaseVerification({
     return composerPages(force, session, synthese).filter(sous.garde)
   }, [brouillon, session, synthese, sous])
   const horsRapport = sous && !partieRetenue(brouillon.parties, sous.partie)
-  const [active, setActive] = useState(0)
+  // Ouverte sur une page demandee (lien « Fiche page N » des notes), sinon la premiere.
+  const [active, setActive] = useState(() => Math.max(0, pages.findIndex(p => p.cle === pageDemandee)))
   const [etat, setEtat] = useState('revue')
   // Deux modes plutot qu'une page a moitie editable : on remplit, ou
   // on regarde le resultat. Un texte cliquable dans un apercu ne dit

@@ -2,7 +2,7 @@ import { partieRetenue } from '../data/mock_sessions_formateur'
 import { calculer, afficher, afficherProgression, seuilDe, baremesDe } from './baremeCfao'
 import { periodeLongue, nombreDeJours, titreDeCouverture } from './compteRendu'
 import { syntheseSatisfaction, satisfactionStagiaire, afficherTaux, detailParCritere,
-  CRITERES_FORMATION, CRITERES_ACCUEIL } from './satisfactionCfao'
+  CRITERES_FORMATION, CRITERES_ACCUEIL, reponsesRetenues } from './satisfactionCfao'
 import { objectifsInitiaux } from './etapeObjectifs'
 import { participantPourMoteur } from './redaction'
 import { satisfactionPresents, donneesSession, formeBilan, paragrapheBilan, rubriquesBilan } from './remarquesSession'
@@ -29,7 +29,7 @@ export function entreeMoteur(b, session, cle) {
     const p = (b.participants || []).find(x => String(x.id) === fiche[1])
     if (!p) return null
     if (certif) return candidatPourMoteur(p, b)
-    const propre = satisfactionStagiaire(b.satisfaction?.[p.id] || {})
+    const propre = satisfactionStagiaire(reponsesRetenues(b)[p.id] || {})
     return participantPourMoteur(p, calculer(p, baremesDe(b), seuilDe(b)), propre?.formation, propre?.accueil, seuilDe(b))
   }
   const d = certif ? donneesCertification(b, session) : donneesSession(b, session)
@@ -446,7 +446,8 @@ export function composerPages(b, session, s) {
     else participants.forEach(p => {
       const c = calculer(p, baremesDe(b), seuilDe(b))
       // Les reponses du seul stagiaire : la fiche est la sienne.
-      const siennes = b.satisfaction?.[p.id] ? { [p.id]: b.satisfaction[p.id] } : {}
+      const retenues = reponsesRetenues(b)
+      const siennes = retenues[p.id] ? { [p.id]: retenues[p.id] } : {}
       const satPropre = syntheseSatisfaction(siennes)
       pages.push({
         cle: `fiche-${p.id}`, titre: `${p.prenom} ${p.nom}`, type: 'texte',

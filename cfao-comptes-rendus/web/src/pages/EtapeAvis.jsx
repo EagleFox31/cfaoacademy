@@ -29,6 +29,27 @@ const ETAT_RAIL = { saisi: 'saisi', entame: 'commencé', vide: 'pas commencé' }
 const tonJauge = v => (v == null ? '' : v >= 75 ? 'ok' : v >= 50 ? 'moyen' : v >= 25 ? 'peu' : 'ko')
 
 /**
+ * L'interrupteur du bloc « Sur l'accueil », pour toute la session (v115) :
+ * desactive, le bloc disparait de la page, du taux et du rapport ; les
+ * reponses deja saisies sont gardees et reviennent a la reactivation.
+ */
+export function InterrupteurAccueil({ actif, onBasculer }) {
+  return (
+    <div className="crv-inter">
+      <button type="button" role="switch" aria-checked={actif} className="crv-inter-b"
+        aria-describedby="crv-inter-aide" onClick={() => onBasculer(!actif)}>
+        <span className="crv-inter-piste" aria-hidden="true"><span className="crv-inter-pastille" /></span>
+        <span className="crv-inter-l">Sur l’accueil</span>
+      </button>
+      <small id="crv-inter-aide" className="crv-inter-aide">
+        {actif ? 'Activé : il compte dans la satisfaction et figure dans le rapport.'
+          : 'Désactivé, il n’apparaît pas dans le rapport.'}
+      </small>
+    </div>
+  )
+}
+
+/**
  * Un questionnaire (« Sur la formation » ou « Sur l'accueil ») d'un
  * stagiaire : une ligne par critere, une mention par colonne, « × » pour
  * effacer une reponse, la satisfaction en pied.
@@ -230,8 +251,9 @@ export default function EtapeAvis() {
                       { libelle: 'Questionnaires', valeur: `${avis.saisis}/${avis.effectif}`, ton: 'ok' },
                       { libelle: 'Satisfaction formation', valeur: pourcent(avis.formation),
                         ton: avis.formation == null ? 'nul' : avis.formation >= 75 ? 'ok' : 'cours' },
-                      { libelle: 'Satisfaction accueil', valeur: pourcent(avis.accueil),
-                        ton: avis.accueil == null ? 'nul' : avis.accueil >= 75 ? 'ok' : 'cours' },
+                      // Accueil desactive : ni bloc, ni taux.
+                      ...(b.sansAccueil ? [] : [{ libelle: 'Satisfaction accueil', valeur: pourcent(avis.accueil),
+                        ton: avis.accueil == null ? 'nul' : avis.accueil >= 75 ? 'ok' : 'cours' }]),
                     ]} />
                   )}
                 </div>
@@ -269,8 +291,14 @@ export default function EtapeAvis() {
                       </legend>
                       <Questionnaire cle="formation" titre="Sur la formation" criteres={CRITERES_FORMATION}
                         reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} />
-                      <Questionnaire cle="accueil" titre="Sur l’accueil" criteres={CRITERES_ACCUEIL}
-                        reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} facultatif />
+                      <InterrupteurAccueil actif={!b.sansAccueil} onBasculer={actif => {
+                        saisir()
+                        pg.maj({ sansAccueil: !actif })
+                      }} />
+                      {!b.sansAccueil && (
+                        <Questionnaire cle="accueil" titre="Sur l’accueil" criteres={CRITERES_ACCUEIL}
+                          reponses={reponses} p={courant} repondre={repondre} lecture={!saisie} facultatif />
+                      )}
                     </fieldset>
                     {saisie && (
                       <div className="cra-pied crv-pied">

@@ -31,7 +31,15 @@ export function versAssistant(id, recherche = '') {
   if (etape >= 1 && etape <= ETAPES.length) p.set('etape', String(etape))
   else if (telecharger) p.set('etape', String(ETAPES.length))
   if (telecharger) p.set('telecharger', '1')
+  // L'etape 5 peut s'ouvrir sur une page donnee (`fiche-<id>`, …).
+  const page = entree.get('page')
+  if (p.get('etape') === String(ETAPES.length) && page && /^[\w-]+$/.test(page)) p.set('page', page)
   return `/portail/compte-rendu/nouveau?${p}`
+}
+
+/** La fiche d'un stagiaire dans le rapport (etape 5, ouverte sur sa page). */
+export function versFicheDuRapport(id, idParticipant) {
+  return versAssistant(id, `?etape=${ETAPES.length}&page=fiche-${idParticipant}`)
 }
 
 /** Les pages d'etape deja refaites ; les autres passent par l'assistant. */

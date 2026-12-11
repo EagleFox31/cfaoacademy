@@ -3,7 +3,7 @@
  * (`/compte-rendu/:id/notes`) et « L'avis des stagiaires » (`/avis`).
  * Aucun classement : des effectifs et des moyennes de groupe seulement.
  */
-import { CRITERES_ACCUEIL, CRITERES_FORMATION, syntheseSatisfaction } from './satisfactionCfao'
+import { CRITERES_ACCUEIL, CRITERES_FORMATION, reponsesRetenues, syntheseSatisfaction } from './satisfactionCfao'
 import { COLONNES_NOTES, convertirNote } from './baremeCfao'
 
 /** Les stagiaires presents : les seuls notes et interroges. */
@@ -130,8 +130,10 @@ export function etatAvis(b) {
   const etats = presents.map(p => etatQuestionnaire(toutes[p.id]))
   const saisis = etats.filter(e => e === 'saisi').length
   // Les absents ne comptent pas dans la satisfaction du groupe.
+  // Accueil desactive : ses reponses ne comptent pas dans son taux.
+  const retenues = reponsesRetenues(b)
   const s = syntheseSatisfaction(Object.fromEntries(presents
-    .filter(p => toutes[p.id]).map(p => [p.id, toutes[p.id]])))
+    .filter(p => retenues[p.id]).map(p => [p.id, retenues[p.id]])))
   return {
     saisis,
     effectif: presents.length,
