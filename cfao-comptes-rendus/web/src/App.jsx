@@ -1,37 +1,45 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 
 import AnnonceMaintenance from './components/AnnonceMaintenance'
+import AnnonceChargement from './components/cr/AnnonceChargement'
 import AppShell from './components/AppShell'
 import { AuthProvider, useAuth } from './lib/auth'
 import Accueil from './pages/Accueil'
 import ListeComptesRendus from './pages/ListeComptesRendus'
 import Connexion from './pages/Connexion'
-import JournalErreurs from './pages/JournalErreurs'
-import Administration from './pages/Administration'
 import TrainerReportNew from './pages/TrainerReportNew'
 import CompteRendu from './pages/CompteRendu'
-import EtapeFormation from './pages/EtapeFormation'
-import EtapeObjectifs from './pages/EtapeObjectifs'
-import EtapeJour from './pages/EtapeJour'
-import EtapeNotes from './pages/EtapeNotes'
-import EtapeAvis from './pages/EtapeAvis'
 import { LISTE, REDIRECTIONS, versAssistant, versEtape, versJourDAppel, versPageCompteRendu } from './utils/adressesModule'
 import { lireJours } from './utils/appelQuotidien'
+import { aLaDemande, prechargerEtapesAuRepos } from './utils/pagesALaDemande'
+
+const JournalErreurs = aLaDemande('JournalErreurs')
+const Administration = aLaDemande('Administration')
+const EtapeFormation = aLaDemande('EtapeFormation')
+const EtapeObjectifs = aLaDemande('EtapeObjectifs')
+const EtapeJour = aLaDemande('EtapeJour')
+const EtapeNotes = aLaDemande('EtapeNotes')
+const EtapeAvis = aLaDemande('EtapeAvis')
+
+/** Pendant l'ouverture d'une page chargee a la demande : rien a l'ecran, une annonce au lecteur d'ecran. */
+const OUVERTURE = <AnnonceChargement enCours texte="Ouverture de la page…" />
 
 /** Tout sauf la connexion demande un compte ouvert ; on y revient ensuite. */
 function Protege({ avecBarre = true }) {
   const { user } = useAuth()
   const lieu = useLocation()
+  // Les etapes se chargent pendant que le formateur lit la page ouverte.
+  useEffect(() => (user ? prechargerEtapesAuRepos() : undefined), [user])
   if (!user) {
     const retour = `${lieu.pathname}${lieu.search}${lieu.hash}`
     return <Navigate to="/connexion" replace state={{ retour }} />
   }
   // La liste porte sa propre barre (cadre du module), comme l'accueil formateur du portail.
-  if (!avecBarre) return <Outlet />
+  if (!avecBarre) return <Suspense fallback={OUVERTURE}><Outlet /></Suspense>
   return (
     <AppShell>
-      <Outlet />
+      <Suspense fallback={OUVERTURE}><Outlet /></Suspense>
     </AppShell>
   )
 }

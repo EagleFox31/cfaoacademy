@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { adresse } from '../../lib/adresse'
 import { LIBELLES_ROLES, administre, rolesDe } from '../../utils/roles'
 import { scrollToPortalSection } from '../../utils/portalScroll.js'
+import { surApproche } from '../../utils/pagesALaDemande'
 import {
   IconeBouee, IconeToque, IconeChevron, IconeEtoile, IconePressepapiers, IconeSortie,
   IconeTableauDeBord, IconeEngrenage,
@@ -134,6 +135,7 @@ function UserMenu({ user, onLogout }) {
                 <Link
                   to="/portail/administration"
                   className="nav-user-dropdown-item"
+                  {...surApproche('Administration')}
                   onClick={() => setOpen(false)}
                 >
                   <IconeEngrenage size={16} className="nav-user-dropdown-item-icon" />
@@ -145,6 +147,7 @@ function UserMenu({ user, onLogout }) {
                 <Link
                   to="/portail/journal-erreurs"
                   className="nav-user-dropdown-item"
+                  {...surApproche('JournalErreurs')}
                   onClick={() => setOpen(false)}
                 >
                   <IconeBouee size={16} className="nav-user-dropdown-item-icon" />
@@ -410,12 +413,12 @@ export default function Nav() {
                 </a>
               )}
               {administre(user) && (
-                <Link to="/portail/administration" className="nav-mobile-foot-link" onClick={closeMenu}>
+                <Link to="/portail/administration" className="nav-mobile-foot-link" onClick={closeMenu} {...surApproche('Administration')}>
                   Administration
                 </Link>
               )}
               {rolesDe(user).includes('superadmin') && (
-                <Link to="/portail/journal-erreurs" className="nav-mobile-foot-link" onClick={closeMenu}>
+                <Link to="/portail/journal-erreurs" className="nav-mobile-foot-link" onClick={closeMenu} {...surApproche('JournalErreurs')}>
                   Journal des erreurs
                 </Link>
               )}

@@ -92,6 +92,9 @@ Chaque lot : tests (vitest, pytest pour C3), build, mesure avant/après avec le 
 | Lot | Avant | Après |
 |---|---|---|
 | C1 | Liste, rechargement : contenu 0,90 s ; en revenant de l'accueil 0,54 s | 0,21 s ; 0,14 s (lignes visibles dès le titre, sans roue) |
+| C2 | Pages d'un compte rendu : session et journées relues à chaque étape | contenu 0,15–0,21 s d'une étape à l'autre, rechargement 0,12–0,15 s |
+| C3 | Contrôles Cerbos de la liste : 35 ms (une demande par action, connexion refaite à chaque appel) | 18 ms (une demande, connexion gardée) |
+| C4 | JS principal 665 Ko (toutes les pages) | 552 Ko (175 Ko compressé) ; étapes, administration et journal en fichiers séparés (4 à 36 Ko), préchargés : navigation entre étapes toujours 0,2 s |
 
 ## Points à trancher
 Aucun point produit : tout ce qui précède est technique et décidé ici. Seul effet visible : la roue
