@@ -53,8 +53,9 @@ function AnnonceSelonRole() {
 
 /**
  * L'assistant ouvert sur une session sans etape demandee (ancien lien,
- * favori) : la page du compte rendu le remplace. Avec `?etape=N` ou
- * `?telecharger=1`, l'assistant reste servi (pont des pages du module).
+ * favori) : la page du compte rendu le remplace ; avec `?telecharger=1`, la
+ * page « Le rapport ». Avec `?etape=N`, l'assistant reste servi (pont des
+ * pages du module).
  */
 export function AssistantOuPage() {
   const lieu = useLocation()
@@ -64,22 +65,23 @@ export function AssistantOuPage() {
 
 /**
  * `/compte-rendu/:id` : la page du compte rendu. Avec `?etape=4`, la page
- * des notes ; `?etape=5`, la page « Le rapport » (ouverte sur `page`) ; avec
- * une autre etape ou `?telecharger=1` (actions de la liste, anciens liens),
- * le pont vers l'assistant.
+ * des notes ; `?etape=5`, la page « Le rapport » (ouverte sur `page`) ;
+ * `?telecharger=1` (anciens liens), la page « Le rapport », qui telecharge ;
+ * avec une autre etape, le pont vers l'assistant.
  */
 export function PontCompteRendu() {
   const { id } = useParams()
   const lieu = useLocation()
   const p = new URLSearchParams(lieu.search)
-  if (!p.has('etape') && p.get('telecharger') !== '1') return <CompteRendu />
-  // Les etapes 4 et 5 ont leur page ; les etapes 1 a 3 et le telechargement passent par l'assistant.
+  const telecharger = p.get('telecharger') === '1'
+  if (!p.has('etape') && !telecharger) return <CompteRendu />
+  // Les etapes 4 et 5 et le telechargement ont leur page ; les etapes 1 a 3 passent par l'assistant.
   const etape = Number.parseInt(p.get('etape'), 10)
-  if (p.get('telecharger') !== '1' && etape === 4) {
+  if (!telecharger && etape === 4) {
     return <Navigate to={versEtape(id, 4)} replace state={lieu.state} />
   }
-  if (p.get('telecharger') !== '1' && etape === 5) {
-    return <Navigate to={versRapport(id, p.get('page'))} replace state={lieu.state} />
+  if (telecharger || etape === 5) {
+    return <Navigate to={versRapport(id, p.get('page'), { telecharger })} replace state={lieu.state} />
   }
   return <Navigate to={versAssistant(id, lieu.search)} replace state={lieu.state} />
 }

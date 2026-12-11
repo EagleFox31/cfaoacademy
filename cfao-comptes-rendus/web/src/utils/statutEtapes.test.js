@@ -62,3 +62,13 @@ describe('statut des étapes', () => {
     expect(e[4]).toMatchObject({ libelle: 'Pas encore disponible', disponible: false })
   })
 })
+
+describe('statutEtapes : termine fourni par l\'appelant', () => {
+  it('un compte rendu termine (compteRenduTermine) a ses cinq etapes faites', () => {
+    expect(statutEtapes({ parcours: 2 }, { termine: true }).map(e => e.statut)).toEqual(['fait', 'fait', 'fait', 'fait', 'fait'])
+    expect(limiteDe({ parcours: 2 }, () => false, true)).toBe(4)
+  })
+  it('termine: false l\'emporte sur une marque de resume', () => {
+    expect(statutEtapes({ termine: true }, { termine: false }).some(e => e.statut !== 'fait')).toBe(true)
+  })
+})

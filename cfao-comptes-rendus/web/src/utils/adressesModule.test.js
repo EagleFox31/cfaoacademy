@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
-import { REDIRECTIONS, clicSimple, versAssistant, versAvis, versEtape, versJourDAppel, versPageCompteRendu } from './adressesModule'
+import { REDIRECTIONS, clicSimple, versAssistant, versAvis, versEtape, versJourDAppel, versPageCompteRendu, versRapport } from './adressesModule'
 import { lireEtat } from './listeComptesRendus'
 
 describe('anciennes adresses', () => {
@@ -38,7 +38,8 @@ describe('versPageCompteRendu', () => {
   })
   it('laisse l assistant avec une etape, un telechargement ou sans session', () => {
     expect(versPageCompteRendu('?session=1&etape=3')).toBeNull()
-    expect(versPageCompteRendu('?session=1&telecharger=1')).toBeNull()
+    expect(versPageCompteRendu('?session=1&telecharger=1')).toBe('/compte-rendu/1/rapport?telecharger=1')
+    expect(versPageCompteRendu('?session=1&etape=3&telecharger=1')).toBe('/compte-rendu/1/rapport?telecharger=1')
     expect(versPageCompteRendu('')).toBeNull()
   })
 })
@@ -82,5 +83,15 @@ describe('ancienne page d appel → page du jour', () => {
     expect(versJourDAppel('42', 'demain', undefined)).toBe('/compte-rendu/42')
     expect(versJourDAppel('42', '2026-11-24', null)).toBe('/compte-rendu/42')
     expect(versJourDAppel('42', '2026-11-24', [])).toBe('/compte-rendu/42')
+  })
+})
+
+describe('versRapport', () => {
+  it('ouvre sur une page sure et demande le telechargement', () => {
+    expect(versRapport('42')).toBe('/compte-rendu/42/rapport')
+    expect(versRapport('42', 'fiche-a')).toBe('/compte-rendu/42/rapport?page=fiche-a')
+    expect(versRapport('42', 'x<y')).toBe('/compte-rendu/42/rapport')
+    expect(versRapport('42', null, { telecharger: true })).toBe('/compte-rendu/42/rapport?telecharger=1')
+    expect(versRapport('42', 'fiche-a', { telecharger: true })).toBe('/compte-rendu/42/rapport?page=fiche-a&telecharger=1')
   })
 })

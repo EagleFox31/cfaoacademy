@@ -355,6 +355,14 @@ html:has(.crm), html:has(.crm) body { overscroll-behavior-y: none; }
   border-radius: 6px 6px 6px 6px / 14px 14px 6px 6px;
 }
 
+.crm-telecharger[aria-disabled] { cursor: progress; }
+.crm-roue {
+  width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; animation: crm-roue .8s linear infinite;
+}
+@keyframes crm-roue { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .crm-roue { animation: none; border-right-color: currentColor; opacity: .55; } }
+
 .crm-avancement { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .crm-pastilles { display: flex; gap: 3px; }
 .crm-pastilles span { width: 16px; height: 6px; border-radius: 3px; background: var(--rule); }

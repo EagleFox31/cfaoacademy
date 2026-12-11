@@ -1,5 +1,6 @@
 import { adresse } from '../lib/adresse'
 import { avecIntercalaires, diapoDe, valeursDrapeaux } from './diapositives'
+import { lotsDesFiches } from './pagesRapport'
 
 /**
  * La production du PowerPoint (etape 5), partagee par la page « Le rapport »,
@@ -37,6 +38,18 @@ export function corpsDuRapport({ pages, brouillon, session, synthese, refsPhotos
       .filter(p => p.diapo))
       .map(({ diapo, valeurs }) => ({ diapo, valeurs })),
   }
+}
+
+/**
+ * Les fiches individuelles (D9) : un lot par stagiaire, sa page telle que
+ * l'apercu la montre, nomme `CODE_NOM_Prenom`. Vide sans fiche a produire.
+ */
+export function lotsDuRapport({ pages, brouillon, session, synthese, refsPhotos }) {
+  const code = brouillon.codeFormation || session?.codeFormation || ''
+  return lotsDesFiches(pages, code, p => ({
+    diapo: diapoDe(p, brouillon),
+    valeurs: valeursDrapeaux(brouillon, session, synthese, p, refsPhotos),
+  }))
 }
 
 /**

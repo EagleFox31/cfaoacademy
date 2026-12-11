@@ -24,22 +24,25 @@ export const LIBELLES_ETAPE = {
   indisponible: 'Pas encore disponible',
 }
 
-function etapesFaites(b, remplie) {
-  if (b?.termine) return ETAPES.map(() => true)
+// `termine` : `compteRenduTermine` (date de fin et aucune page a remplir),
+// fourni par l'appelant qui connait la session ; a defaut, la marque `termine`
+// d'un resume de la liste.
+function etapesFaites(b, remplie, termine = b?.termine) {
+  if (termine) return ETAPES.map(() => true)
   const atteinte = atteinteDe(b)
   const commence = Boolean(b?.modifieLe)
   return ETAPES.map((e, i) => e.cle !== 'rapport' && (i < atteinte || commence) && !!remplie(e.cle))
 }
 
 /** L'index de la derniere etape disponible (0 a 4). */
-export function limiteDe(b, remplie = () => false) {
-  const premiereOuverte = etapesFaites(b, remplie).indexOf(false)
+export function limiteDe(b, remplie = () => false, termine = b?.termine) {
+  const premiereOuverte = etapesFaites(b, remplie, termine).indexOf(false)
   return Math.max(atteinteDe(b), premiereOuverte === -1 ? ETAPES.length - 1 : premiereOuverte)
 }
 
-export function statutEtapes(b, { remplie = () => false, entamee = () => false } = {}) {
-  const fait = etapesFaites(b, remplie)
-  const limite = limiteDe(b, remplie)
+export function statutEtapes(b, { remplie = () => false, entamee = () => false, termine = b?.termine } = {}) {
+  const fait = etapesFaites(b, remplie, termine)
+  const limite = limiteDe(b, remplie, termine)
   return ETAPES.map((e, i) => {
     let statut
     if (fait[i]) statut = 'fait'

@@ -127,6 +127,30 @@ le corps de `PhaseVerification`. Les éditeurs `EditeurParticipants`, `EditeurJo
 - Hors R5c : la première rédaction automatique de l'assistant (reste à l'assistant) ; confirmation à la fermeture
   d'un formulaire modifié (R5f, `Confirmer`).
 
+### R5d — choix d'implémentation (terminer, télécharger)
+
+- Existant après R5c : le pied de « Le rapport » a déjà « Marquer comme terminé » (date `termineLe`, focus passé à
+  « Télécharger ») et « Télécharger le PowerPoint » (ne date rien). Restent à l'assistant : les fiches individuelles
+  (.zip, D9) et le téléchargement lancé depuis la liste (`?telecharger=1` → assistant, étape 5, production auto).
+- v115 : le pied du rapport n'a que les deux boutons ; la liste a, par ligne terminée, « Télécharger le PowerPoint
+  de CODE ». Les fiches (.zip) n'y figurent pas : elles restent une ligne discrète sous le pied, montrée seulement
+  quand le compte rendu est terminé et a des fiches (D9, lecteur compris), même libellé que l'assistant.
+- Liste (P1 = a) : le clic prépare le PowerPoint sans quitter la liste. Une fonction `preparerDepuisLaListe` lit le
+  compte rendu (serveur, sinon cette copie), sa session (liste du formateur, sinon service), recalcule synthèse,
+  pages et corps comme la page (mêmes fonctions extraites : `sessionDuRapport`, `syntheseDu`, `photosATransmettre`,
+  `corpsDuRapport`) ; les photos n'y sont prises que par leur identifiant serveur (`ref`). Bouton de la ligne :
+  roue et « Préparation… » (`aria-busy`), une annonce `role="status"` sous le tableau à la fin ou en cas d'échec du
+  service. Repli (b) : compte rendu introuvable, non terminé ou photo sans identifiant serveur → la page
+  « Le rapport » avec `?telecharger=1`, qui lance le téléchargement une fois prête (photos envoyées), puis retire
+  le paramètre de l'adresse.
+- Adresses : `?telecharger=1` (liste, anciens liens, assistant) mène désormais à `/compte-rendu/:id/rapport?telecharger=1`,
+  plus à l'assistant. Le téléchargement automatique de l'assistant devient sans usage (retiré en R5g).
+- Le téléchargement, d'où qu'il parte, n'écrit rien dans le compte rendu (ni `termineLe`, ni autre champ).
+- `statutEtapes` lisait `b.termine` (champ des lignes de liste, absent du brouillon) : il lit `compteRenduTermine`.
+- Critères : liste → fichier téléchargé, l'adresse ne change pas, le compte rendu inchangé (même `modifieLe`) ;
+  repli → page « Le rapport », un seul téléchargement ; fiches .zip depuis la page ; tests des fonctions pures
+  (session, synthèse, photos, repli, adresses) ; Playwright sur le compte rendu démo.
+
 ## 6. Impacts
 
 - **Données** : aucune migration. Nouveau drapeau du brouillon `accueil: false` (absent = actif, rétrocompatible).

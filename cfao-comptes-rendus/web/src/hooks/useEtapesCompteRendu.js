@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { etapeRemplie } from '../utils/pagesRapport'
+import { compteRenduTermine, etapeRemplie } from '../utils/pagesRapport'
 import { journeesDe, resumeObjectifs } from '../utils/pageCompteRendu'
 import { limiteDe, statutEtapes } from '../utils/statutEtapes'
 
@@ -16,13 +16,14 @@ export default function useEtapesCompteRendu(b, session, synthese, joursAppel = 
   const remplie = useCallback(cle => (cle === 'session' ? Boolean(session?.moduleFormation && b.participants?.length)
     : cle === 'resultats' ? !!synthese.complet
       : etapeRemplie(cle, b, session, synthese)), [b, session, synthese])
+  const termine = useMemo(() => compteRenduTermine(b, session), [b, session])
   const etapes = useMemo(() => statutEtapes(b, {
-    remplie,
+    remplie, termine,
     entamee: cle => (cle === 'session' ? commence
       : cle === 'objectifs' ? !!resumeObjectifs(b)
         : cle === 'journees' ? jours.some(j => j.statut !== 'a-faire')
           : cle === 'resultats' ? synthese.saisis > 0 : false),
-  }), [b, synthese, jours, commence, remplie])
-  const limite = useMemo(() => limiteDe(b, remplie), [b, remplie])
+  }), [b, synthese, jours, commence, remplie, termine])
+  const limite = useMemo(() => limiteDe(b, remplie, termine), [b, remplie, termine])
   return { etapes, jours, commence, limite }
 }

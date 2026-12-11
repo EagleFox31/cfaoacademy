@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { chargerSession, sessionConnue, trouverSession } from '../data/sessionsReferentiel'
 import { dejaAffiche } from '../utils/ouvertureCompteRendu'
-import { syntheseGroupe, seuilDe, baremesDe } from '../utils/baremeCfao'
-import { estCertification, syntheseCertification } from '../utils/certification'
+import { estCertification } from '../utils/certification'
 import {
   adopter, adopterAdoption, enConsultation, enregistrer, garder, inchangeDepuis, recuperer, recupererDuServeur,
   surveillerAdoption, surveillerConnexion, surveiller, surveillerRefus, surveillerReprise, surveillerVerrou,
@@ -11,7 +10,7 @@ import {
   noterSaisie, prendre, repriseEnCours, reprendreMaintenant, suivreVerrou,
 } from '../utils/verrouCompteRendu'
 import {
-  brouillonVide, depuisSession, estSessionReferentiel, identiteVerrouillee, sessionDepuisBrouillon,
+  brouillonVide, depuisSession, estSessionReferentiel, identiteVerrouillee, sessionDuRapport, syntheseDu,
 } from '../utils/brouillonSession'
 import { enLectureSeule } from '../components/compte-rendu/lectureSeule'
 import { lecteurSeulement } from '../utils/roles'
@@ -325,12 +324,9 @@ export default function useCompteRendu({
   // PowerPoint peut en reprendre le code et le formateur.
   const sessionChargee = brouillon.manuel || !lieeAuReferentiel || dansLaListe
     || apiLue?.id === brouillon.sessionId
-  const session = useMemo(() => {
-    if (brouillon.manuel) return sessionDepuisBrouillon(brouillon)
-    const connue = sessions.find(s => s.id === brouillon.sessionId)
-      || (apiLue?.id === brouillon.sessionId ? apiLue : null)
-    return lieeAuReferentiel ? sessionDepuisBrouillon(brouillon, connue) : connue || null
-  }, [brouillon, sessions, apiLue, lieeAuReferentiel])
+  const session = useMemo(() => sessionDuRapport(brouillon, brouillon.manuel ? null
+    : sessions.find(s => s.id === brouillon.sessionId) || (apiLue?.id === brouillon.sessionId ? apiLue : null)),
+  [brouillon, sessions, apiLue])
 
   // L'appel fait foi pour la presence : un brouillon ouvert (local ou serveur) se cale
   // sur les appels valides plus recents que lui (marqueur `maj`) ; jamais de retour
@@ -348,9 +344,9 @@ export default function useCompteRendu({
 
   const certification = estCertification(brouillon)
   const synthese = useMemo(
-    () => (certification
-      ? syntheseCertification(brouillon.participants, brouillon.modules, seuilDe(brouillon))
-      : syntheseGroupe(brouillon.participants, baremesDe(brouillon), seuilDe(brouillon))),
+    () => syntheseDu(brouillon),
+    // Seuls les champs qui entrent dans la synthese la recalculent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [certification, brouillon.participants, brouillon.modules, brouillon.baremes, brouillon.notesEnPourcentage, brouillon.seuil],
   )
 

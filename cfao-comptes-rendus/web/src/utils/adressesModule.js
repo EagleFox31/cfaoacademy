@@ -42,10 +42,16 @@ export function versFicheDuRapport(id, idParticipant) {
   return versRapport(id, `fiche-${idParticipant}`)
 }
 
-/** La page « Le rapport » (etape 5), ouverte sur la carte `page` si son nom est sur. */
-export function versRapport(id, page = null) {
+/**
+ * La page « Le rapport » (etape 5), ouverte sur la carte `page` si son nom
+ * est sur ; `telecharger` : le PowerPoint y part de lui-meme, une fois.
+ */
+export function versRapport(id, page = null, { telecharger = false } = {}) {
   const base = `/compte-rendu/${encodeURIComponent(id)}/rapport`
-  return page && /^[\w-]+$/.test(page) ? `${base}?page=${page}` : base
+  const p = new URLSearchParams()
+  if (page && /^[\w-]+$/.test(page)) p.set('page', page)
+  if (telecharger) p.set('telecharger', '1')
+  return p.toString() ? `${base}?${p}` : base
 }
 
 /** Les pages d'etape deja refaites ; les autres passent par l'assistant. */
@@ -88,13 +94,16 @@ export function versJourDAppel(session, jour, jours) {
 }
 
 /**
- * `/portail/compte-rendu/nouveau?session=X` sans etape ni telechargement →
- * `/compte-rendu/X` ; null quand l'assistant doit rester servi.
+ * `/portail/compte-rendu/nouveau?session=X` sans etape → `/compte-rendu/X` ;
+ * avec `telecharger=1` → la page « Le rapport », qui telecharge ; null quand
+ * l'assistant doit rester servi.
  */
 export function versPageCompteRendu(recherche = '') {
   const p = new URLSearchParams(recherche)
   const id = p.get('session')
-  if (!id || p.has('etape') || p.get('telecharger') === '1') return null
+  if (!id) return null
+  if (p.get('telecharger') === '1') return versRapport(id, null, { telecharger: true })
+  if (p.has('etape')) return null
   return `/compte-rendu/${encodeURIComponent(id)}`
 }
 

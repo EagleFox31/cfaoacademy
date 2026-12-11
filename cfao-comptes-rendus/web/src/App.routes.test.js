@@ -47,12 +47,12 @@ describe('routes d App : anciennes adresses', () => {
 })
 
 describe('pont /compte-rendu/:id', () => {
-  it('ouvre l assistant a l etape 5 pour telecharger, en gardant la vue de depart', () => {
+  it('ouvre la page « Le rapport » pour telecharger, en gardant la vue de depart', () => {
     const depuis = { chemin: '/comptes-rendus?onglet=termines&q=abc', libelle: 'Tous les comptes rendus' }
     const html = renderToStaticMarkup(h(MemoryRouter, {
       initialEntries: [{ pathname: '/compte-rendu/42', search: '?etape=5&telecharger=1', state: { depuis } }],
     }, h(Routes, null, h(Route, { path: '/compte-rendu/:id', element: h(PontCompteRendu) }))))
-    expect(html).toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=5&amp;telecharger=1"')
+    expect(html).toContain('data-vers="/compte-rendu/42/rapport?telecharger=1"')
     expect(html).toContain('data-remplace="true"')
     expect(html).toContain(`data-etat="${JSON.stringify({ depuis }).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)
   })
@@ -75,9 +75,11 @@ describe('pont /compte-rendu/:id', () => {
     expect(rendu('/compte-rendu/42?etape=3', '/compte-rendu/:id', PontCompteRendu))
       .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=3"')
   })
-  it('telecharger sans etape mene au rapport de l assistant', () => {
+  it('telecharger sans etape mene a la page « Le rapport »', () => {
     expect(rendu('/compte-rendu/42?telecharger=1', '/compte-rendu/:id', PontCompteRendu))
-      .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=5&amp;telecharger=1"')
+      .toContain('data-vers="/compte-rendu/42/rapport?telecharger=1"')
+    expect(rendu('/compte-rendu/42?etape=2&telecharger=1', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/compte-rendu/42/rapport?telecharger=1"')
   })
 })
 
@@ -90,9 +92,9 @@ describe('assistant sur une session', () => {
     expect(html).toContain('data-vers="/compte-rendu/42"')
     expect(html).toContain('data-remplace="true"')
   })
-  it('avec une etape ou un telechargement, reste servi', () => {
+  it('avec une etape, reste servi ; un telechargement mene a la page « Le rapport »', () => {
     expect(rendu('?session=42&etape=2')).toContain('data-page="assistant"')
-    expect(rendu('?session=42&etape=5&telecharger=1')).toContain('data-page="assistant"')
+    expect(rendu('?session=42&etape=5&telecharger=1')).toContain('data-vers="/compte-rendu/42/rapport?telecharger=1"')
   })
 })
 

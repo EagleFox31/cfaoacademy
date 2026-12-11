@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import usePageEvaluation from '../hooks/usePageEvaluation'
 import CadreModule from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
@@ -14,7 +14,7 @@ import EditionSurPlace from '../components/cr/EditionSurPlace'
 import { versAvis, versEtape } from '../utils/adressesModule'
 import { champsSurPlace } from '../utils/editionSurPlace'
 import { composerPages } from '../utils/pagesRapport'
-import { corpsDuRapport, rapportProduit, telecharger } from '../utils/productionRapport'
+import { corpsDuRapport, lotsDuRapport, rapportProduit, telecharger } from '../utils/productionRapport'
 import { photosTransmises } from '../utils/photosService'
 import { nomCompteRendu } from '../utils/exportEvaluation'
 import { signalerErreur } from '../utils/journalErreurs'
@@ -232,9 +232,10 @@ export default function EtapeRapport() {
   // pas relancer une conversion quand rien ne change sur elle.
   const memoire = useRef(null)
   if (!memoire.current) memoire.current = memoireParPage()
-  const corps = useMemo(() => (pret ? corpsDuRapport({
-    pages: composerPages(b, session, synthese || {}), brouillon: b, session, synthese, refsPhotos: refs,
-  }) : null), [pret, b, session, synthese, refs])
+  const composees = useMemo(() => (pret ? composerPages(b, session, synthese || {}) : null), [pret, b, session, synthese])
+  const corps = useMemo(() => (composees ? corpsDuRapport({
+    pages: composees, brouillon: b, session, synthese, refsPhotos: refs,
+  }) : null), [composees, b, session, synthese, refs])
   const vues = useMemo(() => {
     if (!rapport || !corps) return {}
     const jours = rapport.pages.filter(p => p.n && p.cle.startsWith('jour-'))
@@ -319,6 +320,43 @@ export default function EtapeRapport() {
     }
   }
 
+  // Ouverte depuis la liste pour telecharger (`?telecharger=1`, repli de
+  // R5d) : le PowerPoint part de lui-meme une fois tout pret, photos
+  // envoyees, puis le parametre quitte l'adresse (un rechargement ne
+  // relance rien).
+  const [params, setParams] = useSearchParams()
+  const demandeAuto = params.get('telecharger') === '1'
+  const autoLance = useRef(false)
+  const photosPretes = photosTransmises(aTransmettre, refs)
+  useEffect(() => {
+    if (!demandeAuto || autoLance.current || !pret || !photosPretes || !rapport?.total || !corps) return
+    autoLance.current = true
+    produire()
+    setParams(p => { p.delete('telecharger'); return p }, { replace: true, state: lieu?.state })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demandeAuto, pret, photosPretes, rapport, corps])
+
+  // Les fiches individuelles, un PowerPoint par stagiaire dans un .zip (D9) :
+  // offertes une fois le compte rendu termine, lecteur compris.
+  const [fiches, setFiches] = useState('repos')
+  const avecFiches = Boolean(composees?.some(p => p.participant))
+  async function produireFiches() {
+    if (fiches === 'production' || !photosTransmises(aTransmettre, refs)) return
+    const lots = lotsDuRapport({ pages: composees, brouillon: b, session, synthese, refsPhotos: refs })
+    if (!lots.length) return
+    setFiches('production')
+    try {
+      const url = await rapportProduit({ lots }, `Fiches individuelles ${nomCompteRendu(b, session)}`)
+      if (!monte.current) return
+      telecharger(url)
+      setFiches('repos')
+    } catch (e) {
+      console.error('Fiches non produites :', e)
+      signalerErreur('fiches individuelles', e, { fiches: lots.length })
+      if (monte.current) setFiches('echec')
+    }
+  }
+
   // Basculer remplace l'interrupteur (carte d'intercalaire <-> carte
   // « retirée ») : le focus suit le nouveau.
   const interAFocaliser = useRef(null)
@@ -390,7 +428,6 @@ export default function EtapeRapport() {
   if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
   if (ailleurs) return <Navigate to={ailleurs} replace state={lieu?.state} />
 
-  const photosPretes = photosTransmises(aTransmettre, refs)
   const { termine } = pg
   const enProduction = production === 'production'
 
@@ -448,6 +485,18 @@ export default function EtapeRapport() {
               {pret && !photosPretes && ' Les photos sont en cours d’envoi.'}
             </p>
           </div>
+          {pret && termine && avecFiches && (
+            <p className="cr-fin-fichier">
+              Une fiche PowerPoint par stagiaire, réunies dans un seul fichier .zip :{' '}
+              <button type="button" className="cr-lien-discret" onClick={produireFiches}
+                aria-disabled={fiches === 'production' || !photosPretes || undefined}>
+                {fiches === 'production' ? 'Préparation des fiches…' : 'Télécharger les fiches individuelles (.zip)'}
+              </button>
+              {fiches === 'echec' && (
+                <span className="cr-fin-echec" role="alert"> Les fiches n’ont pas pu être préparées : réessayez.</span>
+              )}
+            </p>
+          )}
         </section>
 
         {pret && rapport && (

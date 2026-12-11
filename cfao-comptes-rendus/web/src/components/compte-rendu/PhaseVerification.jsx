@@ -14,9 +14,9 @@ import EditeurParticipants, { PhotoStagiaire } from './EditeurParticipants'
 import EditeurJournee, { MAX_PHOTOS_JOUR } from './EditeurJournee'
 import EditeurBilan from './EditeurBilan'
 import { diapoDe, valeursDrapeaux } from '../../utils/diapositives'
-import { corpsDuRapport, dateLaFin, rapportProduit, telecharger, telechargementAutoPret } from '../../utils/productionRapport'
+import { corpsDuRapport, dateLaFin, lotsDuRapport, rapportProduit, telecharger, telechargementAutoPret } from '../../utils/productionRapport'
 import { SOUS_ENSEMBLES, chiffresSuffisants, composerPages, consigneDe, entreeMoteur, etatPage, formateursInitiaux,
-  jalonner, lotsDesFiches, manquesDe, nombreDePhotos } from '../../utils/pagesRapport'
+  jalonner, manquesDe, nombreDePhotos } from '../../utils/pagesRapport'
 import { usePhotosDuBrouillon, photosTransmises, relancerPhoto, srcPhoto } from '../../utils/photosService'
 import { proposerTexte } from '../../utils/redaction'
 import useRedactionRapport from '../../hooks/useRedactionRapport'
@@ -272,11 +272,7 @@ export default function PhaseVerification({
   // (D9) : offertes une fois le compte rendu termine, lecteur compris.
   const [fiches, setFiches] = useState('repos')
   async function produireFiches() {
-    const code = brouillon.codeFormation || session?.codeFormation || ''
-    const lots = lotsDesFiches(pages, code, p => ({
-      diapo: diapoDe(p, brouillon),
-      valeurs: valeursDrapeaux(brouillon, session, synthese, p, refsPhotos),
-    }))
+    const lots = lotsDuRapport({ pages, brouillon, session, synthese, refsPhotos })
     if (!lots.length) return
     setFiches('production')
     try {

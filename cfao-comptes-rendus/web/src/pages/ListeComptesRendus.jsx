@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSessionsFormateur from '../hooks/useSessionsFormateur'
+import useTelechargementListe from '../hooks/useTelechargementListe'
 import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import Onglets from '../components/cr/Onglets'
@@ -188,7 +189,7 @@ export default function ListeComptesRendus() {
   const action = l => (l.statut === 'a_rediger' ? 'Commencer'
     : l.statut === 'termine' || lecteur || l.consultation ? 'Consulter' : 'Continuer')
   const versCompteRendu = (l, suite = '') => `/compte-rendu/${encodeURIComponent(l.id)}${suite}`
-  const telecharger = l => naviguer(versCompteRendu(l, '?etape=5&telecharger=1'), { state: { depuis } })
+  const { enCours, annonce: annonceTelechargement, echec, telecharger } = useTelechargementListe({ sessions, naviguer, depuis })
 
   const trier = cle => changer({ tri: cle, croissant: cle === etat.tri ? !etat.croissant : TRIS[cle] })
 
@@ -245,6 +246,7 @@ export default function ListeComptesRendus() {
         <h2 id="crm-titre-resultats" className="crm-vh">{onglet.libelle}</h2>
         <span className="crm-vh" role="status">{annonce}</span>
         <span className="crm-vh" role="status">{annonceRetour}</span>
+        <span className="crm-vh" role="status">{annonceTelechargement}</span>
 
         {erreurPartielle && (
           <EtatErreur onReessayer={reessayer} message={<>{messageErreur} {synchro === 'erreur'
@@ -321,9 +323,12 @@ export default function ListeComptesRendus() {
                           </Link>
                           {l.statut === 'termine' && (
                             <button type="button" className="crm-btn crm-btn--s crm-btn--sm crm-telecharger"
-                              data-tip="Télécharger le PowerPoint" onClick={() => telecharger(l)}>
-                              <IconeTelecharger />
-                              <span className="crm-vh">Télécharger le PowerPoint de {l.code}</span>
+                              data-tip={enCours.has(l.id) ? 'Préparation…' : 'Télécharger le PowerPoint'}
+                              aria-busy={enCours.has(l.id) || undefined} aria-disabled={enCours.has(l.id) || undefined}
+                              onClick={() => telecharger(l)}>
+                              {enCours.has(l.id) ? <span className="crm-roue" aria-hidden="true" /> : <IconeTelecharger />}
+                              <span className="crm-vh">{enCours.has(l.id)
+                                ? `Préparation du PowerPoint de ${l.code}…` : `Télécharger le PowerPoint de ${l.code}`}</span>
                             </button>
                           )}
                         </div>
@@ -333,6 +338,12 @@ export default function ListeComptesRendus() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {echec && (
+          <p className="cra-message cra-message--erreur" role="alert">
+            Le PowerPoint de {echec.code} n’a pas pu être préparé. Réessayez dans un instant.
+          </p>
         )}
 
         {pagine && contenu === 'tableau' && (
