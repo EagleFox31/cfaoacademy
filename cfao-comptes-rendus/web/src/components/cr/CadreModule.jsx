@@ -5,7 +5,7 @@ import { useAuth } from '../../lib/auth'
 import usePortalBackground from '../../hooks/usePortalBackground'
 import '../../styles/cr.css'
 
-// Sans adresse du portail, pas de ✕ : la barre masque aussi « Retour au portail ».
+// Adresse du portail externe ; sans elle, le ✕ ramene a l'accueil du module (`/`).
 const PORTAIL_URL = import.meta.env.VITE_PORTAIL_URL
 
 const Chevron = () => (
@@ -48,13 +48,13 @@ export function FilAriane({ niveaux }) {
 
 /** Le ✕ qui quitte le module pour le portail. */
 export function BoutonFermer() {
-  if (!PORTAIL_URL) return null
-  return (
-    <a className="crm-fermer" href={PORTAIL_URL} aria-label="Fermer les comptes rendus et revenir au portail">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
-        strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-    </a>
+  const libelle = 'Fermer les comptes rendus et revenir au portail'
+  const croix = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+      strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
   )
+  if (PORTAIL_URL) return <a className="crm-fermer" href={PORTAIL_URL} aria-label={libelle}>{croix}</a>
+  return <Link className="crm-fermer" to="/" aria-label={libelle}>{croix}</Link>
 }
 
 /**
