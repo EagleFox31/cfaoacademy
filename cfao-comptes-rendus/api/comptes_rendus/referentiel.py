@@ -41,6 +41,13 @@ def _permis_lot(request, kind, elements, action):
         [{"kind": kind, "id": ident, "attr": attr} for ident, attr in elements], action)
 
 
+def _permis_actions(request, kind, elements, actions):
+    """{id: {action: autorise}} : toutes les actions dans la meme demande au PDP."""
+    return cerbos.check_resources_actions(
+        request.user.to_cerbos(),
+        [{"kind": kind, "id": ident, "attr": attr} for ident, attr in elements], actions)
+
+
 def _permis(request, kind, ident, action, **attr):
     return _permis_lot(request, kind, [(ident, attr)], action).get(str(ident or "_new"), False)
 
@@ -371,17 +378,16 @@ class SessionsListe(APIView):
         # Le filtre reduit d'abord la liste ; le PDP tranche ensuite, toutes les
         # sessions retenues dans une seule demande (par lots).
         candidates = [s for s in sessions if _correspond(s, *filtres)]
-        lisibles = _permis_lot(request, SESSION,
-                               [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in candidates], "read")
-        visibles = [s for s in candidates if lisibles.get(str(s.pk))]
         # Lire n'est pas rediger : l'ecran ne propose que les sessions animees.
-        redigeables = _permis_lot(request, SESSION,
-                                  [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in visibles],
-                                  "rediger") if visibles else {}
+        # Les deux droits sont tranches dans la meme demande.
+        droits = _permis_actions(request, SESSION,
+                                 [(str(s.pk), {"formateurs": formateurs_ids(s)}) for s in candidates],
+                                 ("read", "rediger"))
+        visibles = [s for s in candidates if droits.get(str(s.pk), {}).get("read")]
         avancement = _avancement_des_sessions(visibles)
         assiduite = assiduites(visibles)
         return Response({"sessions": [{**session_json(s, avancement.get(str(s.pk)), assiduite=assiduite[s.pk]),
-                                       "peutRediger": bool(redigeables.get(str(s.pk)))}
+                                       "peutRediger": bool(droits.get(str(s.pk), {}).get("rediger"))}
                                       for s in visibles]})
 
 

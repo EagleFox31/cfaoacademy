@@ -3,7 +3,9 @@
 API HTTP stable du PDP (`POST /api/check/resources`), comme `cfao-core`.
 Toute erreur vaut refus (default-deny).
 """
+import threading
 import uuid
+from collections.abc import Sequence
 
 import requests
 from django.conf import settings
@@ -11,6 +13,24 @@ from rest_framework.exceptions import PermissionDenied
 
 
 LOT_MAX = 50
+
+# Une session HTTP par fil : la connexion au PDP reste ouverte d'une
+# demande a l'autre au lieu d'etre rouverte a chaque controle.
+_fil = threading.local()
+
+
+def _post(url, json, timeout):
+    session = getattr(_fil, "session", None)
+    if session is None:
+        session = _fil.session = requests.Session()
+    try:
+        return session.post(url, json=json, timeout=timeout)
+    except requests.ConnectionError:
+        # Connexion gardee fermee par le PDP entre deux demandes : un seul
+        # nouvel essai, sur une connexion neuve (le controle ne change rien).
+        session.close()
+        session = _fil.session = requests.Session()
+        return session.post(url, json=json, timeout=timeout)
 
 
 def _principal(principal: dict) -> dict:
@@ -39,7 +59,7 @@ def check_permission(principal: dict, resource: dict, action: str) -> bool:
 
     url = f"{settings.CERBOS_HTTP.rstrip('/')}/api/check/resources"
     try:
-        resp = requests.post(url, json=payload, timeout=3)
+        resp = _post(url, json=payload, timeout=3)
         resp.raise_for_status()
         results = resp.json().get("results") or [{}]
         return results[0].get("actions", {}).get(action) == "EFFECT_ALLOW"
@@ -54,8 +74,24 @@ def check_resources(principal: dict, resources: list[dict], action: str) -> dict
     Rend `{id: autorise}` pour chaque ressource (l'id est celui de la ressource,
     en texte). Un echec du PDP, de n'importe quel lot, refuse tout (default-deny).
     """
+    decisions = _decider(principal, resources, [action])
+    return {rid: d[action] for rid, d in decisions.items()}
+
+
+def check_resources_actions(principal: dict, resources: list[dict],
+                            actions: Sequence[str]) -> dict[str, dict[str, bool]]:
+    """Comme `check_resources`, pour plusieurs actions dans la meme demande.
+
+    Rend `{id: {action: autorise}}` ; tout echec refuse tout (default-deny).
+    """
+    if isinstance(actions, str):
+        raise TypeError("actions : une liste d'actions, pas une chaine")
+    return _decider(principal, resources, list(actions))
+
+
+def _decider(principal: dict, resources: list[dict], actions: list[str]) -> dict[str, dict[str, bool]]:
     demandees = [_ressource(r) for r in resources]
-    refus = {r["id"]: False for r in demandees}
+    refus = {r["id"]: dict.fromkeys(actions, False) for r in demandees}
     url = f"{settings.CERBOS_HTTP.rstrip('/')}/api/check/resources"
     autorises = {}
     try:
@@ -64,9 +100,9 @@ def check_resources(principal: dict, resources: list[dict], action: str) -> dict
             payload = {
                 "requestId": str(uuid.uuid4()),
                 "principal": _principal(principal),
-                "resources": [{"resource": r, "actions": [action]} for r in lot],
+                "resources": [{"resource": r, "actions": actions} for r in lot],
             }
-            resp = requests.post(url, json=payload, timeout=3)
+            resp = _post(url, json=payload, timeout=3)
             resp.raise_for_status()
             results = resp.json().get("results")
             if not isinstance(results, list) or len(results) != len(lot):
@@ -77,7 +113,8 @@ def check_resources(principal: dict, resources: list[dict], action: str) -> dict
             for res in results:
                 rid = str((res.get("resource") or {}).get("id", ""))
                 if rid in ids_lot:
-                    autorises[rid] = res.get("actions", {}).get(action) == "EFFECT_ALLOW"
+                    effets = res.get("actions", {})
+                    autorises[rid] = {a: effets.get(a) == "EFFECT_ALLOW" for a in actions}
     except Exception:
         # Default-deny en cas d'erreur
         return refus
