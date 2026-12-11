@@ -62,7 +62,7 @@ Restes à solder (DECISIONS l.50 et l.52) : téléchargement depuis la liste san
 | **R5d** Terminer / télécharger | « Marquer comme terminé » (actif à 0 page à compléter, date `termineLe`) distinct de « Télécharger le PowerPoint » (toujours, ne date rien) ; fiches individuelles (.zip) ; téléchargement depuis la liste (voir P1) | le téléchargement ne modifie jamais le compte rendu ; « terminé » seulement à 0 manque ; tests |
 | **R5e** Restes de l'étape 4 (fait, `f6e630f`) | interrupteur « Sur l'accueil » (Avis) : désactivé, le bloc et ses critères sortent du rapport et du taux ; lien « Fiche page N du rapport » (Notes) vers l'ancre de la page | page 14 sans bloc accueil quand désactivé ; le lien ouvre la bonne fiche ; tests |
 | **R5f** Confirmations | tous les `window.confirm` du module → `Confirmer` (+ bandeau « Annuler » là où l'action est réversible) | `grep window.confirm` vide hors tests ; tests des fenêtres |
-| **R5g** Retrait de l'assistant | redirections des anciennes adresses ; suppression de `TrainerReportNew`, `PhaseResultats`, `PhaseVerification` (pour ce qui n'est plus utilisé) selon P2 | aucune route ne mène plus à l'assistant ; tests de redirection |
+| **R5g** Retrait de l'assistant | redirections des anciennes adresses ; suppression de `TrainerReportNew`, `PhaseResultats`, `PhaseVerification` (pour ce qui n'est plus utilisé) selon P2 | aucune route ne mène plus à l'assistant ; tests de redirection ; `grep window.confirm` vide hors tests (voir R5f) |
 
 Chaque lot : tests, build, Playwright headed sur la recette, commit `04-5: …` + `Avancement:`, push (PR n° 32).
 Auditeur à la fin de R5c (>300 lignes) et de R5g.
@@ -150,6 +150,31 @@ le corps de `PhaseVerification`. Les éditeurs `EditeurParticipants`, `EditeurJo
 - Critères : liste → fichier téléchargé, l'adresse ne change pas, le compte rendu inchangé (même `modifieLe`) ;
   repli → page « Le rapport », un seul téléchargement ; fiches .zip depuis la page ; tests des fonctions pures
   (session, synthèse, photos, repli, adresses) ; Playwright sur le compte rendu démo.
+
+### R5f — choix d'implémentation (confirmations)
+
+- Existant : `Confirmer` (fenêtre `<dialog>` modale, Échap = Annuler, focus rendu) sert déjà la liste
+  (`ConfirmerSuppression`), l'appel (`BlocAppel`) et les notes (`EtapeNotes`, promesse résolue par la fenêtre).
+  Restent sept `window.confirm` vivants : administration (import du référentiel, déverrouillage, comptes : désactiver /
+  réactiver, nouveau mot de passe ; sessions : retirer un animateur, un stagiaire) et journal des erreurs (suppression).
+  Ceux d'`AppelDuJour` (monté par `PhaseVerification` seulement), de `PhaseResultats` et `confirmerNatif` ne servent
+  que l'assistant : ils partent avec lui en R5g, dont le critère reprend « `grep window.confirm` vide hors tests ».
+- Options : (a) une fenêtre par écran, état écrit à la main à chaque fois ; (b) un crochet `useConfirmation` qui
+  généralise le modèle d'`EtapeNotes` : `confirmer({ titre, texte, action, retour })` rend une promesse, la page monte
+  `<Confirmer {...fenetre} />`. Choix (b) : chaque appel reste une ligne (`if (!await confirmer(...)) return`).
+  `EtapeNotes` garde son code (pas de refonte opportuniste).
+- Textes : fonctions pures `utils/textesConfirmation.js` (titre = la question, texte = la conséquence, action = le
+  verbe du bouton), testées ; mêmes conséquences que les anciens messages.
+- Hors du cadre `.crm` (administration, journal) : les jetons `--crm-*` sont aussi posés sur `.crp-dialogue` et
+  `Confirmer` importe `cr.css` (règles toutes portées par des classes du module).
+- Fermeture d'un formulaire « En modification » modifié (différée de R5c) : la croix et le bouton de la carte
+  demandent « Fermer sans enregistrer ? » ; sans changement (`editionModifiee`), fermeture directe ; les fermetures
+  d'office (page retirée, lecture seule) ne demandent rien. Confirmé, le focus va au bouton de la carte.
+- Bandeau « Annuler » : aucun ajouté. Les gestes de l'administration agissent tout de suite sur le serveur et leur
+  inverse est sur la même ligne (réactiver, rajouter) ; différer l'envoi pour un bandeau retarderait une action
+  d'administrateur sans gain. Le seul effacement réversible du module (notes) a déjà le sien.
+- Critères : `grep window.confirm` hors tests ne renvoie plus que l'assistant (retiré en R5g) ; tests des textes ;
+  Playwright : chaque fenêtre s'ouvre, Annuler n'envoie rien, Échap = Annuler, confirmer agit.
 
 ## 6. Impacts
 

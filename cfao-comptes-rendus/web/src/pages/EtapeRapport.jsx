@@ -11,6 +11,9 @@ import ErreurOuverture from '../components/cr/ErreurOuverture'
 import Coche from '../components/cr/Coche'
 import ApercuReel from '../components/compte-rendu/ApercuReel'
 import EditionSurPlace from '../components/cr/EditionSurPlace'
+import Confirmer from '../components/cr/Confirmer'
+import useConfirmation from '../hooks/useConfirmation'
+import { confirmationFermerEdition } from '../utils/textesConfirmation'
 import { versAvis, versEtape } from '../utils/adressesModule'
 import { champsSurPlace } from '../utils/editionSurPlace'
 import { composerPages } from '../utils/pagesRapport'
@@ -176,7 +179,8 @@ function CartePage({ id, carte, section, vue, lecture, basculer, edition }) {
       {manques.length > 0 && <p className="crr-manque">{phraseManques(manques)}</p>}
       {ouverte && (
         <EditionSurPlace carte={carte} b={edition.b} session={edition.session}
-          sortante={edition.sortante} onEnregistrer={edition.enregistrer} onFermer={edition.fermer} />
+          sortante={edition.sortante} onEnregistrer={edition.enregistrer} onFermer={edition.fermer}
+          onModifie={edition.modifie} />
       )}
       <Apercu vue={vue} titre={`page ${n}, ${titre}`} />
     </li>
@@ -394,15 +398,32 @@ export default function EtapeRapport() {
     const retirer = () => { setSortante(false); setOuverte(null) }
     if (glisser) { setSortante(true); minuteur.current = setTimeout(retirer, DUREE_SORTIE) } else retirer()
   }
+  // Fermer sans enregistrer un formulaire modifie (croix, bouton de la
+  // carte) se confirme ; confirme, le focus va au bouton de la carte. Les
+  // fermetures d'office (`fermerEdition`) ne demandent rien.
+  const { confirmer, fenetre } = useConfirmation()
+  const modifiee = useRef(false)
+  const numeroOuvert = useRef(null)
+  async function fermerSansEnregistrer() {
+    const cle = ouverte
+    if (modifiee.current && !await confirmer({
+      ...confirmationFermerEdition(numeroOuvert.current),
+      apres: () => liste.current?.querySelector(`[data-surplace="${cle}"]`),
+    })) return
+    fermerEdition('Modifications annulées : la page du rapport est inchangée.')
+  }
   const edition = lectureSeule ? null : {
     ouverte, sortante, b, session,
     ouvrir: (cle, n) => {
+      modifiee.current = false
+      numeroOuvert.current = n
       setOuverte(cle)
       setAnnonceEdition(`Formulaire ouvert au-dessus de la page ${n}.`)
     },
-    fermer: enregistre => fermerEdition(enregistre
-      ? 'Page enregistrée : la page du rapport est à jour.'
-      : 'Modifications annulées : la page du rapport est inchangée.'),
+    fermer: enregistre => (enregistre
+      ? fermerEdition('Page enregistrée : la page du rapport est à jour.')
+      : fermerSansEnregistrer()),
+    modifie: oui => { modifiee.current = oui },
     enregistrer: fn => pg.maj(fn),
   }
   useEffect(() => {
@@ -507,6 +528,7 @@ export default function EtapeRapport() {
           </div>
         )}
       </div>
+      <Confirmer {...fenetre} />
     </CadreModule>
   )
 }

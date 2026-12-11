@@ -13,6 +13,9 @@ import {
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import ComptesLocaux from '../components/administration/ComptesLocaux'
 import SessionsAdmin from '../components/administration/SessionsAdmin'
+import Confirmer from '../components/cr/Confirmer'
+import useConfirmation from '../hooks/useConfirmation'
+import { confirmationDeverrouiller, confirmationImport } from '../utils/textesConfirmation'
 import '../styles/compte-rendu.css'
 
 const jour = iso => new Date(iso).toLocaleDateString('fr-FR')
@@ -77,6 +80,7 @@ export function ImportReferentiel() {
   const [enCours, setEnCours] = useState(false)
   const [probleme, setProbleme] = useState('')
   const [refuse, setRefuse] = useState(false)
+  const { confirmer, fenetre } = useConfirmation()
 
   const choisir = e => {
     const f = e.target.files?.[0] || null
@@ -88,9 +92,7 @@ export function ImportReferentiel() {
 
   const envoyer = async appliquer => {
     if (!fichier) return
-    if (appliquer && !window.confirm(
-      'Appliquer l’import ? Les sessions, formations et stagiaires du rapport seront enregistrés ; '
-      + 'une correction faite à la main sur ces sessions sera remplacée par le référentiel.')) return
+    if (appliquer && !await confirmer(confirmationImport())) return
     setEnCours(true)
     setProbleme('')
     try {
@@ -210,6 +212,7 @@ export function ImportReferentiel() {
           </div>
         </div>
       )}
+      <Confirmer {...fenetre} />
     </div>
   )
 }
@@ -232,6 +235,7 @@ export function ComptesRendusPartages() {
   const [historique, setHistorique] = useState(null)
   const [enCours, setEnCours] = useState('')
   const [message, setMessage] = useState('')
+  const { confirmer, fenetre } = useConfirmation()
 
   const charger = useCallback(() => {
     lireComptesRendus().then(setListe).catch(() => setListe(false))
@@ -240,7 +244,7 @@ export function ComptesRendusPartages() {
 
   const liberer = async c => {
     const qui = c.verrou?.detenteurNom || 'le formateur'
-    if (!window.confirm(`Déverrouiller le compte rendu ${c.session?.numero || ''} ? ${qui} perdra la main ; ses modifications déjà enregistrées sont conservées.`)) return
+    if (!await confirmer(confirmationDeverrouiller(c.session?.numero, qui))) return
     setEnCours(c.ident)
     setMessage('')
     try {
@@ -333,6 +337,7 @@ export function ComptesRendusPartages() {
       {historique && (
         <PanneauHistorique id={historique} charger={lireHistoriqueAdmin} onFermer={() => setHistorique(null)} />
       )}
+      <Confirmer {...fenetre} />
     </div>
   )
 }

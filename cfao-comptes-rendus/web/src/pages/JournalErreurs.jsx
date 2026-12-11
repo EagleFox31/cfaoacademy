@@ -6,6 +6,9 @@ import ListeVide from '../components/compte-rendu/ListeVide'
 import { useAuth } from '../lib/auth'
 import { administre, rolesDe } from '../utils/roles'
 import { lireErreurs, supprimerErreurs } from '../utils/journalErreurs'
+import Confirmer from '../components/cr/Confirmer'
+import useConfirmation from '../hooks/useConfirmation'
+import { confirmationSupprimerErreurs } from '../utils/textesConfirmation'
 import '../styles/compte-rendu.css'
 
 // Rafraîchissement continu : une nouvelle erreur apparaît sans action.
@@ -26,6 +29,7 @@ const date = iso => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', 
  * se suppriment d'un coup (superadmin seul).
  */
 export default function JournalErreurs() {
+  const { confirmer, fenetre } = useConfirmation()
   useEnHautDePage('Journal des erreurs')
   useSiteEffects()
   const naviguer = useNavigate()
@@ -46,7 +50,7 @@ export default function JournalErreurs() {
 
   const supprimer = async () => {
     const n = choisies.size
-    if (!window.confirm(`Supprimer ${n} erreur${n > 1 ? 's' : ''} du journal ? Cette action est définitive.`)) return
+    if (!await confirmer(confirmationSupprimerErreurs(n))) return
     try {
       await supprimerErreurs([...choisies])
       setChoisies(new Set())
@@ -169,6 +173,7 @@ export default function JournalErreurs() {
           </div>
         </section>
       </main>
+      <Confirmer {...fenetre} />
     </>
   )
 }

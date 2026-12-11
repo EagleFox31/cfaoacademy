@@ -8,7 +8,7 @@ import BoutonsRedaction, { AlertePerime } from '../compte-rendu/BoutonsRedaction
 import { MAX_PHOTOS, idDisposition, modeLegende as modeLegendeDe } from '../../data/dispositions_photos'
 import { chiffresSuffisants, formateursInitiaux } from '../../utils/pagesRapport'
 import { photosApresAjout } from '../../utils/etapeObjectifs'
-import { apercusLocaux, champsSurPlace, issueEdition } from '../../utils/editionSurPlace'
+import { apercusLocaux, champsSurPlace, editionModifiee, issueEdition } from '../../utils/editionSurPlace'
 import '../../styles/compte-rendu.css'
 
 /** L'aide du pied de formulaire (v115) : ce qui ne se modifie pas ici. */
@@ -28,7 +28,7 @@ const Croix = () => (
  * « En modification », page retiree, lecture seule…), le demontage libere
  * les apercus locaux que plus rien ne montre.
  */
-export default function EditionSurPlace({ carte, b, session, sortante = false, onEnregistrer, onFermer }) {
+export default function EditionSurPlace({ carte, b, session, sortante = false, onEnregistrer, onFermer, onModifie }) {
   const [original] = useState(b)
   const [ed, setEd] = useState(b)
   const maj = patch => setEd(v => ({ ...v, ...(typeof patch === 'function' ? patch(v) : patch) }))
@@ -40,6 +40,8 @@ export default function EditionSurPlace({ carte, b, session, sortante = false, o
     apercusLocaux(ed).forEach(u => vus.current.add(u))
     sortie.current.ed = ed
   }, [ed])
+  // La page sait si fermer sans enregistrer perdrait quelque chose.
+  useEffect(() => { onModifie?.(editionModifiee(original, ed)) }, [ed, original, onModifie])
   useEffect(() => () => {
     const { ed: edite, enregistrer } = sortie.current
     issueEdition({ original, edite, vus: vus.current, enregistrer }).liberer.forEach(u => URL.revokeObjectURL(u))

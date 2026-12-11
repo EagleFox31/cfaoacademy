@@ -1,0 +1,54 @@
+/**
+ * Les textes des confirmations du module (fenetre `Confirmer`) : la question
+ * (`titre`), sa consequence (`texte`), le verbe du bouton (`action`).
+ */
+
+export const confirmationImport = () => ({
+  titre: 'Appliquer l’import ?',
+  texte: 'Les sessions, formations et stagiaires du rapport seront enregistrés ; '
+    + 'une correction faite à la main sur ces sessions sera remplacée par le référentiel.',
+  action: 'Appliquer l’import',
+})
+
+export const confirmationDeverrouiller = (numero, qui) => ({
+  titre: `Déverrouiller le compte rendu ${numero || ''}`.trim() + ' ?',
+  texte: `${qui || 'Le formateur'} perdra la main ; ses modifications déjà enregistrées sont conservées.`,
+  action: 'Déverrouiller',
+})
+
+export const confirmationSupprimerErreurs = n => ({
+  titre: `Supprimer ${n} erreur${n > 1 ? 's' : ''} du journal ?`,
+  texte: 'Cette suppression est définitive.',
+  action: 'Supprimer',
+})
+
+export const confirmationEtatCompte = (identifiant, nom, actif) => (actif
+  ? {
+    titre: `Désactiver le compte ${identifiant} ?`,
+    texte: `${nom} ne pourra plus se connecter ; ses comptes rendus sont conservés.`,
+    action: 'Désactiver',
+  }
+  : {
+    titre: `Réactiver le compte ${identifiant} ?`,
+    texte: `${nom} pourra de nouveau se connecter.`,
+    action: 'Réactiver',
+  })
+
+export const confirmationMotDePasse = identifiant => ({
+  titre: `Donner un nouveau mot de passe à ${identifiant} ?`,
+  texte: 'L’ancien ne fonctionnera plus.',
+  action: 'Nouveau mot de passe',
+})
+
+/** `qui` : « animateurs » ou « stagiaires ». */
+export const confirmationRetirer = (nom, qui) => ({
+  titre: `Retirer ${nom} de la session ?`,
+  texte: `Son nom ne figurera plus parmi les ${qui} de cette session.`,
+  action: 'Retirer',
+})
+
+export const confirmationFermerEdition = n => ({
+  titre: 'Fermer sans enregistrer ?',
+  texte: `Les modifications de la page ${n} seront perdues ; la page du rapport reste inchangée.`,
+  action: 'Fermer sans enregistrer',
+})

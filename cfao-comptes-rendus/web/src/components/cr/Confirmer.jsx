@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import '../../styles/cr.css'
 
 /**
  * Une confirmation en fenetre modale native (`<dialog>` : focus piege,

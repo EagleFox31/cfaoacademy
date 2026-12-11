@@ -25,7 +25,8 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
   html:has(.crm) { scroll-behavior: auto; }
 }
 
-.crm {
+/* Les jetons du module, aussi sur la fenetre `Confirmer` montee hors du cadre (administration). */
+.crm, .crp-dialogue {
   --crm-texte-2: #5A5E70;
   --crm-fond-neutre: #EEEEF1;
   --crm-survol: #FAFAFB;
@@ -80,6 +81,8 @@ html:has(.crm) { --crm-haut-collant: 117px; scroll-padding-top: calc(var(--nav-h
   --crm-bord-section: #C4C7D2;
   --crm-bord-page: #D5D7E0;
   --crm-ombre-page: 0 1px 3px rgba(26, 31, 60, .12);
+}
+.crm {
   min-height: 100vh;
   position: relative;
   isolation: isolate;
