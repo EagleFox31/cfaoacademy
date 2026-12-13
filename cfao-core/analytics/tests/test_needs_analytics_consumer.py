@@ -77,4 +77,11 @@ def test_every_consumed_route_is_exercised(calls):
     services.count_technicians("all")
     services.fetch_allocations_per_branch(2026)
     services.count_scheduled_trainings(2026)
-    assert {call["path"] for call in calls} == set(SPEC["paths"])
+    # La spec sert aussi cfao-planning : le core n'en consomme qu'une partie.
+    consumed = {call["path"] for call in calls}
+    assert consumed <= set(SPEC["paths"])
+    assert consumed == {
+        "/api/v1/needs/analytics/total-technicians",
+        "/api/v1/needs/analytics/allocations-per-branch",
+        "/api/v1/needs/analytics/scheduled-trainings",
+    }

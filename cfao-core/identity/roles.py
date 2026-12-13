@@ -6,6 +6,8 @@ ROLE_CATALOG = [
     {"code": "learner", "description": "Apprenant"},
     {"code": "ki", "description": "Key Instructor"},
     {"code": "pic", "description": "Partner Instructor Manager"},
+    {"code": "lecteur_cr", "description": "Lecteur des comptes rendus formateur (tous, lecture seule)"},
+    {"code": "admin_referentiel", "description": "Administrateur du référentiel des sessions (comptes rendus)"},
     {"code": "team_manager", "description": "Manager chef d'équipe"},
     {"code": "workshop_manager", "description": "Manager chef d'atelier"},
     {"code": "dps", "description": "Directeur Pièces & Services"},
