@@ -14,14 +14,23 @@ reprise au lieu de l'ecraser. `annuler` defait ce qu'un rapport a applique.
 """
 from collections import defaultdict
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
-from . import import_referentiel, referentiel
+from . import historique, import_referentiel, referentiel
 from .models import Brouillon
 from .stockage import revision_de
 
 RATTACHE, HORS = "rattache", "hors_referentiel"
 ECRIVAIN = "reprise-referentiel"
+
+
+
+DRAPEAUX_HORS_SESSION = ("manuel", "horsCatalogue", "horsReferentiel", "horsReferentielMotif")
+
+
+def sans_drapeaux_hors_session(contenu):
+    """Un compte rendu lie a une session ne garde aucune marque de saisie libre."""
+    return {k: v for k, v in contenu.items() if k not in DRAPEAUX_HORS_SESSION}
 
 
 def _code(texte):
@@ -51,16 +60,26 @@ def _ligne(b, session=None, motif=""):
             "ancienNumeroSession": c.get("numeroSession"), "ancienEcrivain": c.get("ecrivain")}
 
 
-def examiner():
-    """Le rapport, sans rien ecrire : une ligne par ancien brouillon."""
+def non_lie(b):
+    """Brouillon hors session : ni rattache, ni porteur d'une session du referentiel."""
+    c = b.contenu if isinstance(b.contenu, dict) else {}
+    return not b.session_id and referentiel.session_liee(c) is None
+
+
+def examiner(tous=False):
+    """Le rapport, sans rien ecrire : une ligne par ancien brouillon.
+
+    `tous` : chaque brouillon hors session, hors catalogue et deja examines
+    compris (liste de l'administrateur, qui rattache a la main)."""
     sessions = defaultdict(list)
     for s in referentiel._sessions().filter(formation__isnull=False):
         sessions[(_code(s.formation.code), s.debut.isoformat(), s.fin.isoformat())].append(s)
     pourvues = set(Brouillon.objects.filter(session__isnull=False).values_list("session_id", flat=True))
 
     lignes, par_session = [], defaultdict(list)
-    for b in Brouillon.objects.order_by("modifie_le", "pk"):
-        if not _a_examiner(b):
+    for b in Brouillon.objects.filter(session__isnull=True).order_by("modifie_le", "pk"):
+        # Un contenu illisible (pas un objet) n'a ni code ni dates : on l'ignore.
+        if not isinstance(b.contenu, dict) or not (non_lie(b) if tous else _a_examiner(b)):
             continue
         c = b.contenu
         cle = (_code(c.get("codeFormation")), _jour(c.get("debut")), _jour(c.get("fin")))
@@ -122,6 +141,7 @@ def appliquer(lignes):
                 if (Brouillon.objects.filter(session=session).exists()
                         or b.owner not in referentiel.formateurs_ids(session)):
                     continue
+                contenu = sans_drapeaux_hors_session(contenu)
                 contenu["sessionId"] = str(session.pk)
                 contenu["numeroSession"] = session.numero
             else:
@@ -168,3 +188,59 @@ def annuler(lignes):
                 b.save(update_fields=["contenu"])
             n += 1
     return n
+
+
+class Refus(Exception):
+    """Rattachement a la main impossible ; le message dit pourquoi."""
+
+
+def _session_cible(session_pk, numero):
+    """La session visee, par son id (proposition) ou par son numero (saisi) ; verrouillee."""
+    sessions = referentiel._sessions().select_for_update()
+    ident = str(session_pk or "")
+    if ident:
+        return sessions.filter(pk=int(ident)).first() if ident.isascii() and ident.isdigit() else None
+    numero = str(numero or "").strip()
+    trouvees = list(sessions.filter(numero__iexact=numero)[:2]) if numero else []
+    if len(trouvees) > 1:
+        raise Refus(f"plusieurs sessions portent le numéro {numero} : rattachez depuis la proposition")
+    return trouvees[0] if trouvees else None
+
+
+def rattacher_a_la_main(pk, session_pk, user, numero=None):
+    """L'administrateur rattache un brouillon hors session a une session du referentiel.
+
+    Memes garde-fous que la reprise : session libre, auteur qui l'anime,
+    stagiaires inscrits. Le contenu est reimpose d'apres le referentiel et le
+    rattachement laisse une ligne dans l'historique du compte rendu."""
+    with transaction.atomic():
+        b = Brouillon.objects.select_for_update().filter(pk=pk).first()
+        if b is None:
+            raise Refus("compte rendu introuvable")
+        if not non_lie(b):
+            raise Refus("ce compte rendu est déjà rattaché à une session")
+        session = _session_cible(session_pk, numero)
+        if session is None:
+            raise Refus("session introuvable")
+        if Brouillon.objects.filter(session=session).exists():
+            raise Refus(f"la session {session.numero} a déjà son compte rendu")
+        if b.owner not in referentiel.formateurs_ids(session):
+            raise Refus(f"l'auteur n'anime pas la session {session.numero}")
+        avant = dict(b.contenu)
+        contenu = sans_drapeaux_hors_session(avant)
+        contenu["sessionId"] = str(session.pk)
+        contenu["numeroSession"] = session.numero
+        try:
+            contenu = referentiel.reimposer(contenu, session)
+        except referentiel.StagiaireHorsSession as e:
+            raise Refus(f"{e} : inscrivez d'abord les stagiaires du compte rendu "
+                        f"à la session {session.numero}, puis rattachez-le") from e
+        # Une session pourvue entre le controle et l'ecriture : la contrainte
+        # d'unicite refuse, l'administrateur recoit le meme message qu'avant.
+        try:
+            with transaction.atomic():
+                _ecrire(b, contenu, session)
+        except IntegrityError as e:
+            raise Refus(f"la session {session.numero} a déjà son compte rendu") from e
+        historique.noter(b, user, avant)
+    return b

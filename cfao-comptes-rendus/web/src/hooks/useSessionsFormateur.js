@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chargerSessions, FILTRES_VIDES, SOURCE_ESSAI } from '../data/sessionsReferentiel'
 import { fusionnerOptions, OPTIONS_VIDES } from '../utils/filtresSessions'
+import { ecrireVisite, lireVisite } from '../utils/memoireVisite'
 
-// Le dernier resultat sans filtre, par compte : l'accueil, la barre du
+// Le dernier resultat sans filtre, par compte : la liste, la barre du
 // haut et l'assistant se montent l'un apres l'autre, aucun n'a a repartir
-// d'une liste vide.
+// d'une liste vide. Apres un rechargement, la copie de la visite
+// (`memoireVisite`) en tient lieu le temps que le service reponde.
 let memoire = null
+
+function memoireDu(compte) {
+  if (compte == null) return null
+  if (memoire?.compte === compte) return memoire
+  const copie = lireVisite('sessions', compte)
+  if (!copie || !Array.isArray(copie.sessions)) return null
+  memoire = { compte, source: copie.source ?? null, sessions: copie.sessions,
+    options: fusionnerOptions(OPTIONS_VIDES, copie.sessions) }
+  return memoire
+}
 
 /** Efface la memoire (changement de compte, tests). */
 export function oublierSessions() { memoire = null }
@@ -24,7 +36,7 @@ const DELAI_RECHERCHE = 250
 export default function useSessionsFormateur(user, filtres = FILTRES_VIDES) {
   const compte = user?.id ?? null
   const sansFiltre = Object.values(filtres).every(v => !String(v ?? '').trim())
-  const depart = sansFiltre && memoire?.compte === compte ? memoire : null
+  const depart = sansFiltre ? memoireDu(compte) : null
   const [etat, setEtat] = useState({
     sessions: depart?.sessions ?? [],
     source: depart?.source ?? null,
@@ -49,7 +61,10 @@ export default function useSessionsFormateur(user, filtres = FILTRES_VIDES) {
         if (!actif) return
         setEtat(prec => {
           const options = fusionnerOptions(prec.options, sessions)
-          if (sansFiltre) memoire = { compte, source, sessions, options }
+          if (sansFiltre) {
+            memoire = { compte, source, sessions, options }
+            ecrireVisite('sessions', { source, sessions }, compte)
+          }
           return { sessions, source, chargement: false, erreur: null, options }
         })
       })

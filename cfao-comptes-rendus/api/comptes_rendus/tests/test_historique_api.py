@@ -116,12 +116,12 @@ def test_la_carte_de_session_montre_externe(client, pdp_fidele, s):
 
 # ── Hors catalogue ─────────────────────────────────────────────────────
 
-def test_hors_catalogue_accepte_referentiel_rempli(client, pdp_fidele, referentiel):
+def test_negatif_hors_catalogue_n_est_plus_cree(client, pdp_fidele, referentiel):
+    # 11/12 : un compte rendu part toujours d'une session.
     corps_libre = {"sessionId": "manuel-1700000000", "horsCatalogue": True, "textes": {"a": "b"}}
-    assert client("f-a").put(url("hc"), corps_libre, format="json").status_code == 200
-    b = Brouillon.objects.get(ident="hc")
-    assert b.session_id is None and b.contenu["horsCatalogue"] is True
-    assert client("f-a").get(f"{url('hc')}/verrou").status_code == 404  # un seul auteur, pas de verrou
+    r = client("f-a").put(url("hc"), corps_libre, format="json")
+    assert r.status_code == 400 and "hors session" in r.json()["erreur"]
+    assert not Brouillon.objects.filter(ident="hc").exists()
 
 
 def test_negatif_sans_le_drapeau_le_referentiel_reste_impose(client, pdp_fidele, referentiel):
@@ -129,6 +129,8 @@ def test_negatif_sans_le_drapeau_le_referentiel_reste_impose(client, pdp_fidele,
     assert r.status_code == 400
 
 
-def test_negatif_hors_catalogue_ne_porte_pas_de_session(client, s, pdp_fidele):
-    r = client("f-a").put(url("hc"), corps(s, horsCatalogue=True), format="json")
-    assert r.status_code == 400 and not Brouillon.objects.filter(ident="hc").exists()
+def test_le_drapeau_hors_catalogue_ne_reste_pas_sur_une_session(client, s, pdp_fidele):
+    r = client("f-a").put(url("hc"), corps(s, horsCatalogue=True, manuel=True), format="json")
+    assert r.status_code == 200
+    contenu = Brouillon.objects.get(ident="hc").contenu
+    assert "horsCatalogue" not in contenu and "manuel" not in contenu

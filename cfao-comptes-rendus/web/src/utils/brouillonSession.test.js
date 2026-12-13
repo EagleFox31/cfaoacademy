@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  brouillonVide, depuisSession, estSessionReferentiel, identiteVerrouillee, sessionDepuisBrouillon,
+  brouillonVide, depuisSession, estHorsSession, estSessionReferentiel, identiteVerrouillee, sessionDepuisBrouillon,
 } from './brouillonSession'
 
 const SESSION_API = {
@@ -91,5 +91,30 @@ describe('sessionDepuisBrouillon', () => {
     const s = sessionDepuisBrouillon({ intitule: 'X', codeFormation: 'C', marque: 'M', lieu: 'L', pays: 'P', debut: 'd', fin: 'f' })
     expect(s.moduleFormation).toBe('X')
     expect(s.paysHote).toBe('P')
+  })
+})
+
+describe('compte rendu hors session', () => {
+  const FORMATEUR = { roles: ['formateur'] }
+  const SUPERADMIN = { roles: ['superadmin'] }
+
+  it('une session du referentiel (identifiant numerique) est en session', () => {
+    expect(estHorsSession({ sessionId: '42' }, FORMATEUR)).toBe(false)
+    expect(estHorsSession({ sessionId: 42, modifieLe: '2026-01-10T10:00:00Z' }, FORMATEUR)).toBe(false)
+  })
+  it('une ancienne saisie libre ou une session d\'essai est hors session', () => {
+    expect(estHorsSession({ sessionId: 'manuel-1' }, FORMATEUR)).toBe(true)
+    expect(estHorsSession({ sessionId: 'ses-3' }, FORMATEUR)).toBe(true)
+  })
+  it('un compte rendu deja enregistre sans session est hors session', () => {
+    expect(estHorsSession({ sessionId: null, modifieLe: '2026-01-10T10:00:00Z' }, FORMATEUR)).toBe(true)
+  })
+  it('un brouillon neuf, vide, ne l\'est pas encore', () => {
+    expect(estHorsSession(brouillonVide(), FORMATEUR)).toBe(false)
+    expect(estHorsSession({}, FORMATEUR)).toBe(false)
+  })
+  it("l'equipe technique (superadmin) garde la main", () => {
+    expect(estHorsSession({ sessionId: 'manuel-1' }, SUPERADMIN)).toBe(false)
+    expect(estHorsSession({ sessionId: null, modifieLe: '2026-01-10T10:00:00Z' }, SUPERADMIN)).toBe(false)
   })
 })

@@ -890,9 +890,8 @@
    l'en-tête et les actions restent visibles, et seul le contenu de
    l'étape défile quand il est plus long que la place disponible.
 
-   Le pied de page éditorial est retiré de cette page (cf.
-   TrainerReportNew) : on ne part pas lire les actualités au milieu
-   d'une saisie.
+   Le pied de page éditorial est retiré de cette page : on ne part pas
+   lire les actualités au milieu d'une saisie.
    ══════════════════════════════════════════════════════════════════ */
 
 .cr-assistant {
@@ -1033,10 +1032,8 @@
   .cr-assistant .cr-panel { overflow-y: visible; }
   .cr-assistant .cr-revue .cr-sommaire,
   .cr-assistant .cr-scene { height: auto; }
-  /* Les boutons de la consigne passent a la ligne plutot que de
-     deborder et faire defiler toute la page de cote. */
-  .cr-assistant .cr-consigne { flex-wrap: wrap; }
-  .cr-assistant .cr-consigne-actions,
+  /* Les boutons passent a la ligne plutot que de deborder et faire
+     defiler toute la page de cote. */
   .cr-assistant .cr-export-groupe { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
   .cr-assistant .cr-actions {
     position: sticky;
@@ -1089,19 +1086,15 @@
 
 /* Le formulaire et sa liste : la liste prend la hauteur restante et
    défile seule, l'en-tête du formulaire reste lisible. */
-/* Les deux modes de la phase 1 portent une liste de participants : le
-   formulaire de saisie libre, et la fiche reprise du planning. Dans les
-   deux cas l'en-tête reste visible et seule la liste défile — on doit
-   pouvoir corriger une date sans remonter la page. */
-.cr-assistant .cr-panel--formulaire,
+/* La fiche reprise du planning porte une liste de participants :
+   l'en-tête reste visible et seule la liste défile — on doit pouvoir
+   corriger une date sans remonter la page. */
 .cr-assistant .cr-panel--fiche {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.cr-assistant .cr-panel--formulaire .cr-panel-head,
 .cr-assistant .cr-panel--fiche .cr-panel-head,
-.cr-assistant .cr-panel--formulaire .cr-form,
 .cr-assistant .cr-panel--fiche .cr-fiche { flex: none; }
 
 .cr-assistant .cr-participants {
@@ -2605,7 +2598,6 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   line-height: 1.5;
 }
 
-
 /* ---- Bilan : les quatre rubriques de la diapositive ---- */
 
 .cr-bilan-rubriques {
@@ -3140,35 +3132,6 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   cursor: pointer; padding: 0 2px;
 }
 
-/* ══════════════════════════════════════════════════════════════════
-   Consigne d'ecran : quoi faire, et ce qui vient ensuite
-   ══════════════════════════════════════════════════════════════════ */
-/* Elle remplace le titre et son explication en petit : la phrase
-   d'action est ce qu'on lit en premier, en gros, sans chercher. */
-.cr-consigne {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 22px;
-  padding-left: 16px;
-  border-left: 4px solid var(--red);
-}
-.cr-consigne-texte { min-width: 0; display: grid; gap: 4px; }
-.cr-consigne-faire {
-  margin: 0;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -.01em;
-  color: var(--ink);
-}
-.cr-consigne-ensuite { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
-.cr-consigne-actions { flex: none; display: flex; align-items: center; gap: 10px; }
-/* Dans l'en-tete fige des notes, la bande garde le fond du panneau. */
-.cr-panel-head--fige.cr-consigne { padding-left: 30px; border-left: 0; box-shadow: inset 4px 0 0 var(--red); }
-
 /* Enregistrement automatique, rendu visible sous le titre. */
 .cr-enregistre {
   margin: -6px 0 10px;
@@ -3176,10 +3139,6 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
   font-weight: 600;
   color: #147a41;
 }
-/* En tete d'une page a completer, la place est comptee : la consigne
-   reste la premiere chose lue, un cran plus petite. */
-.cr-scene-tete.cr-consigne { margin-bottom: 12px; }
-.cr-scene-tete.cr-consigne .cr-consigne-faire { font-size: 18px; }
 
 /* Raison d'un bouton de redaction grise, lisible sans survol. */
 .cr-redac-raison { font-size: 12px; color: var(--muted); }
@@ -3561,69 +3520,6 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 
 .cr-ajouts-stagiaires { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 
-.cr-reprise-voile {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(16, 20, 48, .38);
-}
-.cr-reprise {
-  width: min(760px, 100%);
-  max-height: calc(100vh - 48px);
-  overflow: auto;
-  padding: 18px 20px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  background: var(--paper-2);
-  box-shadow: 0 24px 60px rgba(16, 20, 48, .25);
-}
-.cr-reprise-tete { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.cr-reprise-titre { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
-.cr-reprise-tete .cr-import-fermer { margin-left: auto; }
-.cr-reprise-sources,
-.cr-reprise-stagiaires {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: min(52vh, 420px);
-  overflow: auto;
-}
-.cr-reprise-sources { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
-.cr-reprise-source {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--paper);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.cr-reprise-source:hover { border-color: var(--red); }
-.cr-reprise-source-titre { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
-.cr-reprise-source-meta { font-size: 12px; color: var(--muted); }
-.cr-reprise-stagiaire {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: var(--paper);
-  cursor: pointer;
-}
-.cr-reprise-stagiaire input { width: 16px; height: 16px; accent-color: var(--red); }
-.cr-reprise-stagiaire--deja { opacity: .6; cursor: default; }
-.cr-reprise-stagiaire .cr-badge { margin-left: auto; }
-.cr-reprise-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; }
-
 /* ── Effacer depuis le cadre du bareme, avis en un seul tableau ─── */
 
 /* Le bouton d'effacement se range a droite du cadre de reglage. */
@@ -3826,6 +3722,8 @@ fieldset.cr-bloc-corps { border: 0; margin: 0; min-width: 0; }
 .cr-admin-cr-outils { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 8px 0; }
 .cr-admin-cr-outils input { min-width: 260px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; }
 .cr-admin-cr-actions { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.cr-admin-rattacher { display: inline-flex; gap: 6px; align-items: center; }
+.cr-admin-rattacher input { width: 9.5em; padding: 4px 8px; font: inherit; border: 1px solid var(--rule); border-radius: 8px; }
 
 /* Administration : comptes (superadmin) */
 .cr-admin-compte-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 8px 0; padding: 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); }

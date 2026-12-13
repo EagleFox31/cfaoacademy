@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { confirmationRetirer } from '../../utils/textesConfirmation'
+import Confirmer from '../cr/Confirmer'
+import useConfirmation from '../../hooks/useConfirmation'
 import {
   ajouterAnimateur, ajouterStagiaire, champsChanges, chercherSessions, corrigerSession, formulaireDe, lieuAvecPays, lireFiche,
   marquerAbsent, messageEchec, modifierAnimateur, nbJours, retirerAnimateur, retirerStagiaire, texteCorrection,
@@ -110,6 +113,7 @@ function Animateurs({ fiche, agir, occupe }) {
   const [nouveau, setNouveau] = useState({ nom: '', formateurId: '' })
   const bloque = !modifiable.animateurs
   const fige = bloque || Boolean(occupe)
+  const { confirmer, fenetre } = useConfirmation()
   const ajouter = e => {
     e.preventDefault()
     agir('anim-ajout', () => ajouterAnimateur(session.id, nouveau), `Formateur ${nouveau.nom} ajouté.`)
@@ -153,7 +157,7 @@ function Animateurs({ fiche, agir, occupe }) {
                 <td className="cr-admin-cr-actions">
                   <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit" disabled={fige}
                     aria-label={`Retirer ${a.nom}`}
-                    onClick={() => window.confirm(`Retirer ${a.nom} de la session ?`)
+                    onClick={async () => (await confirmer(confirmationRetirer(a.nom, 'animateurs')))
                       && agir(`anim-${a.pk}`, () => retirerAnimateur(session.id, a.pk), `${a.nom} retiré.`)}>
                     Retirer
                   </button>
@@ -185,6 +189,7 @@ function Animateurs({ fiche, agir, occupe }) {
           </div>
         </form>
       )}
+      <Confirmer {...fenetre} />
     </>
   )
 }
@@ -193,6 +198,7 @@ function Animateurs({ fiche, agir, occupe }) {
 function Stagiaires({ fiche, agir, occupe }) {
   const { session, limites = {} } = fiche
   const fige = Boolean(occupe)
+  const { confirmer, fenetre } = useConfirmation()
   const vide = { nom: '', prenom: '', pays: session.paysHote || '' }
   const [nouveau, setNouveau] = useState(vide)
   const ajouter = e => {
@@ -230,7 +236,7 @@ function Stagiaires({ fiche, agir, occupe }) {
                   {p.retirable ? (
                     <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit" disabled={fige}
                       aria-label={`Retirer ${p.nom} ${p.prenom}`}
-                      onClick={() => window.confirm(`Retirer ${p.nom} ${p.prenom} de la session ?`)
+                      onClick={async () => (await confirmer(confirmationRetirer(`${p.nom} ${p.prenom}`, 'stagiaires')))
                         && agir(`stag-${p.id}`, () => retirerStagiaire(session.id, p.id), `${p.nom} retiré.`)}>
                       Retirer
                     </button>
@@ -261,6 +267,7 @@ function Stagiaires({ fiche, agir, occupe }) {
           </button>
         </div>
       </form>
+      <Confirmer {...fenetre} />
     </>
   )
 }

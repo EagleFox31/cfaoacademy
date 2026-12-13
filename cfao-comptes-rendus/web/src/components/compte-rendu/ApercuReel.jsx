@@ -2,6 +2,42 @@ import { useEffect, useRef, useState } from 'react'
 import { signalerErreur } from '../../utils/journalErreurs'
 import { adresse } from '../../lib/adresse'
 
+/** Delai de frappe avant de convertir : sans lui chaque caractere lancerait une conversion. */
+export const DIFFERE_APERCU = 400
+
+/**
+ * Lance la conversion de `demande` (`{ diapo, valeurs, voisines }`) apres le
+ * differe de frappe et previent `pret(blob)` ou `echec(erreur)`. Renvoie de
+ * quoi l'abandonner : une conversion depassee (autre page, demontage) est
+ * abandonnee, pas seulement ignoree. Laissees en vol, elles occupaient les
+ * connexions du navigateur et retardaient l'enregistrement du compte rendu
+ * et le signe de vie du verrou.
+ */
+export function convertirPage(demande, { pret, echec }) {
+  let annule = false
+  const abandon = new AbortController()
+  const minuteur = setTimeout(async () => {
+    try {
+      const r = await fetch(adresse('/apercu/page'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...demande, voisines: demande.voisines || [] }),
+        signal: abandon.signal,
+      })
+      if (!r.ok) throw new Error(String(r.status))
+      const blob = await r.blob()
+      if (!annule) pret(blob)
+    } catch (e) {
+      if (!annule) echec(e)
+    }
+  }, DIFFERE_APERCU)
+  return () => {
+    annule = true
+    clearTimeout(minuteur)
+    abandon.abort()
+  }
+}
+
 /**
  * L'image reelle de la diapositive, convertie depuis le modele.
  *
@@ -32,43 +68,28 @@ export default function ApercuReel({ diapo, valeurs, voisines, secours }) {
   useEffect(() => {
     if (!diapo) return undefined
     const marque = ++dernier.current
-    let annule = false
-    let url = null
 
     // L'image affichee ne correspond plus : elle s'efface tout de suite,
     // sans attendre la fin du differe — sinon la page precedente resterait
     // visible le temps qu'il s'ecoule.
     setEtat('chargement')
 
-    // Laisser retomber la frappe avant de convertir : sans cela chaque
-    // caractere lancerait une conversion.
-    const minuteur = setTimeout(async () => {
-      try {
-        const r = await fetch(adresse('/apercu/page'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ diapo, valeurs, voisines: voisines || [] }),
-        })
-        if (!r.ok) throw new Error(String(r.status))
-        const blob = await r.blob()
-        if (annule || marque !== dernier.current) return
-        url = URL.createObjectURL(blob)
+    // Abandonnee au changement de page comme au demontage (`convertirPage`).
+    return convertirPage({ diapo, valeurs, voisines }, {
+      pret: blob => {
+        if (marque !== dernier.current) return
+        const url = URL.createObjectURL(blob)
         setImage(ancien => {
           if (ancien) URL.revokeObjectURL(ancien)
           return url
         })
         setEtat('pret')
-      } catch (e) {
-        if (annule) return
+      },
+      echec: e => {
         setEtat('indisponible')
         signalerErreur("apercu d'une page", e, { diapo })
-      }
-    }, 400)
-
-    return () => {
-      annule = true
-      clearTimeout(minuteur)
-    }
+      },
+    })
   }, [diapo, valeurs, voisines])
 
   if (etat === 'indisponible') {

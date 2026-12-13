@@ -58,7 +58,7 @@ const SSO_PROVIDERS = [
 
 /**
  * Écran de chargement après la connexion, comme à l'entrée du portail :
- * 'loading' → 'leaving' (fondu) → 'done' (l'accueil prend la suite).
+ * 'loading' → 'leaving' (fondu) → 'done' (la liste prend la suite).
  */
 function useEntreeDansLePortail(actif) {
   const [phase, setPhase] = useState('loading')
@@ -84,7 +84,7 @@ export default function Connexion() {
   const retour = lieu.state?.retour || '/'
 
   // Vrai dès qu'une connexion vient d'aboutir : le chargement s'affiche
-  // avant l'accueil. Un compte déjà ouvert à l'arrivée y va directement.
+  // avant la liste. Un compte déjà ouvert à l'arrivée y va directement.
   const dejaConnecte = useRef(Boolean(user))
   const [entree, setEntree] = useState(false)
   const phase = useEntreeDansLePortail(entree)

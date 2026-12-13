@@ -228,8 +228,10 @@ def test_negatif_le_formateur_lecteur_ne_copie_pas_un_brouillon_sans_session(cli
     assert list(Brouillon.objects.values_list("owner", flat=True)) == ["f-c"]
 
 
-def test_le_formateur_lecteur_ecrit_toujours_les_siens(client, pdp_fidele):
-    r = client("fl").put(url("a-moi"), {"horsCatalogue": True, "textes": {"bilan": "B"}}, format="json")
+def test_le_formateur_lecteur_ecrit_toujours_les_siens(client, pdp_fidele, referentiel):
+    session = referentiel["S-2603"]
+    Animation.objects.filter(session=session, formateur_id="f-b").update(formateur_id="fl")
+    r = client("fl").put(url("a-moi"), corps(session, textes={"bilan": "B"}), format="json")
     assert r.status_code == 200
     assert client("fl").get("/cr-donnees/brouillons").json()["consultation"] == []
 

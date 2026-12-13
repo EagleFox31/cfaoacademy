@@ -70,46 +70,6 @@ export const COLONNES_NOTES = [
   { champ: 'sortiePratBrut', bareme: 'sortiePratique', libelle: 'Pratique' },
 ]
 
-/** Les alertes d'un tableau de notes, une par cellule fautive : les
- * erreurs d'abord (dans l'ordre des lignes), puis les avertissements.
- * Chaque alerte nomme la ligne, le stagiaire et la colonne, pour que le
- * formateur la retrouve sans chercher.
- */
-export function alertesNotes(participants, baremes = BAREMES, { pourcentage = false } = {}) {
-  const erreurs = []
-  const avertissements = []
-  ;(participants || []).forEach((p, i) => {
-    const qui = `Ligne ${i + 1}, ${[p?.prenom, p?.nom].filter(Boolean).join(' ') || 'sans nom'}`
-    for (const col of COLONNES_NOTES) {
-      const brut = String(p?.[col.champ] ?? '').trim()
-      if (brut === '') continue
-      const n = lireNote(brut)
-      const max = baremes[col.bareme]
-      let message = null
-      if (n == null) message = `${brut} n’est pas une note`
-      else if (n < 0) message = `${brut} est négatif`
-      else if (n > max) {
-        message = pourcentage ? `${brut} dépasse 100 %` : `${brut} dépasse le barème de ${max}`
-      }
-      if (message) {
-        erreurs.push({
-          id: `${p?.id ?? i}-${col.champ}`, participant: p?.id, champ: col.champ,
-          niveau: 'erreur', message: `${qui}, ${col.libelle} : ${message}`,
-        })
-      }
-    }
-    const c = calculer(p, baremes)
-    if (c.progression != null && c.progression < 0) {
-      avertissements.push({
-        id: `${p?.id ?? i}-progression`, participant: p?.id, champ: 'sortieTheoBrut',
-        niveau: 'avertissement',
-        message: `${qui} : la théorie finale est inférieure au test d’entrée`,
-      })
-    }
-  })
-  return [...erreurs, ...avertissements]
-}
-
 /** Le seuil de validation CFAO par defaut. Chaque compte rendu peut porter
  * le sien (`brouillon.seuil`) ; sans lui, c'est celui-ci.
  */

@@ -28,6 +28,49 @@ export async function deverrouiller(ident) {
   return r.json()
 }
 
+/**
+ * Les comptes rendus hors session (anciennes saisies libres), à rattacher
+ * (action Cerbos `rattacher`) ; `null` quand l'accès est refusé.
+ */
+export async function lireNonRattaches() {
+  const r = await fetch(`${ROUTE}/non-rattaches`)
+  if (r.status === 403) return null
+  if (!r.ok) throw new Error(String(r.status))
+  return (await r.json()).comptesRendus
+}
+
+/**
+ * Rattache le compte rendu `brouillon` à une session : `{ session }` (id
+ * proposé par le service) ou `{ numero }` (saisi). Le refus du service
+ * revient en message lisible.
+ */
+export async function rattacher(brouillon, cible) {
+  const r = await fetch(`${ROUTE}/non-rattaches/${encodeURIComponent(brouillon)}/rattacher`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cible),
+  })
+  const corps = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(corps.erreur || corps.detail || 'Le rattachement a échoué. Réessayez.')
+  return corps
+}
+
+/**
+ * L'issue d'un rattachement, pour le panneau : `ok` (la liste se recharge)
+ * et le message à annoncer. `envoyer` remplace `rattacher` dans les tests.
+ */
+export async function issueRattachement(brouillon, cible, envoyer = rattacher) {
+  try {
+    const r = await envoyer(brouillon, cible)
+    return { ok: true, message: `Compte rendu rattaché à la session ${r.session}.` }
+  } catch (e) {
+    return { ok: false, message: `Rattachement refusé : ${String(e?.message || '').replace(/\.$/, '')}.` }
+  }
+}
+
+/** « TS05-G3 · Châssis · 05/01/2026 – 09/01/2026 » d'un compte rendu hors session. */
+export function texteHorsSession(c) {
+  return texteSession({ numero: c.code, libelle: c.intitule, debut: c.debut, fin: c.fin }) || 'Sans code ni intitulé'
+}
+
 const date = iso => {
   const d = iso ? new Date(iso) : null
   return d && !Number.isNaN(d.getTime()) ? d : null

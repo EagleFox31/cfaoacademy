@@ -226,12 +226,12 @@ describe('une session du planning retouchee sans note', () => {
   })
 })
 
-describe('brouillonsEnCours', () => {
+describe('brouillonsEnregistres', () => {
   it('liste un brouillon de session commence, pas seulement les saisies libres', async () => {
     const m = await onglet()
     m.enregistrer('6', { sessionId: '6', type: 'formation', participants: [{ nom: 'A', entreeBrut: '11' }] })
     m.enregistrer('manuel-1', { sessionId: 'manuel-1', manuel: true, intitule: 'Atelier', lieu: 'Libreville' })
-    expect(m.brouillonsEnCours().map(b => b.id).sort()).toEqual(['6', 'manuel-1'])
+    expect(m.brouillonsEnregistres().map(b => b.id).sort()).toEqual(['6', 'manuel-1'])
   })
 })
 
@@ -562,10 +562,37 @@ describe('les corrections apres audit', () => {
   })
 
   it('oublier efface en local quand le serveur accepte ou ne connait pas le compte rendu', async () => {
+    for (const reponse of [
+      { ok: true, status: 200, json: async () => ({ supprime: true }) },
+      { ok: false, status: 404, json: async () => ({}) },
+    ]) {
+      const a = await onglet()
+      a.adopter('42', LIE)
+      vi.stubGlobal('fetch', async () => reponse)
+      expect(await a.oublier('42')).toBeNull()
+      expect(local()['42']).toBeUndefined()
+    }
+  })
+
+  it('oublier n efface rien quand le serveur refuse la suppression (403)', async () => {
     const a = await onglet()
     a.adopter('42', LIE)
-    expect(await a.oublier('42')).toBeNull()
-    expect(local()['42']).toBeUndefined()
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 403, json: async () => ({ erreur: 'x' }), text: async () => '' }))
+    expect(await a.oublier('42')).toMatch(/depuis votre compte/)
+    expect(local()['42']).toBeTruthy()
+  })
+
+  it('oublier n efface rien quand le serveur echoue ou ne repond pas', async () => {
+    for (const panne of [
+      async () => ({ ok: false, status: 500, json: async () => ({}) }),
+      async () => { throw new Error('hors ligne') },
+    ]) {
+      const a = await onglet()
+      a.adopter('42', LIE)
+      vi.stubGlobal('fetch', panne)
+      expect(await a.oublier('42')).toMatch(/n’a pas pu être supprimé/)
+      expect(local()['42']).toBeTruthy()
+    }
   })
 })
 

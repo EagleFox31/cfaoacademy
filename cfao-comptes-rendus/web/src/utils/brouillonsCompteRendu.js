@@ -15,12 +15,13 @@
  * arrete. Chaque acces est garde : un brouillon non synchronise est un
  * desagrement, une page blanche est une panne.
  */
-import { pagesARemplir } from '../components/compte-rendu/PhaseVerification'
+import { compteRenduTermine, pagesARemplir } from './pagesRapport'
 import { SESSIONS_FORMATEUR } from '../data/mock_sessions_formateur'
 import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSession'
 import { adresse } from '../lib/adresse'
 import { etapeDe } from './etapesCompteRendu'
 import { lecteurSeulement, profilRetenu } from './roles'
+import { ecrireVisite, lireVisite } from './memoireVisite'
 
 const CLE_ANCIENNE = 'cfao.comptes-rendus'
 const API = adresse('/cr-donnees/brouillons')
@@ -98,7 +99,7 @@ async function serveur(chemin, options = {}) {
     if (r.status === 423) {
       try { return { ...(await r.json()), verrouille: true } } catch { return { verrouille: true, verrou: null } }
     }
-    if (options.method === 'PUT' && (r.status === 400 || r.status === 403)) {
+    if (['PUT', 'DELETE'].includes(options.method) && (r.status === 400 || r.status === 403)) {
       return { refus: true, statut: r.status, message: await motifDuRefus(r) }
     }
     if (!r.ok) return null
@@ -290,7 +291,22 @@ const enFile = new Map()
 // parti avant elle ne concerne plus la version affichee.
 const generations = new Map()
 const nouvelleGeneration = id => generations.set(id, (generations.get(id) || 0) + 1)
-async function partir(id) {
+// Les envois partis et encore sans reponse : rendre le verrou avant leur
+// reponse ferait refuser (423) un PUT double par le DELETE.
+const enVol = new Map()
+function partir(id) {
+  const envoi = expedier(id)
+  if (!enVol.has(id)) enVol.set(id, new Set())
+  const vols = enVol.get(id)
+  vols.add(envoi)
+  const fin = () => {
+    vols.delete(envoi)
+    if (!vols.size && enVol.get(id) === vols) enVol.delete(id)
+  }
+  envoi.then(fin, fin)
+  return envoi
+}
+async function expedier(id) {
   clearTimeout(enAttente.get(id))
   enAttente.delete(id)
   const brouillon = enFile.get(id)
@@ -374,6 +390,31 @@ export async function renvoyer(id) {
   envoyer(id, { ...copie, revision: base(id, copie) })
   await partir(id)
   return !nonEnvoyes.has(id)
+}
+
+/**
+ * Fait partir tout de suite ce qui attend : la saisie en file, ou celle
+ * restee sans reponse. A attendre avant de rendre le verrou, sinon l'envoi
+ * arrive apres et le serveur le refuse (423) : la saisie ne reste qu'ici.
+ */
+export async function viderEnvoi(id) {
+  // Un envoi deja parti (frappe, onglet masque) est attendu, puis ce qui
+  // reste repart : la saisie faite pendant sa requete, ou celle qu'il a
+  // laissee en souffrance. Trois tours au plus : rien ne retient le verrou
+  // indefiniment.
+  for (let tour = 0; tour < 3; tour++) {
+    const vols = [...(enVol.get(id) || [])]
+    if (vols.length) {
+      await Promise.allSettled(vols)
+      continue
+    }
+    if (enFile.has(id)) {
+      await partir(id)
+      continue
+    }
+    if (nonEnvoyes.has(id)) await renvoyer(id)
+    return
+  }
 }
 
 // Onglet ferme ou masque : ce qui attendait part tout de suite.
@@ -676,11 +717,14 @@ export function surveiller(id, quand) {
 }
 
 const SUPPRESSION_REFUSEE = 'Un collègue modifie ce compte rendu : il ne peut pas être supprimé maintenant.'
+const SUPPRESSION_INTERDITE = 'Ce compte rendu ne peut pas être supprimé depuis votre compte.'
+const SUPPRESSION_ECHOUEE = 'Le brouillon n’a pas pu être supprimé : vérifiez la connexion, puis réessayez.'
 
 /**
- * Efface un brouillon, ici et sur le serveur. Un compte rendu qu'un autre
- * formateur modifie (423) n'est pas effacé : renvoie alors le motif, que
- * `surveillerRefus` reçoit aussi ; sinon `null`.
+ * Efface un brouillon, ici et sur le serveur, seulement si le serveur l'a
+ * effacé (2xx) ou ne le connait pas (404). Sinon rien n'est effacé et le
+ * motif est renvoyé : compte rendu qu'un autre formateur modifie (423, que
+ * `surveillerRefus` reçoit aussi), refus ou panne. `null` quand c'est fait.
  */
 export async function oublier(id) {
   const ident = identServeur(id)
@@ -689,6 +733,8 @@ export async function oublier(id) {
     signalerRefus(id, SUPPRESSION_REFUSEE)
     return SUPPRESSION_REFUSEE
   }
+  if (r?.refus) return SUPPRESSION_INTERDITE
+  if (r !== undefined && !r?.supprime) return SUPPRESSION_ECHOUEE
   const tout = lire()
   delete tout[id]
   ecrire(tout)
@@ -735,7 +781,17 @@ export async function synchroniser() {
   if (reponse.formateurs && typeof reponse.formateurs === 'object') {
     try { localStorage.setItem(cleFormateurs(), JSON.stringify(reponse.formateurs)) } catch { /* quota plein */ }
   }
+  ecrireVisite('brouillonsSynchro', true)
   return brouillonsEnregistres()
+}
+
+/**
+ * Vrai quand ce navigateur a deja ete rapproche du serveur pendant la
+ * visite : ses brouillons sont fiables, la page les montre sans attendre
+ * la synchronisation suivante.
+ */
+export function dejaSynchronise() {
+  return lireVisite('brouillonsSynchro') === true
 }
 
 /** Les brouillons en cours, du plus recent au plus ancien. */
@@ -759,11 +815,13 @@ export function brouillonsEnregistres() {
         // titre presentable : mieux vaut dire que rien n'est encore saisi.
         session: b.intitule || (b.sessionId?.startsWith('manuel-') ? null : b.sessionId),
         code: b.codeFormation || '',
+        codeSession: b.numeroSession || '',
         manuel: !!b.manuel,
         debut: b.debut || '',
         fin: b.fin || '',
         marque: b.marque || '',
         lieu: b.lieu || '',
+        pays: b.pays || '',
         effectif: presents.length,
         notes: presents.filter(aDesNotes).length,
         certification: b.type === 'certification',
@@ -776,7 +834,7 @@ export function brouillonsEnregistres() {
         // PowerPoint quand plus aucune page n'est a remplir), la meme marque
         // que le statut du serveur. Une page videe ensuite la retire
         // (`enregistrer`) : le compte rendu redevient en cours.
-        termine: !!b.termineLe && pagesARemplir(b, sessionDuBrouillon(b)) === 0,
+        termine: compteRenduTermine(b, sessionDuBrouillon(b)),
         termineLe: b.termineLe || b.modifieLe,
       }
     })
@@ -794,16 +852,3 @@ export function sessionDuBrouillon(b) {
 
 /** Un compte rendu termine quitte les saisies en cours pour l'archive. */
 export const estTermine = b => !!b?.termine
-
-/**
- * Les saisies en cours, sans les comptes rendus termines. Les brouillons
- * vides sont deja ecartes par `brouillonsEnregistres` : la liste recue est
- * un resume sans notes ni textes, `aDuContenu` n'y aurait aucun sens.
- */
-export const brouillonsEnCours = (liste = brouillonsEnregistres()) => liste
-  .filter(b => !estTermine(b))
-
-/** Les comptes rendus termines, du plus recent au plus ancien. */
-export const brouillonsTermines = (liste = brouillonsEnregistres()) => liste
-  .filter(estTermine)
-  .sort((a, b) => String(b.termineLe).localeCompare(String(a.termineLe)))

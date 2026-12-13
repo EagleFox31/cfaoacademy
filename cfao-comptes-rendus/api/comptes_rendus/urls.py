@@ -25,6 +25,8 @@ urlpatterns = [
     path("cr-donnees/administration/comptes/<str:identifiant>", comptes_admin.Compte.as_view()),
     path("cr-donnees/administration/comptes/<str:identifiant>/mot-de-passe", comptes_admin.MotDePasse.as_view()),
     path("cr-donnees/administration/comptes-rendus", views.ComptesRendusAdmin.as_view()),
+    path("cr-donnees/administration/comptes-rendus/non-rattaches", views.NonRattachesAdmin.as_view()),
+    path("cr-donnees/administration/comptes-rendus/non-rattaches/<int:pk>/rattacher", views.RattacherAdmin.as_view()),
     path("cr-donnees/administration/sessions/<str:pk>", sessions_admin.SessionCorrection.as_view()),
     path("cr-donnees/administration/sessions/<str:pk>/animateurs", sessions_admin.Animateurs.as_view()),
     path("cr-donnees/administration/sessions/<str:pk>/animateurs/<str:ident>", sessions_admin.Animateur.as_view()),

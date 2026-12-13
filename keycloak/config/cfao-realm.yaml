@@ -49,6 +49,8 @@ roles:
     - { name: learner,           description: Apprenant }
     - { name: ki,                description: Key Instructor }
     - { name: pic,               description: Partner Instructor Manager }
+    - { name: lecteur_cr,        description: "Lecteur des comptes rendus formateur (tous, lecture seule)" }
+    - { name: admin_referentiel, description: Administrateur du référentiel des sessions (comptes rendus) }
     - { name: team_manager,      description: Manager chef d'équipe }
     - { name: workshop_manager,  description: Manager chef d'atelier }
     - { name: dps,               description: Directeur Pièces & Services }

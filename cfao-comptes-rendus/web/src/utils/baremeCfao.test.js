@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   lireNote, nettoyerNote, enPourcentage, calculer, syntheseGroupe, anomalies, seuilDe, SEUIL_DEFAUT,
-  reglesAuSeuil, afficher, afficherProgression, baremesDe, convertirNote, alertesNotes,
+  reglesAuSeuil, afficher, afficherProgression, baremesDe, convertirNote,
   BAREMES, BAREMES_POURCENTAGE,
 } from './baremeCfao'
 
@@ -162,35 +162,6 @@ describe('convertirNote', () => {
   it('laisse une saisie vide ou illisible telle quelle', () => {
     expect(convertirNote('', 30, 100)).toBe('')
     expect(convertirNote('abc', 30, 100)).toBe('abc')
-  })
-})
-
-describe('alertesNotes', () => {
-  const p = (id, nom, e, t, pr) => ({ id, prenom: 'Jean', nom, entreeBrut: e, sortieTheoBrut: t, sortiePratBrut: pr })
-  it('nomme la ligne, le stagiaire, la colonne et le bareme depasse', () => {
-    const a = alertesNotes([p(1, 'Martin', '10', '20', '15'), p(2, 'Durand', '10', '20', '22')])
-    expect(a).toHaveLength(1)
-    expect(a[0]).toMatchObject({ participant: 2, champ: 'sortiePratBrut', niveau: 'erreur' })
-    expect(a[0].message).toBe('Ligne 2, Jean Durand, Pratique : 22 dépasse le barème de 20')
-  })
-  it('met les erreurs avant les avertissements', () => {
-    const a = alertesNotes([p(1, 'A', '20', '10', '15'), p(2, 'B', '35', '20', '15')])
-    expect(a.map(x => x.niveau)).toEqual(['erreur', 'avertissement'])
-    expect(a[1].message).toBe('Ligne 1, Jean A : la théorie finale est inférieure au test d’entrée')
-  })
-  it('signale une note illisible ou negative', () => {
-    const a = alertesNotes([p(1, 'A', 'x', '-2', '')])
-    expect(a.map(x => x.message)).toEqual([
-      'Ligne 1, Jean A, Test d’entrée : x n’est pas une note',
-      'Ligne 1, Jean A, Théorie finale : -2 est négatif',
-    ])
-  })
-  it('parle en pourcentage en saisie en pourcentage', () => {
-    const a = alertesNotes([p(1, 'A', '120', '', '')], BAREMES_POURCENTAGE, { pourcentage: true })
-    expect(a[0].message).toBe('Ligne 1, Jean A, Test d’entrée : 120 dépasse 100 %')
-  })
-  it('ne signale rien sans saisie', () => {
-    expect(alertesNotes([p(1, 'A', '', '', '')])).toEqual([])
   })
 })
 

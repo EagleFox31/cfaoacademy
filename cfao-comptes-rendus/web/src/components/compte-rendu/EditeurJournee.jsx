@@ -3,7 +3,6 @@
  *
  * Deux volets, comme aux objectifs et aux resultats : on remplit la
  * journee, puis on integre les images. Un seul est ouvert a la fois.
- * Un compte rendu lie au referentiel en a un troisieme : l'appel du jour.
  *
  * Les trois rubriques ne sont pas un choix de presentation : sur les
  * 71 pages jour des comptes rendus existants, « Thematiques abordees »,
@@ -23,8 +22,6 @@
 import { useState } from 'react'
 import ImageCadree, { BoutonRecadrer } from './ImageCadree'
 import ChoixLegende from './ChoixLegende'
-import AppelDuJour from './AppelDuJour'
-import { aujourdhuiIso, resumeAppel } from '../../utils/appelQuotidien'
 import { casesDe, dispositionsClassees, dispositionsPour, grilleDe }
   from '../../data/dispositions_photos'
 import { srcPhoto } from '../../utils/photosService'
@@ -105,11 +102,13 @@ export default function EditeurJournee({
   jour, journee, photos, disposition, legende, modeLegende, onModeLegende,
   onJournee, onLegende,
   onAjouter, onRetirer, onReordonner, onDisposition, onLegender, onCadrer,
-  jourPrecedent, onCopierVeille, appel,
+  jourPrecedent, onCopierVeille, seulementPhotos = false,
 }) {
   const contenu = journee || {}
   const cliches = photos || []
-  const [volet, setVolet] = useState('journee')
+  // Sur la page « Le rapport », seules les photos se modifient (le texte du
+  // jour se saisit a l'etape 3).
+  const [volet, setVolet] = useState(seulementPhotos ? 'images' : 'journee')
 
   const total = RUBRIQUES.reduce(
     (n, r) => n + retenues(contenu[r.cle]), 0)
@@ -127,10 +126,9 @@ export default function EditeurJournee({
     onJournee({ ...contenu, [cle]: lignesDuTexte(texte) })
   }
 
-  const resume = appel ? resumeAppel(appel, aujourdhuiIso()) : null
-
   return (
     <div className="cr-blocs cr-blocs--journee">
+      {!seulementPhotos && (
       <Bloc titre={`Le texte du jour ${jour}`}
         resume={total ? `${total} ligne${total > 1 ? 's' : ''}` : '3 cases à remplir'}
         valeur={total || '—'}
@@ -176,6 +174,7 @@ export default function EditeurJournee({
         </div>
 
       </Bloc>
+      )}
 
       <Bloc titre="Ajouter des photos"
         resume={cliches.length
@@ -237,25 +236,6 @@ export default function EditeurJournee({
             onLegende={onLegende} />
         </div>
       </Bloc>
-
-      {/* L'appel du jour se fait ici, sans quitter le compte rendu : il suit
-          ses propres droits (serveur). Le volet n'existe qu'en edition : en
-          lecture seule, l'appel se consulte sur la page Appel. */}
-      {appel && resume && (
-        <Bloc titre={`L’appel du jour ${jour}`}
-          resume={resume.resume} valeur={resume.valeur} ton={resume.ton}
-          ouvert={volet === 'appel'}
-          onOuvrir={() => setVolet('appel')}>
-          {appel.erreur && !appel.jour && (
-            <p className="cr-appel-message cr-appel-message--erreur" role="alert">{appel.erreur}</p>
-          )}
-          {resume.explication && <p className="cr-panel-hint">{resume.explication}</p>}
-          {appel.jour && (
-            <AppelDuJour integre session={appel.session} jour={appel.jour.jour}
-              onEnregistre={appel.onEnregistre} />
-          )}
-        </Bloc>
-      )}
     </div>
   )
 }

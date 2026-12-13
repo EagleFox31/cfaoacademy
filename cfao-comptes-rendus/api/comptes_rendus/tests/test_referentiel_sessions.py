@@ -54,6 +54,15 @@ def test_la_liste_dit_quelles_sessions_on_peut_rediger(client, pdp_fidele, refer
         assert redigeables(identifiant) == []
 
 
+def test_rediger_sans_lire_ne_montre_pas_la_session(client, pdp_fidele, referentiel):
+    # Le code ne compte pas sur la policy (rediger implique read) : sans
+    # « read », la session reste cachee, meme si « rediger » est accorde.
+    pdp_fidele.reponse = lambda principal, resource, action: (
+        action != "read" if resource["kind"] == "session_formation" else True)
+    r = client("f-a").get(LISTE)
+    assert r.status_code == 200 and r.json()["sessions"] == []
+
+
 def test_la_liste_est_refusee_a_un_role_sans_droit(client, pdp_fidele, referentiel):
     pdp_fidele.reponse = lambda principal, resource, action: False
     assert client("f-a").get(LISTE).status_code == 403
@@ -330,10 +339,11 @@ def test_un_bareme_douteux_cede_au_bareme_par_defaut():
 
 
 def test_le_statut_depend_de_la_validation_de_l_avancement_et_de_la_date():
+    # La date passee est celle du debut de la session (D17, maquette v6 ; docs/DECISIONS.md).
     hier, demain = date(2026, 5, 9), date(2026, 5, 11)
     jour = date(2026, 5, 10)
     assert ref.statut(0, False, demain, jour) == "a_venir"
-    assert ref.statut(0, False, jour, jour) == "a_venir"
+    assert ref.statut(0, False, jour, jour) == "a_rediger"
     assert ref.statut(0, False, hier, jour) == "a_rediger"
     assert ref.statut(40, False, hier, jour) == "en_cours"
     assert ref.statut(40, False, demain, jour) == "en_cours"
@@ -398,9 +408,9 @@ def test_un_brouillon_manuel_ou_d_une_autre_session_ne_compte_pas(client, pdp_fi
 def test_la_liste_interroge_le_pdp_une_fois_par_lot_et_non_par_session(client, pdp_fidele, referentiel):
     pdp_fidele.lots.clear()
     assert numeros(client("f-a").get(LISTE)) == ["S-2601", "S-2602"]
-    # Une demande « list », une seule « read » pour les trois sessions,
-    # puis une seule « rediger » pour les deux visibles.
-    assert pdp_fidele.lots == [1, 3, 2]
+    # Une demande « list », puis une seule pour « read » et « rediger »
+    # sur les trois sessions.
+    assert pdp_fidele.lots == [1, 3]
 
 
 def test_le_lot_porte_les_formateurs_de_chaque_session(client, pdp_fidele, referentiel):
@@ -416,6 +426,8 @@ def test_un_pdp_en_panne_refuse_la_liste_filtree(client, pdp_fidele, referentiel
     from core.authz import cerbos
     monkeypatch.setattr(cerbos, "check_resources", lambda principal, resources, action:
                         {str(r["id"]): action == "list" for r in resources})
+    monkeypatch.setattr(cerbos, "check_resources_actions", lambda principal, resources, actions:
+                        {str(r["id"]): dict.fromkeys(actions, False) for r in resources})
     r = client("lect").get(LISTE)
     assert r.status_code == 200 and numeros(r) == []
 
@@ -423,7 +435,7 @@ def test_un_pdp_en_panne_refuse_la_liste_filtree(client, pdp_fidele, referentiel
 def test_les_filtres_mois_et_marque_restreignent_les_sessions_soumises_au_pdp(client, pdp_fidele, referentiel):
     pdp_fidele.lots.clear()
     client("adm").get(LISTE, {"marque": "TOYOTA", "mois": "2026-04"})
-    assert pdp_fidele.lots == [1, 1, 1]
+    assert pdp_fidele.lots == [1, 1]
     assert numeros(client("adm").get(LISTE, {"marque": "TOYOTA"})) == ["S-2601", "S-2603"]
 
 

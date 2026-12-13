@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lotsDesFiches, nomDeFiche } from './PhaseVerification'
+import { lotsDesFiches, nomDeFiche } from '../../utils/pagesRapport'
 
 describe('fiches individuelles en lot (D9)', () => {
   it('nomme chaque fiche CODE_NOM_Prénom', () => {

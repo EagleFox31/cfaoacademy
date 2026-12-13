@@ -46,6 +46,13 @@ resourcePolicy:
       effect: EFFECT_ALLOW
       roles: ["admin_referentiel"]
 
+    # Administrateur du referentiel : rattache a une session un ancien compte
+    # rendu hors session (saisie libre). Il voit leur liste (code, intitule,
+    # dates, auteur), jamais leur contenu ; le rattachement est trace.
+    - actions: ["rattacher"]
+      effect: EFFECT_ALLOW
+      roles: ["admin_referentiel"]
+
     # Lecteur des comptes rendus : consultation seule.
     - actions: ["read", "list"]
       effect: EFFECT_ALLOW
