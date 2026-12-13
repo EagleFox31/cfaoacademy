@@ -90,17 +90,6 @@ export function lotsDesFiches(pages, code, pageVers) {
 }
 
 /**
- * Les photos posees sur une page. Celles de la page des stagiaires ne
- * sont pas des photos de rubrique : les portraits des formateurs et la
- * photo de groupe comptent avec elles.
- */
-export function nombreDePhotos(page, b) {
-  const rubrique = page?.rubrique ? (b.photos?.[page.rubrique] || []).length : 0
-  if (page?.cle !== 'participants') return rubrique
-  return rubrique + (b.formateurs || []).filter(f => f.portrait).length + (b.photoGroupe ? 1 : 0)
-}
-
-/**
  * Ce qui manque a une page pour etre terminee, en mots ; vide si rien.
  *
  * La regle est stricte : une page est remplie quand tout ce que sa
@@ -180,65 +169,6 @@ export function etapeRemplie(cle, b, session, synthese) {
   const force = { ...b, parties: { ...(b.parties || {}), [sous.partie]: true } }
   const pages = composerPages(force, session, synthese || {}).filter(sous.garde)
   return pages.length > 0 && pages.every(p => !manquesDe(p, force, session).length)
-}
-
-/** Ce qui reste a faire sur une page : `afaire`, ou `fait` quand rien ne manque (`manquesDe`). */
-export function etatPage(page, b, session) {
-  return manquesDe(page, b, session).length ? 'afaire' : 'fait'
-}
-
-/** Ce que le formateur doit faire sur une page, en une phrase. */
-export function consigneDe(page) {
-  const cle = page?.cle || ''
-  if (cle === 'couverture') return 'Vérifiez le titre, les dates et le lieu.'
-  if (cle === 'objectifs') return 'Écrivez les objectifs de la formation, un par ligne.'
-  if (cle === 'participants') return 'Vérifiez la liste et ajoutez la photo de groupe.'
-  if (cle.startsWith('jour-')) {
-    return `Écrivez ce que vous avez fait le jour ${cle.slice(5)}. Une idée par ligne.`
-  }
-  if (cle === 'resultats') return 'Relisez les chiffres, puis écrivez une remarque sous chaque tableau.'
-  if (cle === 'satisfaction') return 'Relisez l’avis des stagiaires. Rien d’autre à faire.'
-  if (cle === 'bilan') return 'Relisez le bilan de la session et modifiez-le si besoin.'
-  if (cle.startsWith('fiche-')) {
-    const prenom = page.participant?.prenom || 'ce stagiaire'
-    if (incompleteSaisie(page.calcul)) {
-      return `Il manque une épreuve de sortie à ${prenom} : son évaluation est incomplète, `
-        + 'sans note finale. Écrivez son appréciation.'
-    }
-    return page.calcul?.scoreFinal == null
-      ? `Saisissez d’abord les notes de ${prenom} (étape 4, « Les évaluations »).`
-      : `Relisez l’appréciation de ${prenom}. Modifiez-la si besoin.`
-  }
-  if (cle === 'cloture') return 'Rien à remplir sur cette page.'
-  return 'Vérifiez cette page.'
-}
-
-/**
- * Les pages regroupees par grande partie du document.
- *
- * Le rapport a ses diapositives de titre — « Detail journalier »,
- * « Resultat individuel » — qui ouvrent chaque partie. Le sommaire les
- * reprend comme jalons pour qu'on se repere autrement qu'en comptant.
- */
-export function jalonner(pages) {
-  const partie = p => {
-    const cle = p.cle || ''
-    if (cle.startsWith('jour-')) return ['deroule', 'Les journées']
-    if (cle.startsWith('fiche-')) return ['fiches', 'Fiches des stagiaires']
-    if (cle === 'resultats' || cle === 'satisfaction' || cle === 'bilan') {
-      return ['bilan', 'Résultats et bilan']
-    }
-    if (cle === 'cloture') return ['cloture', 'Fin']
-    return ['ouverture', 'Présentation']
-  }
-  const sections = []
-  pages.forEach((page, index) => {
-    const [cle, titre] = partie(page)
-    const derniere = sections[sections.length - 1]
-    if (derniere && derniere.cle === cle) derniere.pages.push({ page, index })
-    else sections.push({ cle, titre, pages: [{ page, index }] })
-  })
-  return sections
 }
 
 /**

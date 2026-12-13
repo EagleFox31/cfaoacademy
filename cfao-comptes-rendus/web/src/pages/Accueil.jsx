@@ -227,8 +227,8 @@ function TableauDeBord() {
             </div>
 
             {/* Trois entrees : commencer (toujours), reprendre et retrouver
-                (seulement s'il y a quelque chose). Les sessions a documenter se choisissent a
-                l'ouverture d'un nouveau compte rendu. */}
+                (seulement s'il y a quelque chose). Un compte rendu se commence
+                depuis la liste, onglet « A rediger » (DECISIONS 11/12). */}
             <PortalStaggerGrid>
               {redacteur && <div className="portal-card-anchor">
                 <PvCard
@@ -236,12 +236,12 @@ function TableauDeBord() {
                   kicker={
                     <span className="portal-status-chip progress">Rédiger</span>
                   }
-                  title="Nouveau compte rendu"
-                  meta="Depuis une session de formation planifiée, ou en saisissant tout manuellement."
-                  cta="Commencer"
+                  title="Comptes rendus à rédiger"
+                  meta="Les sessions de formation qui attendent leur compte rendu."
+                  cta="Voir les sessions"
                   accentColor="#E3001B"
                   hoverHint="Compléter un compte rendu"
-                  onClick={() => naviguer('/portail/compte-rendu/nouveau')}
+                  onClick={() => naviguer(`${LISTE}?onglet=a-rediger`)}
                   corner
                 />
               </div>}

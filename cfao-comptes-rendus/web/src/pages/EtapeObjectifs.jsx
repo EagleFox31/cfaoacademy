@@ -61,7 +61,7 @@ export default function EtapeObjectifs() {
 
   const code = !ouvert ? 'Compte rendu'
     : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
-      || (b.manuel ? 'Saisie libre' : id)
+      || (b.manuel ? 'Hors session' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · Les objectifs` : 'Les objectifs')
 

@@ -66,8 +66,10 @@ describe('etape 1 · la formation : rendu', () => {
     expect(html).toContain('crm-squelette')
     expect(html).not.toContain('cre-ctx')
   })
-  it('saisie libre : renvoie vers l assistant a l etape 1', () => {
-    expect(rendre({ brouillon: { manuel: true } })).not.toContain('Étape 1 sur 5')
+  it('hors session : la page s ouvre en consultation, sans renvoi vers l assistant', () => {
+    const html = rendre({ lectureSeule: true, brouillon: { manuel: true, sessionId: 'manuel-1' } })
+    expect(html).toContain('La formation')
+    expect(html).not.toContain('nouveau?session')
   })
 
   it('compte rendu introuvable : le motif et le retour, pas de squelette sans fin', () => {

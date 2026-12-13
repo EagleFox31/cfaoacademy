@@ -40,6 +40,13 @@ def test_appliquer_rattache_en_gardant_auteur_statut_et_contenu(referentiel):
     assert b.contenu["codeFormation"] == "abc-101"
     assert b.contenu["revision"] == 4 and b.modifie_le == "2026-02-05T10:00:00.000Z"
 
+def test_rattache_par_la_reprise_il_perd_ses_marques_de_saisie_libre(referentiel):
+    b = ancien("old1", manuel=True)
+    reprise.appliquer(reprise.examiner())
+    b.refresh_from_db()
+    assert b.session_id == referentiel["S-2601"].pk
+    assert "manuel" not in b.contenu
+
 
 @pytest.mark.parametrize("extra, motif", [
     ({"debut": "2026-02-03"}, "aucune session de même code et mêmes dates"),

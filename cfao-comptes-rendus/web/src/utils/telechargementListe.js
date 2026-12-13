@@ -51,7 +51,10 @@ export async function preparerDepuisLaListe(id, sessions = [], {
     if (!connue && !b.manuel && estSessionReferentiel(b.sessionId)) {
       connue = await session(b.sessionId).catch(() => null)
     }
-    return rapportDepuisBrouillon(b, connue)
+    // Le brouillon et sa session servent aussi a la fiche Excel, qui
+    // n'attend ni la fin du compte rendu ni ses photos.
+    const sa = b.manuel || connue ? sessionDuRapport(b, connue) : null
+    return { ...rapportDepuisBrouillon(b, connue), brouillon: b, session: sa }
   } catch {
     return { repli: 'lecture' }
   }

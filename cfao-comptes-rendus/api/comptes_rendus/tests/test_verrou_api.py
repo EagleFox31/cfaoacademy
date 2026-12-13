@@ -127,7 +127,8 @@ def test_negatif_ni_lecteur_ni_tiers_ne_prennent_le_verrou(client, cree, qui):
     assert not Verrou.objects.exists()
 
 
-def test_un_brouillon_a_un_seul_auteur_n_a_pas_de_verrou(client, pdp_fidele):
-    assert client("f-a").put(url("solo"), {"textes": {}}, format="json").status_code == 200
+def test_un_brouillon_hors_session_n_a_pas_de_verrou(client, pdp_fidele):
+    # Ancien compte rendu hors session : un seul auteur, consultation seule (11/12).
+    Brouillon.objects.create(owner="f-a", ident="solo", contenu={"textes": {}}, modifie_le="2026-01-01T00:00:00.000Z")
     assert client("f-a").get(v_url("solo")).status_code == 404
     assert not Verrou.objects.exists()

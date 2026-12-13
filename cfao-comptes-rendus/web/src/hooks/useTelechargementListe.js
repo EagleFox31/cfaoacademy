@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { versRapport } from '../utils/adressesModule'
 import { signalerErreur } from '../utils/journalErreurs'
-import { rapportProduit, telecharger as enregistrer } from '../utils/productionRapport'
+import { exporterEvaluation } from '../utils/exportEvaluation'
+import { corpsAvecClasseur, rapportProduit, telecharger as enregistrer } from '../utils/productionRapport'
 import { preparerDepuisLaListe } from '../utils/telechargementListe'
 
 /**
@@ -11,6 +12,12 @@ import { preparerDepuisLaListe } from '../utils/telechargementListe'
  * produire, on y va, elle lance le telechargement (repli). Quitter la liste
  * ignore le resultat des preparations en cours (ni fichier, ni etat).
  */
+const QUEL = {
+  rapport: { de: 'du PowerPoint', le: 'Le PowerPoint' },
+  excel: { de: 'de la fiche Excel', le: 'La fiche Excel' },
+  tout: { de: 'du .zip', le: 'Le .zip' },
+}
+
 export default function useTelechargementListe({ sessions, naviguer, depuis }) {
   const [enCours, setEnCours] = useState(() => new Set())
   const [annonce, setAnnonce] = useState('')
@@ -24,30 +31,38 @@ export default function useTelechargementListe({ sessions, naviguer, depuis }) {
     setEnCours(s => { const n = new Set(s); n.delete(id); return n })
   }
 
-  const telecharger = useCallback(async l => {
+  const telecharger = useCallback(async (l, quoi = 'rapport') => {
     if (courants.current.has(l.id)) return
     courants.current.add(l.id)
     setEnCours(s => new Set(s).add(l.id))
     setEchec(null)
-    setAnnonce(`Préparation du PowerPoint de ${l.code}…`)
+    const quel = QUEL[quoi] || QUEL.rapport
+    setAnnonce(`Préparation ${quel.de} de ${l.code}…`)
     let prepare = null
     try {
       prepare = await preparerDepuisLaListe(l.id, sessions)
       if (!monte.current) return
-      if (prepare.repli) {
+      if (quoi === 'excel' && prepare.session) {
+        await exporterEvaluation(prepare.brouillon, prepare.session)
+      } else if (prepare.repli) {
         finir(l.id)
-        naviguer(versRapport(l.id, null, { telecharger: true }), { state: { depuis } })
+        naviguer(versRapport(l.id, null, { telecharger: quoi }), { state: { depuis } })
         return
+      } else {
+        const envoi = quoi === 'tout'
+          ? await corpsAvecClasseur(prepare.corps, prepare.nom, prepare.brouillon, prepare.session)
+          : prepare.corps
+        const url = await rapportProduit(envoi, prepare.nom)
+        if (!monte.current) return
+        enregistrer(url)
       }
-      const url = await rapportProduit(prepare.corps, prepare.nom)
       if (!monte.current) return
-      enregistrer(url)
-      setAnnonce(`Le PowerPoint de ${l.code} part dans vos téléchargements.`)
+      setAnnonce(`${quel.le} de ${l.code} part dans vos téléchargements.`)
     } catch (e) {
       console.error('Rapport non produit :', e)
       signalerErreur('rapport depuis la liste', e, { diapos: prepare?.corps?.pages?.map(p => p.diapo) })
       if (!monte.current) return
-      setEchec({ id: l.id, code: l.code })
+      setEchec({ id: l.id, code: l.code, quoi })
       setAnnonce('')
     }
     finir(l.id)

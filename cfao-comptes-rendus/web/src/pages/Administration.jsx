@@ -8,14 +8,15 @@ import {
   ETATS_SESSION, TAILLE_MAX, chiffresRapport, importerReferentiel, libelleAnomalie, rienAChanger,
 } from '../utils/importReferentiel'
 import {
-  deverrouiller, filtrer, lireComptesRendus, lireHistoriqueAdmin, texteSession, texteVerrou,
+  deverrouiller, filtrer, issueRattachement, lireComptesRendus, lireHistoriqueAdmin, lireNonRattaches,
+  texteHorsSession, texteSession, texteVerrou,
 } from '../utils/comptesRendusAdmin'
 import PanneauHistorique from '../components/compte-rendu/PanneauHistorique'
 import ComptesLocaux from '../components/administration/ComptesLocaux'
 import SessionsAdmin from '../components/administration/SessionsAdmin'
 import Confirmer from '../components/cr/Confirmer'
 import useConfirmation from '../hooks/useConfirmation'
-import { confirmationDeverrouiller, confirmationImport } from '../utils/textesConfirmation'
+import { confirmationDeverrouiller, confirmationImport, confirmationRattacher } from '../utils/textesConfirmation'
 import '../styles/compte-rendu.css'
 
 const jour = iso => new Date(iso).toLocaleDateString('fr-FR')
@@ -61,6 +62,7 @@ export default function Administration() {
                 </Link>
               </div>
               <ComptesRendusPartages />
+              <ComptesRendusHorsSession />
               {corrigeSessions(user) && <SessionsAdmin />}
               {estSuperadmin(user) && <ComptesLocaux user={user} />}
             </>
@@ -338,6 +340,129 @@ export function ComptesRendusPartages() {
         <PanneauHistorique id={historique} charger={lireHistoriqueAdmin} onFermer={() => setHistorique(null)} />
       )}
       <Confirmer {...fenetre} />
+    </div>
+  )
+}
+
+/**
+ * Les comptes rendus hors session (anciennes saisies libres, décision du
+ * 11/12) : le formateur ne fait plus que les lire ; l'administration les
+ * rattache à une session, la proposée (même code, mêmes dates) ou celle dont
+ * elle saisit le numéro. Absent quand il n'y en a aucun ou sans le droit.
+ */
+export function ComptesRendusHorsSession() {
+  // `undefined` : chargement ; `null` : refusé ; `false` : erreur.
+  const [liste, setListe] = useState(undefined)
+  const [numeros, setNumeros] = useState({})
+  const [enCours, setEnCours] = useState(null)
+  const [message, setMessage] = useState('')
+  const { confirmer, fenetre } = useConfirmation()
+
+  const charger = useCallback(() => {
+    lireNonRattaches().then(setListe).catch(() => setListe(false))
+  }, [])
+  useEffect(() => { charger() }, [charger])
+
+  const lier = async (c, cible, libelle) => {
+    if (!await confirmer(confirmationRattacher(c.intitule || c.code, libelle))) return
+    setEnCours(c.brouillon)
+    setMessage('')
+    const issue = await issueRattachement(c.brouillon, cible)
+    setMessage(issue.message)
+    if (issue.ok) {
+      setNumeros(n => ({ ...n, [c.brouillon]: '' }))
+      charger()
+    }
+    setEnCours(null)
+  }
+
+  return (
+    <>
+      <TableauHorsSession liste={liste} numeros={numeros} enCours={enCours} message={message}
+        charger={charger} lier={lier}
+        saisir={(brouillon, valeur) => setNumeros(n => ({ ...n, [brouillon]: valeur }))} />
+      <Confirmer {...fenetre} />
+    </>
+  )
+}
+
+/**
+ * Le panneau lui-même, d'après l'état : `liste` vaut `undefined` (chargement),
+ * `null` (refusé : rien ne s'affiche), `false` (erreur, avec « Réessayer »)
+ * ou la liste (vide : rien ne s'affiche).
+ */
+export function TableauHorsSession({ liste, numeros, enCours, message, charger, lier, saisir }) {
+  if (liste === null || (Array.isArray(liste) && liste.length === 0)) return null
+
+  return (
+    <div className="cr-panel">
+      <div className="cr-panel-head">
+        <h2 className="cr-panel-title">Comptes rendus non rattachés</h2>
+        <p className="cr-panel-hint">
+          Anciennes saisies libres, sans session : le formateur les consulte sans les modifier. Rattachez chacun à sa session.
+        </p>
+      </div>
+
+      {liste === undefined && <p className="cr-panel-hint" role="status">Chargement…</p>}
+      {liste === false && (
+        <div role="alert">
+          <p className="cr-admin-alerte">La liste ne se charge pas.</p>
+          <button type="button" className="cr-btn cr-btn--ghost cr-btn--petit" onClick={charger}>Réessayer</button>
+        </div>
+      )}
+      {Array.isArray(liste) && (
+        <>
+          <p className="cr-panel-hint" role="status" aria-live="polite">{message}</p>
+          <div className="cr-table-wrap">
+            <table className="cr-journal">
+              <thead>
+                <tr>
+                  <th scope="col">Compte rendu</th>
+                  <th scope="col">Auteur</th>
+                  <th scope="col">Dernière modification</th>
+                  <th scope="col">Session</th>
+                </tr>
+              </thead>
+              <tbody>
+                {liste.map(c => {
+                  const numero = (numeros[c.brouillon] || '').trim()
+                  const occupe = enCours === c.brouillon
+                  return (
+                    <tr key={c.brouillon}>
+                      <td>{texteHorsSession(c)}</td>
+                      <td>{c.auteur}</td>
+                      <td>{quand(c.modifieLe)}</td>
+                      <td className="cr-admin-cr-actions">
+                        {c.proposition ? (
+                          <button type="button" className="cr-btn cr-btn--primary cr-btn--petit" disabled={occupe}
+                            onClick={() => lier(c, { session: c.proposition.session }, c.proposition.numero)}>
+                            {occupe ? 'Rattachement…' : `Rattacher à ${c.proposition.numero}`}
+                          </button>
+                        ) : (
+                          <span className="cr-panel-hint">{c.motif}</span>
+                        )}
+                        <form className="cr-admin-rattacher" onSubmit={e => {
+                          e.preventDefault()
+                          if (numero) lier(c, { numero }, numero)
+                        }}>
+                          <label>
+                            <span className="sr-only">Numéro de session pour {texteHorsSession(c)}</span>
+                            <input type="text" placeholder="N° de session" value={numeros[c.brouillon] || ''}
+                              onChange={e => saisir(c.brouillon, e.target.value)} />
+                          </label>
+                          <button type="submit" className="cr-btn cr-btn--ghost cr-btn--petit" disabled={occupe || !numero}>
+                            Rattacher
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   )
 }

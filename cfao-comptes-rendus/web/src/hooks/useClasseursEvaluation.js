@@ -19,20 +19,15 @@ function vierge(b) {
   }
 }
 
-/** La confirmation par defaut (l'assistant) : la boite du navigateur. */
-export const confirmerNatif = ({ titre, texte }) => Promise.resolve(window.confirm(titre ? `${titre}
-
-${texte}` : texte))
-
 /**
  * Les classeurs Excel de l'etape 4 : export (resultats, evaluation, ou
- * leurs modeles vierges) et reprise d'un classeur rempli. Partage par
- * l'assistant (`PhaseResultats`) et la page « Les notes des tests ».
+ * leurs modeles vierges) et reprise d'un classeur rempli, pour la page
+ * « Les notes des tests ».
  * `confirmer({ titre, texte, action })` rend une promesse de booleen : la
  * page du module y branche sa fenetre `Confirmer`. Renvoie `{ menuClasseurs,
  * exportEnCours, fichierImport, importer, importInfo, setImportInfo }`.
  */
-export default function useClasseursEvaluation({ brouillon, maj, session, onEnregistrer, confirmer = confirmerNatif }) {
+export default function useClasseursEvaluation({ brouillon, maj, session, onEnregistrer, confirmer }) {
   const certif = estCertification(brouillon)
   // En certification, deux classeurs, comme dans les dossiers G3 : les
   // resultats (notes et e-learning) et l'evaluation post-certification

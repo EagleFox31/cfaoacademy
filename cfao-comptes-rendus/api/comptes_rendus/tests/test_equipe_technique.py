@@ -8,6 +8,13 @@ from comptes_rendus.models import Brouillon, Photo
 B1 = "/cr-donnees/brouillons/b1"
 
 
+def ancien(intitule="A"):
+    """Un compte rendu de formateur deja en base (il ne s'ecrit plus hors session)."""
+    return Brouillon.objects.create(owner="f-demo", ident="b1", modifie_le="2026-01-01T00:00:00.000Z",
+                                    contenu={"intitule": intitule, "revision": 1,
+                                             "modifieLe": "2026-01-01T00:00:00.000Z"})
+
+
 @pytest.fixture
 def admin(settings, tmp_path, client):
     profils = json.loads(open(settings.PROFILS_LOCAUX, encoding="utf-8").read())
@@ -18,14 +25,14 @@ def admin(settings, tmp_path, client):
 
 
 def test_l_equipe_technique_voit_les_brouillons_de_tous(client, admin):
-    client("f-demo").put(B1, {"intitule": "A", "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
+    ancien()
     assert [b["intitule"] for b in admin.get("/cr-donnees/brouillons").json()["brouillons"]] == ["A"]
     assert admin.get(B1).json()["intitule"] == "A"
 
 
 def test_son_enregistrement_ne_touche_pas_l_original(client, admin):
     f = client("f-demo")
-    f.put(B1, {"intitule": "A", "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
+    ancien()
     revision = admin.get(B1).json()["revision"]
     r = admin.put(B1, {"intitule": "B", "revision": revision,
                        "modifieLe": "2026-01-02T00:00:00.000Z"}, format="json")
@@ -36,7 +43,7 @@ def test_son_enregistrement_ne_touche_pas_l_original(client, admin):
 
 
 def test_la_liste_ne_double_pas_un_brouillon_copie(client, admin):
-    client("f-demo").put(B1, {"intitule": "A", "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
+    ancien()
     admin.put(B1, {"intitule": "B", "modifieLe": "2026-01-02T00:00:00.000Z"}, format="json")
     assert [b["intitule"] for b in admin.get("/cr-donnees/brouillons").json()["brouillons"]] == ["B"]
 

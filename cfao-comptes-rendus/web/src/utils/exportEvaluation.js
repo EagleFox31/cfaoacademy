@@ -359,13 +359,7 @@ export function nomCompteRendu(brouillon, session) {
  * La bibliotheque et le modele ne sont charges qu'au moment de l'export.
  */
 export async function exporterEvaluation(brouillon, session, { modele = false } = {}) {
-  const [{ default: ExcelJS }, reponse] = await Promise.all([
-    import('exceljs'),
-    fetch(MODELE_EVALUATION),
-  ])
-  if (!reponse.ok) throw new Error('Modèle Excel introuvable')
-  const wb = await construireClasseur(ExcelJS, await reponse.arrayBuffer(), brouillon, session)
-  const tampon = await wb.xlsx.writeBuffer()
+  const tampon = await tamponEvaluation(brouillon, session)
   const blob = new Blob([tampon], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
@@ -377,6 +371,18 @@ export async function exporterEvaluation(brouillon, session, { modele = false } 
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Les octets du classeur rempli (`ArrayBuffer`), sans le telecharger : il
+ *  part aussi au service, avec le rapport, dans un seul .zip. */
+export async function tamponEvaluation(brouillon, session) {
+  const [{ default: ExcelJS }, reponse] = await Promise.all([
+    import('exceljs'),
+    fetch(MODELE_EVALUATION),
+  ])
+  if (!reponse.ok) throw new Error('Modèle Excel introuvable')
+  const wb = await construireClasseur(ExcelJS, await reponse.arrayBuffer(), brouillon, session)
+  return wb.xlsx.writeBuffer()
 }
 
 /** Le classeur lui-meme, sans le telechargement : il se construit aussi

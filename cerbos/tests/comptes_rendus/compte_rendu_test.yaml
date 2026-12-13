@@ -265,3 +265,41 @@ tests:
       - principal: admin_referentiel
         resource: a_lui
         actions: { superviser: EFFECT_ALLOW, read: EFFECT_DENY }
+
+  - name: l'administrateur du referentiel rattache un compte rendu hors session, sans le lire ni l'ecrire
+    input:
+      principals: ["admin_referentiel", "superadmin"]
+      resources: ["a_lui"]
+      actions: ["rattacher", "read", "update"]
+    expected:
+      - principal: admin_referentiel
+        resource: a_lui
+        actions: { rattacher: EFFECT_ALLOW, read: EFFECT_DENY, update: EFFECT_DENY }
+      - principal: superadmin
+        resource: a_lui
+        actions: { rattacher: EFFECT_ALLOW, read: EFFECT_ALLOW, update: EFFECT_ALLOW }
+
+  - name: NEGATIF ni formateur, meme auteur, ni apprenant, ni lecteur, ni compte sans role ne rattachent
+    input:
+      principals: ["formateur", "autre_formateur", "apprenant", "chef_atelier", "sans_role", "anonyme"]
+      resources: ["a_lui"]
+      actions: ["rattacher"]
+    expected:
+      - principal: formateur
+        resource: a_lui
+        actions: { rattacher: EFFECT_DENY }
+      - principal: autre_formateur
+        resource: a_lui
+        actions: { rattacher: EFFECT_DENY }
+      - principal: apprenant
+        resource: a_lui
+        actions: { rattacher: EFFECT_DENY }
+      - principal: chef_atelier
+        resource: a_lui
+        actions: { rattacher: EFFECT_DENY }
+      - principal: sans_role
+        resource: a_lui
+        actions: { rattacher: EFFECT_DENY }
+      - principal: anonyme
+        resource: a_lui
+        actions: { rattacher: EFFECT_DENY }

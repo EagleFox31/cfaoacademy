@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { matchRoutes } from 'react-router-dom'
-import { REDIRECTIONS, clicSimple, versAssistant, versAvis, versEtape, versJourDAppel, versPageCompteRendu, versRapport } from './adressesModule'
+import { REDIRECTIONS, clicSimple, versAvis, versEtape, versJourDAppel, versPageCompteRendu, versPageDEtape, versRapport } from './adressesModule'
 import { lireEtat } from './listeComptesRendus'
 
 describe('anciennes adresses', () => {
@@ -13,18 +13,21 @@ describe('anciennes adresses', () => {
   })
 })
 
-describe('pont vers l assistant', () => {
-  it('session, etape et telechargement transmis ; le reste ignore', () => {
-    expect(versAssistant('S 1')).toBe('/portail/compte-rendu/nouveau?session=S+1')
-    expect(versAssistant('42', '?etape=5&telecharger=1&x=y'))
-      .toBe('/portail/compte-rendu/nouveau?session=42&etape=5&telecharger=1')
-    expect(versAssistant('42', '?etape=9')).toBe('/portail/compte-rendu/nouveau?session=42')
+describe('assistant et anciennes adresses d etape', () => {
+  it('chaque etape mene a sa page ; le reste est ignore', () => {
+    expect(versPageDEtape('42', '?etape=1')).toBe('/compte-rendu/42/formation')
+    expect(versPageDEtape('42', '?etape=2&x=y')).toBe('/compte-rendu/42/objectifs')
+    expect(versPageDEtape('42', '?etape=3')).toBe('/compte-rendu/42/jour')
+    expect(versPageDEtape('42', '?etape=4')).toBe('/compte-rendu/42/notes')
+    expect(versPageDEtape('42', '?etape=5')).toBe('/compte-rendu/42/rapport')
+    expect(versPageDEtape('S 1', '?etape=9')).toBe('/compte-rendu/S%201')
+    expect(versPageDEtape('42', '?etape=0')).toBe('/compte-rendu/42')
   })
-  it('telecharger sans etape ouvre le rapport (etape 5)', () => {
-    expect(versAssistant('42', '?telecharger=1'))
-      .toBe('/portail/compte-rendu/nouveau?session=42&etape=5&telecharger=1')
-    expect(versAssistant('42', '?etape=0&telecharger=1'))
-      .toBe('/portail/compte-rendu/nouveau?session=42&etape=5&telecharger=1')
+  it('telecharger mene au rapport, quelle que soit l etape', () => {
+    expect(versPageDEtape('42', '?telecharger=1')).toBe('/compte-rendu/42/rapport?telecharger=1')
+    expect(versPageDEtape('42', '?etape=2&telecharger=1')).toBe('/compte-rendu/42/rapport?telecharger=1')
+    expect(versPageDEtape('42', '?etape=5&page=fiche-a&telecharger=1'))
+      .toBe('/compte-rendu/42/rapport?page=fiche-a&telecharger=1')
   })
   it('la route /compte-rendu/:id reconnait l identifiant', () => {
     const m = matchRoutes([{ path: '/compte-rendu/:id' }], '/compte-rendu/abc%20d')
@@ -36,10 +39,13 @@ describe('versPageCompteRendu', () => {
   it('mene l assistant ouvert sur une session a la page du compte rendu', () => {
     expect(versPageCompteRendu('?session=SES%2F1')).toBe('/compte-rendu/SES%2F1')
   })
-  it('laisse l assistant avec une etape, un telechargement ou sans session', () => {
-    expect(versPageCompteRendu('?session=1&etape=3')).toBeNull()
+  it('mene chaque etape a sa page, l etape 1 comprise ; l assistant ne garde que l absence de session', () => {
+    expect(versPageCompteRendu('?session=1&etape=3')).toBe('/compte-rendu/1/jour')
+    expect(versPageCompteRendu('?session=1&etape=5&page=fiche-a')).toBe('/compte-rendu/1/rapport?page=fiche-a')
     expect(versPageCompteRendu('?session=1&telecharger=1')).toBe('/compte-rendu/1/rapport?telecharger=1')
-    expect(versPageCompteRendu('?session=1&etape=3&telecharger=1')).toBe('/compte-rendu/1/rapport?telecharger=1')
+    expect(versPageCompteRendu('?session=1&etape=1&telecharger=1')).toBe('/compte-rendu/1/rapport?telecharger=1')
+    expect(versPageCompteRendu('?session=1&etape=1')).toBe('/compte-rendu/1/formation')
+    expect(versPageCompteRendu('?etape=2')).toBeNull()
     expect(versPageCompteRendu('')).toBeNull()
   })
 })

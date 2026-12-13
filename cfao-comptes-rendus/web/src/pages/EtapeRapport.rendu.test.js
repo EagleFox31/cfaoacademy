@@ -48,7 +48,7 @@ describe('étape 5 · le rapport : rendu', () => {
     expect(html).not.toContain('crr-ed')
     expect(html).toContain('Marquer comme terminé')
     expect(html).toContain('aria-disabled="true"')
-    expect(html).toContain('Télécharger le PowerPoint')
+    expect(html).toMatch(/aria-haspopup="true"[^>]*>Télécharger<span class="cr-menu-chevron"/)
     expect(html).toContain('Revenir à SES-01')
     expect(html).toContain('data-diapo="1"')
     expect(html).toContain('<p class="crr-manque">À compléter : ')
@@ -62,7 +62,7 @@ describe('étape 5 · le rapport : rendu', () => {
     expect(html).not.toContain('role="switch"')
     expect(html).not.toContain('(étape 1)')
     expect(html).not.toContain('Marquer comme terminé')
-    expect(html).toContain('Télécharger le PowerPoint')
+    expect(html).toMatch(/aria-haspopup="true"[^>]*>Télécharger<span class="cr-menu-chevron"/)
   })
 
   it('section retirée : carte pointillée sans numéro, sommaire « retirée »', () => {

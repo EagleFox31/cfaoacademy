@@ -212,3 +212,20 @@ le corps de `PhaseVerification`. Les éditeurs `EditeurParticipants`, `EditeurJo
 
 10/12/2026 : option B et découpage R5a–R5g **validés** ; P1 = (a) téléchargement direct depuis la liste,
 page « Le rapport » en repli ; P2 = (a) seul le pont de l'étape 1 en saisie libre reste dans l'assistant.
+
+## 10. R5g — choix d'implémentation (11/12/2026)
+
+Décisions du 11/12 (`DECISIONS.md`) : elles remplacent P2 = (a).
+
+- **Plus de saisie libre.** L'assistant est retiré en entier (`PhaseSession`, `PhaseStructure`, `PhaseResultats`,
+  `PhaseVerification`, `RepriseStagiaires`, `EditeurObjectifs`, `AppelDuJour`) ; le serveur refuse la création
+  d'un compte rendu sans session. Les comptes rendus `manuel-…` existants restent lisibles par leur auteur, en
+  consultation seule ; l'administrateur les retrouve (panneau « Comptes rendus non rattachés » de l'Administration) et les rattache à une session
+  (action Cerbos `rattacher`, refus motivé si un stagiaire n'est pas inscrit à la session, journalisée).
+- **Page « Nouveau compte rendu » supprimée** (`TrainerReportNew`, `ChoixSession`, `CarteCompteRendu`, `Consigne`,
+  `FiltresSessions`). Un compte rendu se commence depuis « Tous les comptes rendus », onglet « À rédiger » ;
+  l'ancienne adresse et la carte de l'accueil y mènent. Une page dédiée aux sessions viendra plus tard.
+- **Télécharger ▾** sur « Le rapport » et icône-menu par ligne de la liste : Rapport PowerPoint · Fiche
+  d'évaluation Excel · Les deux (.zip). Le .zip est fait par le serveur : le navigateur joint la fiche Excel
+  (base64, `PK`, 5 Mo au plus) au corps du rapport, car lire un gros PowerPoint en mémoire dans le navigateur
+  échouait. Le menu est flottant (portail) : `.crm-carte` a un `clip-path` qui le rognerait.

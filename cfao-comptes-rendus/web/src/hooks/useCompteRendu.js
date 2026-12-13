@@ -10,7 +10,7 @@ import {
   noterSaisie, prendre, repriseEnCours, reprendreMaintenant, suivreVerrou,
 } from '../utils/verrouCompteRendu'
 import {
-  brouillonVide, depuisSession, estSessionReferentiel, identiteVerrouillee, sessionDuRapport, syntheseDu,
+  brouillonVide, depuisSession, estHorsSession, estSessionReferentiel, identiteVerrouillee, sessionDuRapport, syntheseDu,
 } from '../utils/brouillonSession'
 import { enLectureSeule } from '../components/compte-rendu/lectureSeule'
 import { lecteurSeulement } from '../utils/roles'
@@ -168,7 +168,10 @@ export default function useCompteRendu({
   // De meme le formateur qui lit, par ce droit, le compte rendu d'un autre.
   const lecteur = consultation || lecteurSeulement(user)
     || enConsultation(sessionDemandee) || enConsultation(idCourant)
-  const lectureSeule = lecteur || enLectureSeule(partage, verrou)
+  // Hors session (ancienne saisie libre, planning d'essai) : il se consulte,
+  // l'administration le rattache a sa session (`estHorsSession`).
+  const horsSession = estHorsSession(brouillon, user)
+  const lectureSeule = lecteur || horsSession || enLectureSeule(partage, verrou)
   const enLecture = useRef(false)
   enLecture.current = lectureSeule
   const verrouActuel = useRef(null)
@@ -387,7 +390,7 @@ export default function useCompteRendu({
     brouillon, setBrouillon, phase, setPhase, maj, sauver, idCourant,
     ouvert, erreurOuverture, enregistreA,
     conflit, reprendreLaPlusRecente, garderCetteVersion,
-    refus, partage, verrou, lecteur, lectureSeule, enLecture, modifier, prise,
+    refus, partage, verrou, lecteur, horsSession, lectureSeule, enLecture, modifier, prise,
     adoption, setAdoption, connecte,
     session, sessionChargee, synthese, certification, apresAppel, reprendreOuCommencer,
   }

@@ -25,7 +25,7 @@ const CLASSES = {
 export default function AlertesCompteRendu({ cr, module = false }) {
   const k = module ? CLASSES.module : CLASSES.assistant
   const {
-    conflit, lectureSeule, lecteur, partage, verrou, modifier, prise, connecte,
+    conflit, lectureSeule, lecteur, horsSession, partage, verrou, modifier, prise, connecte,
     adoption, setAdoption, refus, erreurOuverture, idCourant,
     reprendreLaPlusRecente, garderCetteVersion,
   } = cr
@@ -49,6 +49,14 @@ export default function AlertesCompteRendu({ cr, module = false }) {
               Garder celle de cet onglet
             </button>
           </div>
+        </div>
+      )}
+      {horsSession && !lecteur && (
+        <div className={k.info} role="status">
+          <p className={k.texte}>
+            <strong>Compte rendu hors session :</strong> consultation seule ;
+            l’administration le rattachera à sa session de formation.
+          </p>
         </div>
       )}
       {lecteur && (

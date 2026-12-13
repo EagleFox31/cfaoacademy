@@ -944,6 +944,24 @@ def fiches_en_lot(lots):
         shutil.rmtree(travail, ignore_errors=True)
 
 
+def rapport_et_classeur(pages, nom, classeur, nom_classeur):
+    """Le rapport PowerPoint et la fiche d'evaluation Excel dans un seul .zip.
+
+    `classeur` : les octets du .xlsx, produit par le navigateur ; `nom` et
+    `nom_classeur` : les noms des deux fichiers dans l'archive, sans
+    extension ni caractere interdit.
+    """
+    pptx = Path(rapport(pages, 'pptx'))
+    final = _fichier_rapport('zip')
+    try:
+        with zipfile.ZipFile(final, 'w', zipfile.ZIP_DEFLATED) as archive:
+            archive.write(pptx, f'{nom}.pptx')
+            archive.writestr(f'{nom_classeur}.xlsx', classeur)
+    finally:
+        pptx.unlink(missing_ok=True)
+    return final
+
+
 def rapport(pages, format_='pptx'):
     """Le rapport complet, tel que le formateur l'a vu page par page.
 

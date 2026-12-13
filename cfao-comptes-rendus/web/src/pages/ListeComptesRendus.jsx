@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useSessionsFormateur from '../hooks/useSessionsFormateur'
 import useTelechargementListe from '../hooks/useTelechargementListe'
+import MenuExcel from '../components/compte-rendu/MenuExcel'
 import CadreModule, { useHauteurSurRacine } from '../components/cr/CadreModule'
 import BadgeStatut from '../components/cr/BadgeStatut'
 import Onglets from '../components/cr/Onglets'
@@ -18,6 +19,7 @@ import {
   lireEtat, optionsFiltres, periodeCourte, resumeFiltres, vueListe,
 } from '../utils/listeComptesRendus'
 import { LISTE } from '../utils/adressesModule'
+import { choixTelechargement } from '../utils/productionRapport'
 
 const VIDES = {
   a_rediger: ['Aucun compte rendu à rédiger.', 'Un compte rendu apparaît ici dès le premier jour de sa session.'],
@@ -42,6 +44,7 @@ const IconeAnnuler = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
 )
+const ECHEC_LISTE = { rapport: 'Le PowerPoint', excel: 'La fiche Excel', tout: 'Le .zip' }
 const IconeTelecharger = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
@@ -322,14 +325,15 @@ export default function ListeComptesRendus() {
                             {action(l)}<span className="crm-vh"> le compte rendu {l.code}</span>
                           </Link>
                           {l.statut === 'termine' && (
-                            <button type="button" className="crm-btn crm-btn--s crm-btn--sm crm-telecharger"
-                              data-tip={enCours.has(l.id) ? 'Préparation…' : 'Télécharger le PowerPoint'}
-                              aria-busy={enCours.has(l.id) || undefined} aria-disabled={enCours.has(l.id) || undefined}
-                              onClick={() => telecharger(l)}>
-                              {enCours.has(l.id) ? <span className="crm-roue" aria-hidden="true" /> : <IconeTelecharger />}
-                              <span className="crm-vh">{enCours.has(l.id)
-                                ? `Préparation du PowerPoint de ${l.code}…` : `Télécharger le PowerPoint de ${l.code}`}</span>
-                            </button>
+                            <MenuExcel className="crm-btn crm-btn--s crm-btn--sm crm-telecharger" flottant chevron={false}
+                              icone={enCours.has(l.id) ? <span className="crm-roue" aria-hidden="true" /> : <IconeTelecharger />}
+                              etiquette={enCours.has(l.id) ? `Préparation du téléchargement de ${l.code}…` : `Télécharger ${l.code}`}
+                              attributs={{
+                                'data-tip': enCours.has(l.id) ? 'Préparation…' : 'Télécharger',
+                                'aria-busy': enCours.has(l.id) || undefined,
+                                'aria-disabled': enCours.has(l.id) || undefined,
+                              }}
+                              choix={choixTelechargement().map(c => ({ ...c, action: () => telecharger(l, c.quoi) }))} />
                           )}
                         </div>
                       </td>
@@ -342,7 +346,7 @@ export default function ListeComptesRendus() {
 
         {echec && (
           <p className="cra-message cra-message--erreur" role="alert">
-            Le PowerPoint de {echec.code} n’a pas pu être préparé. Réessayez dans un instant.
+            {ECHEC_LISTE[echec.quoi] || ECHEC_LISTE.rapport} de {echec.code} n’a pas pu être préparé{echec.quoi === 'excel' ? 'e' : ''}. Réessayez dans un instant.
           </p>
         )}
 

@@ -77,6 +77,9 @@ describe('preparerDepuisLaListe', () => {
     const r = await preparerDepuisLaListe('42', [CONNUE], { lire: async () => B, session })
     expect(session).not.toHaveBeenCalled()
     expect(r.corps.pages.length).toBeGreaterThan(0)
+    // De quoi produire aussi la fiche Excel : le brouillon et sa session.
+    expect(r.brouillon).toBe(B)
+    expect(r.session.code).toBe('TST01-S1')
   })
 
   it('demande au service une session du référentiel absente de la liste', async () => {
@@ -90,7 +93,8 @@ describe('preparerDepuisLaListe', () => {
     expect(await preparerDepuisLaListe('42', [], { lire: async () => { throw new Error('x') } })).toEqual({ repli: 'lecture' })
     expect(await preparerDepuisLaListe('42', [], { lire: async () => null })).toEqual({ repli: 'introuvable' })
     const echec = async () => { throw new Error('503') }
-    expect(await preparerDepuisLaListe('42', [], { lire: async () => B, session: echec })).toEqual({ repli: 'session' })
+    expect(await preparerDepuisLaListe('42', [], { lire: async () => B, session: echec }))
+      .toEqual({ repli: 'session', brouillon: B, session: null })
   })
 })
 

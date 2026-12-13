@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import useEnHautDePage from '../hooks/useEnHautDePage'
 import useFocusDeRepli from '../hooks/useFocusDeRepli'
@@ -17,7 +17,7 @@ import { LectureSeule } from '../components/compte-rendu/lectureSeule'
 import { avecEtape } from '../utils/etapesCompteRendu'
 import { usePhotosDuBrouillon, srcPhoto, relancerPhoto } from '../utils/photosService'
 import { dateModification } from '../utils/listeComptesRendus'
-import { LISTE, clicSimple, versAssistant, versEtape } from '../utils/adressesModule'
+import { LISTE, clicSimple, versEtape } from '../utils/adressesModule'
 import { compteRenduTermine } from '../utils/pagesRapport'
 import {
   TYPES, avecPortrait, changementDeType, compteurPortraits, ficheSession, initiales, nomStagiaire,
@@ -61,7 +61,7 @@ export default function EtapeFormation() {
 
   const code = !ouvert ? 'Compte rendu'
     : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
-      || (b.manuel ? 'Saisie libre' : id)
+      || (b.manuel ? 'Hors session' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · La formation` : 'La formation')
 
@@ -102,8 +102,7 @@ export default function EtapeFormation() {
 
   if (erreurOuverture) return <ErreurOuverture fil={fil} message={erreurOuverture} />
   // L'etape 1 est toujours disponible : pas de renvoi comme aux suivantes.
-  // Une saisie libre n'a pas de session : l'assistant garde son etape 1.
-  if (ouvert && b.manuel) return <Navigate to={versAssistant(id, '?etape=1')} replace />
+  // Une ancienne saisie libre s'y lit aussi, en consultation (hors session).
 
   const fiche = ficheSession(b, session)
   const participants = b.participants || []

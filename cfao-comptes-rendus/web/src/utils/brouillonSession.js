@@ -3,12 +3,14 @@
  *
  * Une session du référentiel a un identifiant numerique : son code et
  * l'identite de ses stagiaires viennent alors de l'API et ne se
- * modifient pas ici. Les sessions d'essai (`ses-…`) et les saisies
- * manuelles (`manuel-…`) restent libres.
+ * modifient pas ici. Un compte rendu d'une session d'essai (`ses-…`) ou
+ * d'une ancienne saisie manuelle (`manuel-…`) est hors session : il se
+ * consulte, et l'administration le rattache a sa session.
  */
 import { estCertification, syntheseCertification, typeDepuisCode } from './certification'
 import { baremesDe, seuilDe, syntheseGroupe } from './baremeCfao'
 import { nombreDeJours } from './compteRendu'
+import { estSuperadmin } from './roles'
 
 export function brouillonVide() {
   return {
@@ -40,6 +42,22 @@ export const estSessionReferentiel = id => /^\d+$/.test(String(id ?? ''))
 
 /** Vrai si le brouillon est rattache a une session du référentiel : identite en lecture seule. */
 export const identiteVerrouillee = b => !b?.manuel && estSessionReferentiel(b?.sessionId)
+
+/**
+ * Un compte rendu hors session (ancienne saisie libre, planning d'essai) se
+ * consulte : l'administration le rattache a sa session. Le service refuse de
+ * l'ecrire ; seule l'equipe technique garde ses copies sous son id. Comme le
+ * service, on en juge sur l'identifiant de session seul : un ancien compte
+ * rendu sans session (deja enregistre) est hors session lui aussi ; un
+ * brouillon neuf, vide, ne l'est pas encore.
+ *
+ * Une session numerique que le service ne connait pas (retiree du
+ * referentiel) passe ici pour une session : l'ecran reste ouvert et le
+ * service refuse l'envoi (`HORS_SESSION`), refus affiche par
+ * `surveillerRefus`. Le client ne tient pas la liste des sessions du service.
+ */
+export const estHorsSession = (b, user) => !estSuperadmin(user) && !estSessionReferentiel(b?.sessionId)
+  && (!!b?.sessionId || !!b?.modifieLe)
 
 const SAISIE_VIDE = { entreeBrut: '', sortieTheoBrut: '', sortiePratBrut: '', appreciation: '' }
 

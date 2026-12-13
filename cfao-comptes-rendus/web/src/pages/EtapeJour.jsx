@@ -80,7 +80,7 @@ export default function EtapeJour() {
 
   const code = !ouvert ? 'Compte rendu'
     : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
-      || (b.manuel ? 'Saisie libre' : id)
+      || (b.manuel ? 'Hors session' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   const nomJour = n ? `Jour ${n}` : 'Les journées'
   useEnHautDePage(ouvert ? `${code} · ${nomJour}` : nomJour)

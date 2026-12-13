@@ -110,7 +110,7 @@ describe('etape 2 · les objectifs : rendu', () => {
 
   it('saisie libre : jamais l identifiant brut', () => {
     const html = rendre({ brouillon: { manuel: true }, session: null })
-    expect(html).toContain('Revenir à Saisie libre')
+    expect(html).toContain('Revenir à Hors session')
   })
 
   it('brouillon anterieur (paragraphe libre) : repris en lignes', () => {

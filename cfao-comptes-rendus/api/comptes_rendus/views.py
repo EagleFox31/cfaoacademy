@@ -20,6 +20,8 @@ Memes routes, memes corps JSON et memes codes que le service precedent
 Chaque route qui touche une donnee appelle le PEP Cerbos
 (`enforce_permission`) : aucun role n'est teste dans ce fichier.
 """
+import base64
+import binascii
 import logging
 import re
 from pathlib import Path
@@ -41,9 +43,9 @@ from moteur import rediger
 from moteur_certification import rediger_appreciation_certification, rediger_bilan_certification
 from moteur_fiche import rediger_appreciation
 from moteur_session import rediger_acquisition, rediger_bilan, rediger_progression
-from service import CACHE, MODELE, SOFFICE, document, fiches_en_lot, image_de, rapport
+from service import CACHE, MODELE, SOFFICE, document, fiches_en_lot, image_de, rapport, rapport_et_classeur
 
-from . import erreurs, historique, referentiel, stockage, taches, verrou
+from . import erreurs, historique, referentiel, reprise, stockage, taches, verrou
 from .models import Brouillon, Erreur, Photo, TacheRapport
 from .perimetre import perimetre_du_contenu
 
@@ -53,6 +55,10 @@ COMPTE_RENDU = "compte_rendu"
 PHOTO = "compte_rendu_photo"
 RENDU = "compte_rendu_rendu"
 JOURNAL = "compte_rendu_journal"
+
+
+HORS_SESSION = ("compte rendu hors session : consultation seule ; "
+                "l'administrateur le rattache à une session de formation")
 
 
 def _erreur(message, code):
@@ -348,6 +354,11 @@ class BrouillonDetail(APIView):
             _autoriser_brouillon(request, b, "update")
         elif _d_un_autre(request, ident):
             raise PermissionDenied("Ce compte rendu est en consultation : il n'est pas modifiable.")
+        # Un compte rendu stocke hors session ne se rattache que par
+        # l'administrateur (action `rattacher`) : un envoi qui porte une
+        # session ne doit pas le lier ni en ecraser le contenu.
+        if b and reprise.non_lie(b) and not _voit_tout(request):
+            return _erreur(HORS_SESSION, 400)
         contenu = request.data
         lie = referentiel.session_liee(contenu)
         if b and b.session_id and not lie \
@@ -361,7 +372,7 @@ class BrouillonDetail(APIView):
             if not referentiel.peut_lire(request, lie):
                 raise PermissionDenied("Action 'read' non autorisée sur cette ressource.")
             try:
-                contenu = referentiel.reimposer(contenu, lie)
+                contenu = referentiel.reimposer(reprise.sans_drapeaux_hors_session(contenu), lie)
             except referentiel.StagiaireHorsSession as e:
                 return _erreur(str(e), 400)
         # Les droits se jugent sur le perimetre du contenu tel que stocke,
@@ -369,18 +380,12 @@ class BrouillonDetail(APIView):
         perimetre = perimetre_du_contenu(contenu)
         if not b or perimetre != (b.scope_node, b.brand):
             _autoriser(request, COMPTE_RENDU, ident, "create", None, *perimetre)
-        # Un brouillon nouveau (ou deja lie) ne se rattache qu'a une session
-        # du referentiel ; les anciens, non lies, restent modifiables. La copie
-        # que l'equipe technique ecrit sous son id se juge sur l'original.
-        origine = b
-        if not origine and _voit_tout(request):
-            origine = Brouillon.objects.filter(ident=ident).order_by("-modifie_le").first()
-        # Hors catalogue : saisie libre, a un seul auteur, meme referentiel rempli.
-        hors_catalogue = contenu.get("horsCatalogue") is True
-        if hors_catalogue and lie:
-            return _erreur("un compte rendu hors catalogue n'a pas de session du référentiel", 400)
-        if not lie and not hors_catalogue and referentiel.referentiel_impose(origine):
-            return _erreur("choisissez une session du référentiel", 400)
+        # Un compte rendu part toujours d'une session (11/12) : sans session,
+        # ni creation ni modification. Un ancien compte rendu hors session se
+        # consulte ; l'administrateur le rattache. L'equipe technique ecrit ses
+        # copies sous son id, comme avant.
+        if not lie and not _voit_tout(request):
+            return _erreur(HORS_SESSION, 400)
         if b and b.session_id and (not lie or lie.pk != b.session_id):
             return _erreur("un compte rendu partagé reste sur sa session", 400)
         if b and b.session_id and not verrou.detenu_par(b, request.user.id):
@@ -429,6 +434,9 @@ class BrouillonDetail(APIView):
             raise PermissionDenied("Ce compte rendu est en consultation : il n'est pas supprimable.")
         else:
             _autoriser(request, COMPTE_RENDU, ident, "delete")
+        if b and reprise.non_lie(b) and not _voit_tout(request):
+            # Hors session : garde pour le rattachement par l'administrateur.
+            return _erreur(HORS_SESSION, 400)
         if b and b.session_id and not verrou.libre_ou_a(b, request.user.id):
             return _verrouille(request, b)
         # Partage : supprime pour tous les formateurs de la session, pour
@@ -540,6 +548,41 @@ class ComptesRendusAdmin(APIView):
         lignes.sort(key=lambda x: x["modifieLe"] or "", reverse=True)
         lignes.sort(key=lambda x: x["verrou"]["libre"])
         return Response({"comptesRendus": lignes})
+
+
+class NonRattachesAdmin(APIView):
+    """Les comptes rendus hors session, pour les rattacher a la main : code,
+    intitule, dates, auteur et session proposee (meme code, memes dates) ; sans contenu."""
+
+    def get(self, request):
+        _autoriser(request, COMPTE_RENDU, "*", "rattacher")
+        profils = {p.get("id"): p for p in profils_locaux() if isinstance(p, dict)}
+        # Les copies de l'equipe technique (superadmin) ne sont pas a rattacher.
+        techniques = {i for i, p in profils.items() if "superadmin" in (p.get("roles") or [])}
+        modifies = dict(Brouillon.objects.filter(session__isnull=True).values_list("pk", "modifie_le"))
+        lignes = [{
+            "brouillon": x["brouillon"], "ident": x["ident"],
+            "auteur": _nom_de_profil(profils.get(x["owner"])) or "Auteur inconnu",
+            "code": x["code"], "intitule": x["intitule"], "debut": x["debut"], "fin": x["fin"],
+            "modifieLe": modifies.get(x["brouillon"]),
+            "proposition": {"session": x["session"], "numero": x["numero"]} if x["session"] else None,
+            "motif": x["motif"],
+        } for x in reprise.examiner(tous=True) if x["owner"] not in techniques]
+        lignes.sort(key=lambda x: x["modifieLe"] or "", reverse=True)
+        return Response({"comptesRendus": lignes})
+
+
+class RattacherAdmin(APIView):
+    """Rattache un compte rendu hors session a une session du referentiel ; trace dans son historique."""
+
+    def post(self, request, pk):
+        _autoriser(request, COMPTE_RENDU, "*", "rattacher")
+        corps = request.data if isinstance(request.data, dict) else {}
+        try:
+            b = reprise.rattacher_a_la_main(pk, corps.get("session"), request.user, numero=corps.get("numero"))
+        except reprise.Refus as e:
+            return _erreur(str(e), 400)
+        return Response({"rattache": True, "ident": b.ident, "session": b.session.numero})
 
 
 def _categorie_rubrique(chemin):
@@ -661,6 +704,9 @@ class Document(APIView):
 
 
 LOTS_MAX = 60
+CLASSEUR_MAX = 5 * 1024 * 1024
+CLASSEUR_MAX_BASE64 = 4 * -(-CLASSEUR_MAX // 3)
+CLASSEUR_TROP_LOURD = "fiche Excel trop lourde : 5 Mo au plus"
 
 
 def _pages(request, corps):
@@ -699,8 +745,43 @@ class RapportLancer(APIView):
         pages = _pages(request, corps)
         if not pages:
             return _erreur("aucune page", 400)
+        if "classeur" in corps:
+            return self._avec_classeur(request, corps, pages)
         tache = taches.creer(request.user.id, _format(corps))
         taches.lancer_en_fond(taches.produire, tache.id, rapport, pages, tache.format)
+        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+
+    def _avec_classeur(self, request, corps, pages):
+        """Le rapport et la fiche d'evaluation Excel, ensemble dans un .zip
+        (decision du 11/12). Le classeur vient du navigateur, en base64."""
+        brut = corps.get("classeur")
+        brut = brut if isinstance(brut, dict) else {}
+        chaine = brut.get("contenu") or ""
+        # La taille se juge sur le texte base64, avant de rien decoder.
+        if isinstance(chaine, str) and len(chaine) > CLASSEUR_MAX_BASE64:
+            return _erreur(CLASSEUR_TROP_LOURD, 400)
+        try:
+            contenu = base64.b64decode(chaine, validate=True)
+        except (TypeError, ValueError, binascii.Error):
+            contenu = b""
+        if len(contenu) > CLASSEUR_MAX:
+            return _erreur(CLASSEUR_TROP_LOURD, 400)
+        # Un .xlsx est une archive zip : on refuse tout autre contenu.
+        if not contenu.startswith(b"PK\x03\x04"):
+            return _erreur("fiche Excel illisible", 400)
+        nom = nom_de_fichier(str(corps.get("nom") or ""))
+        nom_classeur = nom_de_fichier(re.sub(r"\.xlsx$", "", str(brut.get("nom") or ""), flags=re.I))
+        if nom_classeur == "rapport":
+            nom_classeur = "Évaluation"
+
+        # Le classeur (5 Mo au plus) reste en memoire le temps du rendu : la
+        # tache le recoit tel quel, sans fichier temporaire a nettoyer.
+
+        def produire(pages_, _format_):
+            return rapport_et_classeur(pages_, nom, contenu, nom_classeur)
+
+        tache = taches.creer(request.user.id, "zip")
+        taches.lancer_en_fond(taches.produire, tache.id, produire, pages, tache.format)
         return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
 
     def _fiches(self, request, corps):

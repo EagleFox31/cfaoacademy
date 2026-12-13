@@ -67,7 +67,7 @@ export function lignesComptesRendus({ sessions = [], brouillons = [], jour, avec
     return {
       id: b.id,
       statut,
-      code: s?.codeSession || b.codeSession || s?.codeFormation || b.code || (b.manuel ? 'Saisie libre' : '—'),
+      code: s?.codeSession || b.codeSession || s?.codeFormation || b.code || (b.manuel ? 'Hors session' : '—'),
       titre: s?.moduleFormation || b.session || '',
       debut: b.debut || s?.debut || '',
       fin: b.fin || s?.fin || '',

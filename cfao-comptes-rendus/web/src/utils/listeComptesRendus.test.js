@@ -65,9 +65,9 @@ describe('lignesComptesRendus et compteurs', () => {
     const l = lignesComptesRendus({ sessions, brouillons, jour: JOUR, avecARediger: false })
     expect(compteurs(l).a_rediger).toBe(0)
   })
-  it('saisie libre : pas de session, code « Saisie libre »', () => {
+  it('hors session : pas de session, code « Hors session »', () => {
     const [l] = lignesComptesRendus({ sessions: [], brouillons: [brouillon('manuel-1', { manuel: true })], jour: JOUR })
-    expect(l).toMatchObject({ code: 'Saisie libre', statut: 'en_cours', pays: '' })
+    expect(l).toMatchObject({ code: 'Hors session', statut: 'en_cours', pays: '' })
   })
 })
 

@@ -21,7 +21,7 @@
  */
 import { adresse } from '../lib/adresse'
 import {
-  aEnvoyer, baseDe, identServeur, mettreDeCote, recuperer, renvoyer,
+  aEnvoyer, baseDe, identServeur, mettreDeCote, recuperer, renvoyer, viderEnvoi,
 } from './brouillonsCompteRendu'
 
 const API = adresse('/cr-donnees/brouillons')
@@ -44,6 +44,25 @@ const actifs = new Map()
 export const reprendreMaintenant = id => actifs.get(id)?.reprise()
 /** Vrai tant que ce poste redemande l'etat du verrou : un conflit d'alors n'en est pas un. */
 export const repriseEnCours = id => actifs.get(id)?.enReprise() ?? false
+
+// Les liberations en cours, par compte rendu : la page suivante (changement
+// d'etape) attend que la precedente ait envoye sa saisie et rendu le verrou,
+// sinon ce DELETE tardif lui retirerait le verrou qu'elle vient de prendre.
+// Attente bornee : un serveur qui ne repond plus ne fige pas l'ecran. Passe
+// ce delai, la liberation renonce a son DELETE (la page suivante a pris le
+// relais) ; un DELETE deja parti qui aboutit tard est rattrape par le signe
+// de vie suivant (423, puis reprise du verrou sur la meme version).
+export const ATTENTE_LIBERATION = 5000
+const liberations = new Map()
+function apresLiberation(id) {
+  const l = liberations.get(id)
+  if (!l) return Promise.resolve()
+  let minuteur
+  const delai = new Promise(fin => {
+    minuteur = setTimeout(() => { l.depassee = true; fin() }, ATTENTE_LIBERATION)
+  })
+  return Promise.race([l.enCours, delai]).finally(() => clearTimeout(minuteur))
+}
 
 const adresseVerrou = id => `${API}/${encodeURIComponent(identServeur(id))}/verrou`
 
@@ -73,6 +92,7 @@ const passif = v => (v?.libre ? { mode: 'libre', revision: v.revision } : lectur
 
 /** Prend le verrou : `edition` si le serveur l'accorde, sinon l'etat de celui qui le tient. */
 export async function prendre(id) {
+  await apresLiberation(id)
   const r = await appel(adresseVerrou(id), { method: 'POST' })
   let etat
   // Sans reponse, ce poste ne sait rien : il ne detient pas le verrou.
@@ -127,13 +147,28 @@ export function suivreVerrou(id, quand, { horloge = Date } = {}) {
 
   // Le premier envoi qui cree le compte rendu donne le verrou a ce poste avant
   // le prochain signe de vie : une revision connue suffit a le savoir.
-  async function liberer() {
-    if (!detient && !(creation && baseDe(id) > 0)) return
+  function liberer() {
+    if (!detient && !(creation && baseDe(id) > 0)) return undefined
     detient = false
     creation = false
-    try {
-      await fetch(adresseVerrou(id), { method: 'DELETE', credentials: 'same-origin', keepalive: true })
-    } catch { /* le verrou expirera de lui-meme */ }
+    const l = { depassee: false }
+    l.enCours = (async () => {
+      // La saisie en attente part d'abord, verrou encore detenu : l'ecran qui
+      // se ferme l'enregistre dans le meme instant (`sauver` au demontage).
+      // A la fermeture de l'onglet, la page peut disparaitre avant la reponse
+      // du PUT (`keepalive`) : le DELETE ne part alors pas et le verrou expire
+      // cote serveur. L'envoyer sans attendre rouvrirait la course ou il
+      // double le PUT, qui serait refuse (423) : la saisie compte davantage.
+      await Promise.resolve()
+      try { await viderEnvoi(id) } catch { /* elle reste ici, en souffrance */ }
+      if (l.depassee) return
+      try {
+        await fetch(adresseVerrou(id), { method: 'DELETE', credentials: 'same-origin', keepalive: true })
+      } catch { /* le verrou expirera de lui-meme */ }
+    })()
+    liberations.set(id, l)
+    l.enCours.then(() => { if (liberations.get(id) === l) liberations.delete(id) })
+    return l.enCours
   }
 
   // Ce poste vient de prendre le verrou : l'etat est a jour, la saisie s'ouvre.
@@ -146,6 +181,8 @@ export function suivreVerrou(id, quand, { horloge = Date } = {}) {
   }
 
   async function demarrer() {
+    await apresLiberation(id)
+    if (arrete) return
     const r = await appel(adresseVerrou(id))
     if (arrete) return
     if (!r) {
@@ -186,6 +223,8 @@ export function suivreVerrou(id, quand, { horloge = Date } = {}) {
     if (arrete || enReprise) return
     enReprise = true
     try {
+      await apresLiberation(id)
+      if (arrete) return
       const r = await appel(adresseVerrou(id))
       if (arrete) return
       if (!r) return horsLigne()

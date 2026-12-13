@@ -1,9 +1,5 @@
-import { createElement as h } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { LectureSeule, enLectureSeule } from './lectureSeule'
-import { Bloc as BlocSession } from './PhaseSession'
-import { Bloc as BlocResultats } from './PhaseResultats'
+import { enLectureSeule } from './lectureSeule'
 
 describe('enLectureSeule', () => {
   it('lit quand un collegue tient le verrou, quand personne ne l\'a pris ou quand il est perime', () => {
@@ -27,25 +23,3 @@ describe('enLectureSeule', () => {
     expect(enLectureSeule(false, { mode: 'lecture' })).toBe(false)
   })
 })
-
-// Le titre d'un volet reste actif en lecture seule : on ouvre, on lit.
-// Seul son corps se bloque.
-describe.each([['PhaseSession', BlocSession], ['PhaseResultats', BlocResultats]])(
-  'volet de %s en lecture seule', (_nom, Bloc) => {
-    const rendre = lecture => renderToStaticMarkup(h(
-      LectureSeule.Provider, { value: lecture },
-      h(Bloc, { titre: 'Notes', ouvert: true, onOuvrir() {} }, h('input', { type: 'text' })),
-    ))
-
-    it('garde le titre actif et bloque le corps', () => {
-      const html = rendre(true)
-      expect(html).toMatch(/<fieldset[^>]*disabled/)
-      expect(html).toMatch(/<button[^>]*class="cr-bloc-bouton"[^>]*aria-expanded="true"/)
-      expect(/<button[^>]*disabled/.test(html)).toBe(false)
-    })
-
-    it('laisse le corps libre hors lecture seule', () => {
-      expect(rendre(false)).not.toMatch(/<fieldset[^>]*disabled/)
-    })
-  },
-)

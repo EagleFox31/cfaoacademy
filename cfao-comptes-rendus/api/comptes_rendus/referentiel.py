@@ -476,16 +476,6 @@ def session_liee(contenu):
     return _sessions().filter(pk=int(ident)).first()
 
 
-def referentiel_impose(existant):
-    """Vrai si le brouillon doit se rattacher a une session du référentiel.
-
-    Referentiel vide : saisie libre. Sinon, un brouillon nouveau ou deja lie
-    doit rester lie ; un ancien brouillon non lie (cree avant le referentiel) reste libre."""
-    if not SessionFormation.objects.exists():
-        return False
-    return existant is None or session_liee(existant.contenu) is not None
-
-
 def _aligner_sur_appel(ligne, assiduite):
     """Presence et assiduite d'un participant d'apres l'appel ; sans jour releve, la presence reste telle quelle."""
     if assiduite and assiduite["jours"]:

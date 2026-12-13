@@ -291,7 +291,22 @@ const enFile = new Map()
 // parti avant elle ne concerne plus la version affichee.
 const generations = new Map()
 const nouvelleGeneration = id => generations.set(id, (generations.get(id) || 0) + 1)
-async function partir(id) {
+// Les envois partis et encore sans reponse : rendre le verrou avant leur
+// reponse ferait refuser (423) un PUT double par le DELETE.
+const enVol = new Map()
+function partir(id) {
+  const envoi = expedier(id)
+  if (!enVol.has(id)) enVol.set(id, new Set())
+  const vols = enVol.get(id)
+  vols.add(envoi)
+  const fin = () => {
+    vols.delete(envoi)
+    if (!vols.size && enVol.get(id) === vols) enVol.delete(id)
+  }
+  envoi.then(fin, fin)
+  return envoi
+}
+async function expedier(id) {
   clearTimeout(enAttente.get(id))
   enAttente.delete(id)
   const brouillon = enFile.get(id)
@@ -375,6 +390,31 @@ export async function renvoyer(id) {
   envoyer(id, { ...copie, revision: base(id, copie) })
   await partir(id)
   return !nonEnvoyes.has(id)
+}
+
+/**
+ * Fait partir tout de suite ce qui attend : la saisie en file, ou celle
+ * restee sans reponse. A attendre avant de rendre le verrou, sinon l'envoi
+ * arrive apres et le serveur le refuse (423) : la saisie ne reste qu'ici.
+ */
+export async function viderEnvoi(id) {
+  // Un envoi deja parti (frappe, onglet masque) est attendu, puis ce qui
+  // reste repart : la saisie faite pendant sa requete, ou celle qu'il a
+  // laissee en souffrance. Trois tours au plus : rien ne retient le verrou
+  // indefiniment.
+  for (let tour = 0; tour < 3; tour++) {
+    const vols = [...(enVol.get(id) || [])]
+    if (vols.length) {
+      await Promise.allSettled(vols)
+      continue
+    }
+    if (enFile.has(id)) {
+      await partir(id)
+      continue
+    }
+    if (nonEnvoyes.has(id)) await renvoyer(id)
+    return
+  }
 }
 
 // Onglet ferme ou masque : ce qui attendait part tout de suite.

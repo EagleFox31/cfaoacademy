@@ -16,6 +16,13 @@ export const confirmationDeverrouiller = (numero, qui) => ({
   action: 'Déverrouiller',
 })
 
+export const confirmationRattacher = (compteRendu, session) => ({
+  titre: `Rattacher ce compte rendu à la session ${session} ?`,
+  texte: `« ${compteRendu || 'Compte rendu sans intitulé'} » prendra la formation, les dates et les stagiaires de la session ; `
+    + 'les notes et les textes du formateur sont conservés. Le rattachement est noté dans son historique.',
+  action: 'Rattacher',
+})
+
 export const confirmationSupprimerErreurs = n => ({
   titre: `Supprimer ${n} erreur${n > 1 ? 's' : ''} du journal ?`,
   texte: 'Cette suppression est définitive.',

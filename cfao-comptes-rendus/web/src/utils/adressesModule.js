@@ -1,7 +1,7 @@
 /**
  * Les adresses du module (tranche 1) : redirections des anciennes pages de
- * liste vers « Tous les comptes rendus », et pont de la page d'un compte
- * rendu vers l'assistant tant que ses etapes ne sont pas refaites.
+ * liste vers « Tous les comptes rendus », et anciennes adresses d'etape
+ * vers les pages du module.
  */
 import { ETAPES } from './etapesCompteRendu'
 
@@ -17,24 +17,17 @@ export const REDIRECTIONS = {
 }
 
 /**
- * `/compte-rendu/:id[?etape=N&telecharger=1]` → l'assistant actuel sur ce
- * compte rendu, a l'etape demandee. Les autres parametres sont ignores.
- * Telecharger se fait au rapport : sans etape, il ouvre l'etape 5 (sinon
- * l'assistant, sans etape, renverrait sur la page et le telechargement
- * serait perdu).
+ * Ancienne adresse d'etape d'un compte rendu (`?etape=N`, `?telecharger=1`,
+ * `page`) : la page de l'etape N ; pour telecharger, la page « Le rapport »,
+ * qui telecharge ; sans etape valable, la page du compte rendu.
  */
-export function versAssistant(id, recherche = '') {
-  const entree = new URLSearchParams(recherche)
-  const p = new URLSearchParams({ session: id })
-  const telecharger = entree.get('telecharger') === '1'
-  const etape = Number.parseInt(entree.get('etape'), 10)
-  if (etape >= 1 && etape <= ETAPES.length) p.set('etape', String(etape))
-  else if (telecharger) p.set('etape', String(ETAPES.length))
-  if (telecharger) p.set('telecharger', '1')
-  // L'etape 5 peut s'ouvrir sur une page donnee (`fiche-<id>`, …).
-  const page = entree.get('page')
-  if (p.get('etape') === String(ETAPES.length) && page && /^[\w-]+$/.test(page)) p.set('page', page)
-  return `/portail/compte-rendu/nouveau?${p}`
+export function versPageDEtape(id, recherche = '') {
+  const p = new URLSearchParams(recherche)
+  const etape = Number.parseInt(p.get('etape'), 10)
+  const telecharger = p.get('telecharger') === '1'
+  if (telecharger || etape === ETAPES.length) return versRapport(id, p.get('page'), { telecharger })
+  if (etape >= 1 && etape < ETAPES.length) return versEtape(id, etape)
+  return `/compte-rendu/${encodeURIComponent(id)}`
 }
 
 /** La fiche d'un stagiaire dans la page « Le rapport », qui s'ouvre sur sa carte. */
@@ -50,23 +43,21 @@ export function versRapport(id, page = null, { telecharger = false } = {}) {
   const base = `/compte-rendu/${encodeURIComponent(id)}/rapport`
   const p = new URLSearchParams()
   if (page && /^[\w-]+$/.test(page)) p.set('page', page)
-  if (telecharger) p.set('telecharger', '1')
+  // `telecharger` : le choix a lancer ('rapport', 'excel', 'tout'), ou `true` pour le PowerPoint.
+  if (telecharger) p.set('telecharger', telecharger === true ? '1' : String(telecharger))
   return p.toString() ? `${base}?${p}` : base
 }
 
-/** Les pages d'etape deja refaites ; les autres passent par l'assistant. */
+/** La page de chaque etape. */
 const PAGES_ETAPE = { 1: 'formation', 2: 'objectifs', 3: 'jour', 4: 'notes', 5: 'rapport' }
 
 /**
- * L'adresse de l'etape `n` (1 a 5) d'un compte rendu : sa page quand elle
- * existe, l'assistant a cette etape sinon. Etape 3 : la page du jour `jour`
+ * L'adresse de l'etape `n` (1 a 5) d'un compte rendu. Etape 3 : la page du jour `jour`
  * (rang 1, 2…) ; sans jour, la page choisit le jour ou reprendre. Etape 4 :
  * la page des notes, la premiere des deux evaluations (`versAvis` : la seconde).
  */
 export function versEtape(id, n, jour = null) {
-  const page = PAGES_ETAPE[n]
-  if (!page) return versAssistant(id, `?etape=${n}`)
-  const base = `/compte-rendu/${encodeURIComponent(id)}/${page}`
+  const base = `/compte-rendu/${encodeURIComponent(id)}/${PAGES_ETAPE[n]}`
   return n === 3 && Number.isInteger(jour) && jour >= 1 ? `${base}/${jour}` : base
 }
 
@@ -94,17 +85,15 @@ export function versJourDAppel(session, jour, jours) {
 }
 
 /**
- * `/portail/compte-rendu/nouveau?session=X` sans etape → `/compte-rendu/X` ;
- * avec `telecharger=1` → la page « Le rapport », qui telecharge ; null quand
- * l'assistant doit rester servi.
+ * L'assistant ouvert sur une session (`/portail/compte-rendu/nouveau?session=X`,
+ * ancien lien ou favori) : la page de l'etape demandee, ou du compte rendu ;
+ * null sans session (la liste des comptes rendus a rediger prend le relais).
  */
 export function versPageCompteRendu(recherche = '') {
   const p = new URLSearchParams(recherche)
   const id = p.get('session')
   if (!id) return null
-  if (p.get('telecharger') === '1') return versRapport(id, null, { telecharger: true })
-  if (p.has('etape')) return null
-  return `/compte-rendu/${encodeURIComponent(id)}`
+  return versPageDEtape(id, recherche)
 }
 
 /**

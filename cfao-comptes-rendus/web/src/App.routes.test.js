@@ -14,7 +14,6 @@ vi.mock('react-router-dom', async importOriginal => {
 
 // Les pages elles-memes ne sont pas rendues ici : seul compte l'aiguillage.
 vi.mock('./pages/CompteRendu', () => ({ default: () => h('main', { 'data-page': 'compte-rendu' }) }))
-vi.mock('./pages/TrainerReportNew', () => ({ default: () => h('main', { 'data-page': 'assistant' }) }))
 
 vi.mock('./utils/appelQuotidien', () => ({ lireJours: () => new Promise(() => {}) }))
 
@@ -65,7 +64,7 @@ describe('pont /compte-rendu/:id', () => {
   it('sans etape ni telechargement, rend la page du compte rendu', () => {
     expect(rendu('/compte-rendu/42', '/compte-rendu/:id', PontCompteRendu)).toContain('data-page="compte-rendu"')
   })
-  it('etape 4 : la page des notes ; etape 5 : le rapport ; etape 3 : toujours l assistant', () => {
+  it('chaque etape mene a sa page, plus jamais a l assistant', () => {
     expect(rendu('/compte-rendu/42?etape=4', '/compte-rendu/:id', PontCompteRendu))
       .toContain('data-vers="/compte-rendu/42/notes"')
     expect(rendu('/compte-rendu/42?etape=5', '/compte-rendu/:id', PontCompteRendu))
@@ -73,7 +72,11 @@ describe('pont /compte-rendu/:id', () => {
     expect(rendu('/compte-rendu/42?etape=5&page=fiche-a', '/compte-rendu/:id', PontCompteRendu))
       .toContain('data-vers="/compte-rendu/42/rapport?page=fiche-a"')
     expect(rendu('/compte-rendu/42?etape=3', '/compte-rendu/:id', PontCompteRendu))
-      .toContain('data-vers="/portail/compte-rendu/nouveau?session=42&amp;etape=3"')
+      .toContain('data-vers="/compte-rendu/42/jour"')
+    expect(rendu('/compte-rendu/42?etape=1', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/compte-rendu/42/formation"')
+    expect(rendu('/compte-rendu/42?etape=2', '/compte-rendu/:id', PontCompteRendu))
+      .toContain('data-vers="/compte-rendu/42/objectifs"')
   })
   it('telecharger sans etape mene a la page « Le rapport »', () => {
     expect(rendu('/compte-rendu/42?telecharger=1', '/compte-rendu/:id', PontCompteRendu))
@@ -92,8 +95,11 @@ describe('assistant sur une session', () => {
     expect(html).toContain('data-vers="/compte-rendu/42"')
     expect(html).toContain('data-remplace="true"')
   })
-  it('avec une etape, reste servi ; un telechargement mene a la page « Le rapport »', () => {
-    expect(rendu('?session=42&etape=2')).toContain('data-page="assistant"')
+  it('chaque etape et le telechargement menent a leur page ; sans session, la liste a rediger', () => {
+    expect(rendu('')).toContain('data-vers="/comptes-rendus?onglet=a-rediger"')
+    expect(rendu('?session=42&etape=1')).toContain('data-vers="/compte-rendu/42/formation"')
+    expect(rendu('?session=42&etape=2')).toContain('data-vers="/compte-rendu/42/objectifs"')
+    expect(rendu('?session=42&etape=3')).toContain('data-vers="/compte-rendu/42/jour"')
     expect(rendu('?session=42&etape=5&telecharger=1')).toContain('data-vers="/compte-rendu/42/rapport?telecharger=1"')
   })
 })

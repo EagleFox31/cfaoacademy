@@ -30,20 +30,3 @@ export function etatTexte(b, cle, chiffres) {
   if (e.chiffres === chiffres) return 'a-jour'
   return (b?.textes?.[cle] ?? '') === e.texte ? 'a-reecrire' : 'perime'
 }
-
-/**
- * Les textes rediges, poses dans le brouillon avec leur empreinte.
- * `nouveaux` : `{ cle: { texte, chiffres } }`. Un texte retouche entre
- * la demande et la reponse garde la priorite.
- */
-export function poserRediges(b, nouveaux) {
-  const textes = { ...(b?.textes || {}) }
-  const empreintes = { ...(b?.empreintes || {}) }
-  Object.entries(nouveaux).forEach(([k, { texte, chiffres }]) => {
-    const e = empreintes[k]
-    if (textes[k] !== undefined && !(e && textes[k] === e.texte)) return
-    textes[k] = texte
-    empreintes[k] = { chiffres, texte }
-  })
-  return { textes, empreintes }
-}

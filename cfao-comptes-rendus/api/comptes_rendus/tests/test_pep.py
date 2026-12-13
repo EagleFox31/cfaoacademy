@@ -30,18 +30,19 @@ def test_chaque_route_passe_par_le_pdp_et_un_refus_donne_403(
     assert (pdp.demandes[-1]["kind"], pdp.demandes[-1]["action"]) == (kind, action)
 
 
-def test_lire_modifier_supprimer_portent_le_proprietaire(client, pdp):
-    c = client("f-a")
+def test_lire_modifier_supprimer_portent_le_proprietaire(client, pdp, profils_referentiel):
+    # Hors session, seule l'equipe technique ecrit (11/12) : ses copies portent son id.
+    c = client("tech")
     c.put("/cr-donnees/brouillons/b1", BROUILLON, format="json")
     c.get("/cr-donnees/brouillons/b1")
     c.put("/cr-donnees/brouillons/b1", BROUILLON, format="json")
     c.delete("/cr-donnees/brouillons/b1")
     actions = [(d["action"], d["attr"]["ownerId"]) for d in pdp.demandes]
-    assert actions == [("create", "f-a"), ("read", "f-a"), ("update", "f-a"), ("delete", "f-a")]
+    assert actions == [("create", "tech"), ("read", "tech"), ("update", "tech"), ("delete", "tech")]
 
 
-def test_un_refus_en_lecture_donne_403(client, pdp):
-    c = client()
+def test_un_refus_en_lecture_donne_403(client, pdp, profils_referentiel):
+    c = client("tech")
     c.put("/cr-donnees/brouillons/b1", BROUILLON, format="json")
     pdp.reponse = lambda _p, _r, action: action != "read"
     assert c.get("/cr-donnees/brouillons/b1").status_code == 403

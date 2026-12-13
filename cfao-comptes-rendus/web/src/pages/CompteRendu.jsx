@@ -62,7 +62,7 @@ export default function CompteRendu() {
   // Avant la lecture du serveur, l'identifiant brut ne s'affiche pas.
   const code = !ouvert ? 'Compte rendu'
     : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
-      || (b.manuel ? 'Saisie libre' : id)
+      || (b.manuel ? 'Hors session' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · Compte rendu` : 'Compte rendu')
 

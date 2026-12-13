@@ -32,7 +32,8 @@ function navigateur() {
     const chemin = url.split('/brouillons')[1]
     appels.push({ methode, chemin, options })
     const route = routes[`${methode} ${chemin}`]
-    const r = typeof route === 'function' ? route(options) : route
+    // Une route peut repondre plus tard (promesse) : serveur lent ou requete en vol.
+    const r = await (typeof route === 'function' ? route(options) : route)
     if (r === 'panne') throw new TypeError('reseau')
     const { status, json } = r || reponse(404)
     return { ok: status >= 200 && status < 300, status, json: async () => json }
@@ -157,6 +158,105 @@ describe('le demarrage', () => {
     ecouteurs.pagehide.forEach(f => f({ persisted: false }))
     await attendre(0)
     expect(methodes()).toEqual(['GET', 'DELETE'])
+  })
+})
+
+describe('le depart de la page', () => {
+  // Recette 5 jours : le verrou rendu avant le dernier envoi, celui-ci
+  // etait refuse (423) et la fin du rapport ne restait que dans le navigateur.
+  async function enEdition() {
+    const o = await onglet()
+    o.brouillons.adopter('42', LIE)
+    routes['GET /42/verrou'] = reponse(200, { detenu: true })
+    routes['DELETE /42/verrou'] = reponse(200, {})
+    routes['PUT /42'] = options => reponse(200, { ecrit: true, brouillon: { ...JSON.parse(options.body), revision: 2 } })
+    const arreter = o.verrou.suivreVerrou('42', vi.fn())
+    await attendre(0)
+    appels.length = 0
+    return { ...o, arreter }
+  }
+
+  it('la saisie en attente part avant que le verrou soit rendu', async () => {
+    const { brouillons, arreter } = await enEdition()
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'appreciation' } })
+    arreter()
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT', 'DELETE'])
+    expect(JSON.parse(appels[0].options.body)).toMatchObject({ textes: { a: 'appreciation' } })
+  })
+
+  it("l'ecran qui enregistre en se fermant, juste apres l'arret du verrou, est envoye d'abord", async () => {
+    const { brouillons, arreter } = await enEdition()
+    arreter()
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'termine' } })
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT', 'DELETE'])
+  })
+
+  it("l'etape suivante ne prend le verrou qu'une fois rendu par la precedente", async () => {
+    const { brouillons, verrou, arreter } = await enEdition()
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'etape 3' } })
+    arreter()
+    const quand = vi.fn()
+    const suivante = verrou.suivreVerrou('42', quand)
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT', 'DELETE', 'GET'])
+    expect(dernier(quand)).toEqual({ mode: 'edition' })
+    suivante()
+  })
+
+  it('une saisie restee sans reponse repart avant que le verrou soit rendu', async () => {
+    const { brouillons, arreter } = await enEdition()
+    const put = routes['PUT /42']
+    routes['PUT /42'] = 'panne'
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'hors ligne' } })
+    await attendre(1000)
+    routes['PUT /42'] = put
+    appels.length = 0
+    arreter()
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT', 'DELETE'])
+    expect(brouillons.aEnvoyer('42')).toBe(false)
+  })
+
+  it('un envoi deja parti est attendu, et la saisie faite pendant repart, avant que le verrou soit rendu', async () => {
+    const { brouillons, arreter } = await enEdition()
+    const put = routes['PUT /42']
+    const reponses = []
+    routes['PUT /42'] = options => new Promise(fin => { reponses.push(() => fin(put(options))) })
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'en vol' } })
+    await attendre(1000)
+    expect(methodes()).toEqual(['PUT'])
+    arreter()
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'en vol, suite' } })
+    await attendre(0)
+    // Le DELETE ne double pas le PUT sans reponse : il serait refuse (423).
+    expect(methodes()).toEqual(['PUT'])
+    reponses.shift()()
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT', 'PUT'])
+    expect(JSON.parse(appels[1].options.body)).toMatchObject({ textes: { a: 'en vol, suite' } })
+    reponses.shift()()
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT', 'PUT', 'DELETE'])
+    expect(brouillons.aEnvoyer('42')).toBe(false)
+  })
+
+  it("un serveur qui ne repond plus ne bloque l'etape suivante que quelques secondes", async () => {
+    const { brouillons, verrou, arreter } = await enEdition()
+    routes['PUT /42'] = () => new Promise(() => {})
+    brouillons.enregistrer('42', { ...LIE, textes: { a: 'serveur lent' } })
+    arreter()
+    const quand = vi.fn()
+    const suivante = verrou.suivreVerrou('42', quand)
+    await attendre(0)
+    expect(methodes()).toEqual(['PUT'])
+    expect(quand).not.toHaveBeenCalled()
+    await attendre(verrou.ATTENTE_LIBERATION)
+    // La page suivante a pris le relais : le DELETE tardif ne part plus.
+    expect(methodes()).toEqual(['PUT', 'GET'])
+    expect(dernier(quand)).toEqual({ mode: 'edition' })
+    suivante()
   })
 })
 
@@ -457,6 +557,8 @@ describe('l\'arret', () => {
     const arreter = verrou.suivreVerrou('42', vi.fn())
     await attendre(0)
     arreter()
+    // Apres la saisie en attente, s'il y en a une (`le depart de la page`).
+    await attendre(0)
     const suppr = appels.filter(a => a.methode === 'DELETE')
     expect(suppr).toHaveLength(1)
     expect(suppr[0].chemin).toBe('/42/verrou')
@@ -468,13 +570,29 @@ describe('l\'arret', () => {
     expect(methodes()).toEqual(['GET', 'DELETE'])
   })
 
-  it('un arret avant la reponse du serveur ne prend rien', async () => {
+  it('un arret avant toute demande ne fait rien partir', async () => {
     const { verrou } = await onglet()
     routes['GET /42/verrou'] = reponse(200, { libre: true, revision: 1 })
     routes['POST /42/verrou'] = reponse(200, { detenu: true })
     const arreter = verrou.suivreVerrou('42', vi.fn())
     arreter()
     await attendre(0)
+    expect(methodes()).toEqual([])
+  })
+
+  it("un arret pendant la demande d'etat ne prend pas le verrou", async () => {
+    const { verrou } = await onglet()
+    let repondre
+    routes['GET /42/verrou'] = () => new Promise(fin => { repondre = () => fin(reponse(200, { libre: true, revision: 1 })) })
+    routes['POST /42/verrou'] = reponse(200, { detenu: true })
+    const quand = vi.fn()
+    const arreter = verrou.suivreVerrou('42', quand)
+    await attendre(0)
     expect(methodes()).toEqual(['GET'])
+    arreter()
+    repondre()
+    await attendre(0)
+    expect(methodes()).toEqual(['GET'])
+    expect(quand).not.toHaveBeenCalled()
   })
 })

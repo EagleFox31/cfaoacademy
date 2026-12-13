@@ -1,6 +1,5 @@
 import { useRef } from 'react'
 import { useLectureSeule } from './lectureSeule'
-import { confirmerNatif } from '../../hooks/useClasseursEvaluation'
 import { seuilDe, lireNote, nettoyerNote, afficher } from '../../utils/baremeCfao'
 import {
   calculerCertification, moduleVide, STATUTS_ELEARNING, CERTIFIE, VALIDE,
@@ -21,10 +20,10 @@ import {
  * copiee dans Excel se colle d'un coup a partir de la case choisie.
  *
  * `confirmer({ titre, texte, action, retour })` : promesse de booleen (la
- * boite du navigateur par defaut). En lecture seule, ni ajout, ni retrait,
+ * fenetre `Confirmer` de la page). En lecture seule, ni ajout, ni retrait,
  * ni effacement.
  */
-export default function SaisieCertification({ brouillon, maj, onEffacer, confirmer = confirmerNatif }) {
+export default function SaisieCertification({ brouillon, maj, onEffacer, confirmer }) {
   const table = useRef(null)
   const ajout = useRef(null)
   const lecture = useLectureSeule()

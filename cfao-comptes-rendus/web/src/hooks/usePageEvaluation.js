@@ -52,7 +52,7 @@ export default function usePageEvaluation(libelle, chemin, etape = 4) {
   const pret = ouvert && cr.sessionChargee
   const code = !ouvert ? 'Compte rendu'
     : session?.codeSession || b.codeSession || session?.codeFormation || b.codeFormation
-      || (b.manuel ? 'Saisie libre' : id)
+      || (b.manuel ? 'Hors session' : id)
   const titre = session?.moduleFormation || b.intitule || 'Compte rendu'
   useEnHautDePage(ouvert ? `${code} · ${libelle}` : libelle)
 

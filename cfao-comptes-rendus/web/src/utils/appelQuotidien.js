@@ -351,7 +351,7 @@ export function libelleHistorique(entree) {
   return `Correction : ${corps}${entree?.motif ? ` — ${entree.motif}` : ''}`
 }
 
-/** Textes de confirmation des gestes de l'appel (dialogue du module, `window.confirm` de l'assistant). */
+/** Textes de confirmation des gestes de l'appel (fenetre `Confirmer` du module). */
 export const confirmationValider = jour =>
   `L’appel du ${jourLong(jour)} sera figé : il ne se modifiera plus qu’en correction, avec un motif.`
 export const confirmationRetirer = nom => `Le justificatif de ${nom} sera retiré de l’appel.`

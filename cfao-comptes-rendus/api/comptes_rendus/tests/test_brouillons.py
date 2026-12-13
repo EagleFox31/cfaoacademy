@@ -1,5 +1,18 @@
-"""Brouillons : contrat HTTP `/cr-donnees/...` et cloisonnement par proprietaire."""
+"""Brouillons : contrat HTTP `/cr-donnees/...` et cloisonnement par proprietaire.
+
+Depuis le 11/12, un formateur n'ecrit plus de compte rendu hors session :
+la mecanique des revisions se verifie avec l'equipe technique, qui ecrit
+ses copies sous son propre id."""
+import pytest
+
 B1 = "/cr-donnees/brouillons/b1"
+
+
+@pytest.fixture
+def client(client, profils_referentiel):
+    def ouvrir(user_id="tech"):
+        return client(user_id)
+    return ouvrir
 
 
 def test_ecrit_puis_relit_un_brouillon(client):
@@ -12,8 +25,8 @@ def test_ecrit_puis_relit_un_brouillon(client):
 
 
 def test_un_formateur_ne_lit_pas_le_brouillon_d_un_autre(client):
-    a, b = client("fa"), client("fb")
-    a.put(B1, {"modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
+    a, b = client(), client("f-b")
+    assert a.put(B1, {"modifieLe": "2026-01-01T00:00:00.000Z"}, format="json").status_code == 200
     assert b.get(B1).status_code == 404
     assert b.get("/cr-donnees/brouillons").json()["brouillons"] == []
 
@@ -64,7 +77,7 @@ def test_un_envoi_du_meme_onglet_arrive_dans_le_desordre(client):
 def test_un_brouillon_importe_sans_revision_se_met_a_jour(client):
     from comptes_rendus.models import Brouillon
     c = client()
-    Brouillon.objects.create(owner="f-demo", ident="b1", modifie_le="2026-01-01T00:00:00.000Z",
+    Brouillon.objects.create(owner="tech", ident="b1", modifie_le="2026-01-01T00:00:00.000Z",
                              contenu={"v": 1, "modifieLe": "2026-01-01T00:00:00.000Z"})
     r = c.put(B1, {"v": 2, "ecrivain": "a", "modifieLe": "2026-01-01T00:01:00.000Z"}, format="json")
     assert r.status_code == 200 and r.json()["brouillon"]["revision"] == 1
@@ -98,7 +111,7 @@ def test_un_nouveau_brouillon_apres_suppression_est_garde_meme_date_avant(client
 def test_une_suppression_ancienne_sans_revision_garde_la_regle_de_date(client):
     from comptes_rendus.models import Suppression
     c = client()
-    Suppression.objects.create(owner="f-demo", ident="b1", le="2026-01-02T00:00:00.000Z")
+    Suppression.objects.create(owner="tech", ident="b1", le="2026-01-02T00:00:00.000Z")
     r = c.put(B1, {"revision": 4, "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
     assert r.json() == {"ecrit": False, "brouillon": None}
     r = c.put(B1, {"revision": 4, "modifieLe": "2026-01-03T00:00:00.000Z"}, format="json")
@@ -128,4 +141,4 @@ def test_le_perimetre_du_brouillon_est_retenu(client, pdp):
     c = client()
     c.put(B1, {"marque": "toyota", "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
     c.get(B1)
-    assert pdp.demandes[-1]["attr"] == {"ownerId": "f-demo", "scopeNode": "", "brand": "toyota"}
+    assert pdp.demandes[-1]["attr"] == {"ownerId": "tech", "scopeNode": "", "brand": "toyota"}

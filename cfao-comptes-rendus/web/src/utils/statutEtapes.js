@@ -53,14 +53,6 @@ export function statutEtapes(b, { remplie = () => false, entamee = () => false, 
   })
 }
 
-/**
- * L'etape a ouvrir dans l'assistant pour `voulue` (index demande) : seulement
- * au-dela de l'etape affichee et jusqu'a la derniere disponible ; sinon null.
- */
-export function etapeAOuvrir(voulue, phase, limite) {
-  return Number.isInteger(voulue) && voulue > phase && voulue <= limite ? voulue : null
-}
-
 /** Le nombre d'etapes terminees. */
 export const etapesTerminees = etapes => etapes.filter(e => e.statut === 'fait').length
 

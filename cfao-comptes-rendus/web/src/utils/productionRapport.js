@@ -1,25 +1,13 @@
 import { adresse } from '../lib/adresse'
 import { avecIntercalaires, diapoDe, valeursDrapeaux } from './diapositives'
+import { estCertification } from './certification'
+import { nomFichier, tamponEvaluation } from './exportEvaluation'
 import { lotsDesFiches } from './pagesRapport'
 
 /**
  * La production du PowerPoint (etape 5), partagee par la page « Le rapport »,
  * la liste et l'assistant : meme corps envoye au service, meme fichier.
  */
-
-/**
- * Le telechargement demande depuis la liste peut partir : la page est prete
- * (version du serveur et session), le compte rendu est termine, il a des
- * pages et toutes ses photos sont connues du service.
- */
-export const telechargementAutoPret = ({ demande, termine, pages, photosPretes }) =>
-  Boolean(demande && termine && pages > 0 && photosPretes)
-
-/**
- * Le PowerPoint produit date la fin du compte rendu quand plus rien n'est
- * a remplir ; un telechargement automatique (liste) ne modifie rien.
- */
-export const dateLaFin = ({ resteAFaire, auto }) => resteAFaire === 0 && !auto
 
 /**
  * Le document final reprend page par page ce que montrent les apercus :
@@ -113,4 +101,44 @@ export async function rapportProduit(corps, nom) {
     if (etat === 'echec') throw new Error('echec')
   }
   return adresse(`/apercu/rapports/${id}/fichier?nom=${encodeURIComponent(nom)}`)
+}
+
+/**
+ * Les trois telechargements d'un compte rendu (decision du 11/12), au
+ * meme endroit sur la page « Le rapport » et dans la liste (sans
+ * brouillon : detail de la fiche Excel neutre).
+ */
+export function choixTelechargement(brouillon = null) {
+  const detailExcel = !brouillon ? 'Le classeur d’évaluation de la session'
+    : estCertification(brouillon) ? 'Avis des stagiaires sur la formation' : 'Notes des tests et avis des stagiaires'
+  return [
+    { quoi: 'rapport', libelle: 'Rapport PowerPoint', detail: 'Le compte rendu complet' },
+    { quoi: 'excel', libelle: 'Fiche d’évaluation Excel', detail: detailExcel },
+    { quoi: 'tout', libelle: 'Les deux (.zip)', detail: 'Le rapport et la fiche, dans un seul fichier' },
+  ]
+}
+export const QUOI_TELECHARGEMENT = ['rapport', 'excel', 'tout']
+
+function enBase64(tampon) {
+  const octets = new Uint8Array(tampon)
+  let binaire = ''
+  for (let i = 0; i < octets.length; i += 0x8000) {
+    binaire += String.fromCharCode.apply(null, octets.subarray(i, i + 0x8000))
+  }
+  return btoa(binaire)
+}
+
+/** La fiche d'evaluation jointe au .zip : 5 Mo au plus, comme le service. */
+export const CLASSEUR_MAX_OCTETS = 5 * 1024 * 1024
+
+/**
+ * Le corps du rapport, accompagne de la fiche d'evaluation Excel : le
+ * service les rend ensemble dans un .zip, nommes `nom`.pptx et comme le
+ * classeur telecharge seul.
+ */
+export async function corpsAvecClasseur(corps, nom, brouillon, session) {
+  const tampon = await tamponEvaluation(brouillon, session)
+  // Le service refuse au-dela : inutile d'envoyer le rapport pour rien.
+  if ((tampon?.byteLength ?? 0) > CLASSEUR_MAX_OCTETS) throw new Error('fiche Excel trop lourde : 5 Mo au plus')
+  return { ...corps, nom, classeur: { nom: nomFichier(brouillon, session), contenu: enBase64(tampon) } }
 }

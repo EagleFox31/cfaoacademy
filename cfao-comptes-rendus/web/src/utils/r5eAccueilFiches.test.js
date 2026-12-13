@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CRITERES_ACCUEIL, CRITERES_FORMATION, reponsesRetenues } from './satisfactionCfao'
 import { etatAvis } from './etapeEvaluations'
-import { versAssistant, versFicheDuRapport, versRapport } from './adressesModule'
+import { versFicheDuRapport, versPageDEtape, versRapport } from './adressesModule'
 import { pagesDesFiches } from './productionRapport'
 import { composerPages } from './pagesRapport'
 
@@ -35,8 +35,9 @@ describe('R5e : lien « Fiche page N du rapport »', () => {
   })
 
   it('la page demandée ne passe qu’à l’étape 5 et avec un nom sûr', () => {
-    expect(versAssistant('42', '?etape=3&page=fiche-a')).toBe('/portail/compte-rendu/nouveau?session=42&etape=3')
-    expect(versAssistant('42', '?etape=5&page=<x>')).toBe('/portail/compte-rendu/nouveau?session=42&etape=5')
+    expect(versPageDEtape('42', '?etape=3&page=fiche-a')).toBe('/compte-rendu/42/jour')
+    expect(versPageDEtape('42', '?etape=5&page=<x>')).toBe('/compte-rendu/42/rapport')
+    expect(versPageDEtape('42', '?etape=5&page=fiche-a')).toBe('/compte-rendu/42/rapport?page=fiche-a')
   })
 
   it('numérote les fiches comme le rapport téléchargé, intercalaires compris', () => {

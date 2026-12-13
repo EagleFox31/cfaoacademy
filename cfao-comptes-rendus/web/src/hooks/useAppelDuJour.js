@@ -28,7 +28,7 @@ const messageJustifs = (deposes, retires) => {
 /**
  * L'appel d'un jour d'une session, sans l'affichage : lecture, choix gardes
  * sur l'appareil, envoi automatique, validation, correction, justificatifs.
- * Partage par `AppelDuJour` (assistant) et le bloc d'appel de la page du jour.
+ * Utilise par le bloc d'appel de la page du jour (`cr/BlocAppel`).
  *
  * Envoi automatique (decision du 07/12) : les choix partent ~1 s apres le
  * dernier, sans bloquer la saisie ; un choix fait pendant l'envoi reste en
@@ -234,7 +234,7 @@ export default function useAppelDuJour({ session, jour, onEnregistre, differe = 
     }
   }
 
-  // Sans confirmation : l'ecran qui appelle la demande (dialogue ou `window.confirm`).
+  // Sans confirmation : l'ecran qui appelle la demande (sa fenetre `Confirmer`).
   const retirerMaintenant = async id => {
     setJustifEnCours(id)
     setMessage(null)

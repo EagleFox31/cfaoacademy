@@ -10,6 +10,7 @@ import AnnonceEnregistrement from '../components/cr/AnnonceEnregistrement'
 import ErreurOuverture from '../components/cr/ErreurOuverture'
 import Coche from '../components/cr/Coche'
 import ApercuReel from '../components/compte-rendu/ApercuReel'
+import MenuExcel from '../components/compte-rendu/MenuExcel'
 import EditionSurPlace from '../components/cr/EditionSurPlace'
 import Confirmer from '../components/cr/Confirmer'
 import useConfirmation from '../hooks/useConfirmation'
@@ -17,9 +18,11 @@ import { confirmationFermerEdition } from '../utils/textesConfirmation'
 import { versAvis, versEtape } from '../utils/adressesModule'
 import { champsSurPlace } from '../utils/editionSurPlace'
 import { composerPages } from '../utils/pagesRapport'
-import { corpsDuRapport, lotsDuRapport, rapportProduit, telecharger } from '../utils/productionRapport'
+import {
+  QUOI_TELECHARGEMENT, choixTelechargement, corpsAvecClasseur, corpsDuRapport, lotsDuRapport, rapportProduit, telecharger,
+} from '../utils/productionRapport'
 import { photosTransmises } from '../utils/photosService'
-import { nomCompteRendu } from '../utils/exportEvaluation'
+import { exporterEvaluation, nomCompteRendu } from '../utils/exportEvaluation'
 import { signalerErreur } from '../utils/journalErreurs'
 import {
   etatSection, phraseManques, memoireParPage, pagesDuRapport, partiesAvec, pastilleDe, resumeRapport,
@@ -223,6 +226,17 @@ function SommaireRapport({ rapport, visible, aller }) {
  * PowerPoint, numerotees comme le fichier, avec leur apercu reel et ce qui
  * leur manque ; le sommaire des sections ; terminer et telecharger.
  */
+const ENCOURS = {
+  rapport: 'Préparation du PowerPoint…',
+  excel: 'Préparation de la fiche Excel…',
+  tout: 'Préparation du .zip…',
+}
+const ECHEC = {
+  rapport: 'Le PowerPoint n’a pas pu être préparé.',
+  excel: 'La fiche Excel n’a pas pu être préparée.',
+  tout: 'Le .zip n’a pas pu être préparé.',
+}
+
 export default function EtapeRapport() {
   const pg = usePageEvaluation('Le rapport', 'rapport', 5)
   const { id, cr, b, pret, code, titre, statut, etapes, pageCr, depuis, fil, h1, entete, enregistre, ailleurs, lieu } = pg
@@ -304,23 +318,32 @@ export default function EtapeRapport() {
     ;(bouton && !bouton.disabled ? bouton : h1.current)?.focus()
   }, [pg.termine])
 
-  // Le PowerPoint se prepare en plusieurs minutes : quitter la page
-  // l'abandonne (ni telechargement, ni etat mis a jour apres coup).
+  // Trois telechargements (decision du 11/12) : le PowerPoint, la fiche
+  // d'evaluation Excel, ou les deux dans un .zip. Le PowerPoint se prepare
+  // en plusieurs minutes : quitter la page l'abandonne (ni telechargement,
+  // ni etat mis a jour apres coup). `production` : 'repos', le choix en
+  // preparation, ou `echec-<choix>`.
   const [production, setProduction] = useState('repos')
   const monte = useRef(true)
   useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
-  async function produire() {
-    setProduction('production')
+  async function produire(quoi = 'rapport') {
+    setProduction(quoi)
     const nom = nomCompteRendu(b, session)
     try {
-      const url = await rapportProduit(corps, nom)
-      if (!monte.current) return
-      telecharger(url)
-      setProduction('repos')
+      if (quoi === 'excel') {
+        await exporterEvaluation(b, session)
+      } else {
+        const envoi = quoi === 'tout' ? await corpsAvecClasseur(corps, nom, b, session) : corps
+        const url = await rapportProduit(envoi, nom)
+        if (!monte.current) return
+        telecharger(url)
+      }
+      if (monte.current) setProduction('repos')
     } catch (e) {
-      console.error('Rapport non produit :', e)
-      signalerErreur('rapport complet', e, { diapos: corps.pages.map(p => p.diapo) })
-      if (monte.current) setProduction('echec')
+      console.error('Telechargement impossible :', e)
+      signalerErreur(quoi === 'excel' ? 'fiche Excel' : 'rapport complet', e,
+        { quoi, diapos: corps?.pages?.map(p => p.diapo) })
+      if (monte.current) setProduction(`echec-${quoi}`)
     }
   }
 
@@ -329,13 +352,15 @@ export default function EtapeRapport() {
   // envoyees, puis le parametre quitte l'adresse (un rechargement ne
   // relance rien).
   const [params, setParams] = useSearchParams()
-  const demandeAuto = params.get('telecharger') === '1'
+  const demande = params.get('telecharger')
+  const quoiAuto = demande === '1' ? 'rapport' : QUOI_TELECHARGEMENT.includes(demande) ? demande : null
+  const demandeAuto = Boolean(quoiAuto)
   const autoLance = useRef(false)
   const photosPretes = photosTransmises(aTransmettre, refs)
   useEffect(() => {
     if (!demandeAuto || autoLance.current || !pret || !photosPretes || !rapport?.total || !corps) return
     autoLance.current = true
-    produire()
+    produire(quoiAuto)
     setParams(p => { p.delete('telecharger'); return p }, { replace: true, state: lieu?.state })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demandeAuto, pret, photosPretes, rapport, corps])
@@ -450,7 +475,7 @@ export default function EtapeRapport() {
   if (ailleurs) return <Navigate to={ailleurs} replace state={lieu?.state} />
 
   const { termine } = pg
-  const enProduction = production === 'production'
+  const enProduction = QUOI_TELECHARGEMENT.includes(production)
 
   return (
     <CadreModule fil={fil} className="cre crr">
@@ -493,16 +518,22 @@ export default function EtapeRapport() {
                 Marquer comme terminé</button>
             )}
             {pret && rapport && (
-              <button type="button" className="crm-btn crm-btn--s" onClick={produire} ref={boutonTelecharger}
-                disabled={!photosPretes || enProduction || !rapport.total}>
-                {enProduction ? 'Préparation du PowerPoint…' : 'Télécharger le PowerPoint'}</button>
+              <MenuExcel className="crm-btn crm-btn--s" flottant refBouton={boutonTelecharger}
+                libelle={enProduction ? ENCOURS[production] : 'Télécharger'}
+                disabled={enProduction}
+                choix={choixTelechargement(b).map(c => ({
+                  ...c,
+                  // La fiche Excel n'attend ni les photos ni les pages du rapport.
+                  disabled: c.quoi !== 'excel' && (!photosPretes || !rapport.total),
+                  action: () => produire(c.quoi),
+                }))} />
             )}
             <Link className="crm-btn crm-btn--s crr-retour" to={pageCr}>Revenir à {code}</Link>
             <p className="crm-vh" role="status">{annonceEdition}</p>
             <p className="crr-msg" role="status" id="crr-reste">
               {message || (pret && rapport?.aCompleter && !termine && !lectureSeule
                 ? `Possible quand les ${rapport.aCompleter} page${rapport.aCompleter > 1 ? 's' : ''} à compléter seront prêtes.` : '')}
-              {production === 'echec' && ' Le PowerPoint n’a pas pu être préparé. Réessayez dans un instant.'}
+              {production.startsWith('echec-') && ` ${ECHEC[production.slice(6)]} Réessayez dans un instant.`}
               {pret && !photosPretes && ' Les photos sont en cours d’envoi.'}
             </p>
           </div>
