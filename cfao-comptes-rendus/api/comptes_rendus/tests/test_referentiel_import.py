@@ -294,10 +294,10 @@ def test_sans_aucune_variable_rien_n_est_cree(mode_local, monkeypatch):
 
 def test_un_mot_de_passe_deja_choisi_n_est_pas_remplace(mode_local, monkeypatch):
     from core.auth import comptes
-    monkeypatch.setenv("CR_COMPTE_ADMIN_DEV1_MDP", "premier-mdp")
+    monkeypatch.setenv("CR_COMPTE_ADMIN_DEV1_MDP", "premier-mdp-assez-long")
     call_command("comptes_referentiel", stdout=io.StringIO())
     comptes.changer_mot_de_passe("admin.dev1", "choisi-par-l-admin")
-    monkeypatch.setenv("CR_COMPTE_ADMIN_DEV1_MDP", "autre-valeur")
+    monkeypatch.setenv("CR_COMPTE_ADMIN_DEV1_MDP", "autre-valeur-assez-long")
     call_command("comptes_referentiel", stdout=io.StringIO())
     assert comptes.verifier("admin.dev1", "choisi-par-l-admin")
 

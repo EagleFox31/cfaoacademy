@@ -17,14 +17,16 @@ delimitent le cadre reserve aux images. On les retire et on pose les
 photos dans ce cadre selon la disposition choisie par le formateur,
 chacune rognee pour remplir sa case sans se deformer.
 """
+import contextlib
 import hashlib
 import html
 import io
 import os
 import re
+import threading
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, JpegImagePlugin
 
 import mise_en_page
 
@@ -32,6 +34,28 @@ import mise_en_page
 # imprimee, sans garder la definition d'un capteur de telephone.
 COTE_MAX = 1600
 QUALITE = 85
+# Formats acceptes a la reception (le JPEG couvre aussi le MPO de certains
+# telephones) et definition maximale. Le JPEG se decode deja reduit
+# (`draft`) : 120 Mpx, au-dessus du mode 108 Mpx des telephones. Les autres
+# formats se decodent en entier (4 octets par pixel, plus la conversion) :
+# 40 Mpx, bien au-dela d'une capture d'ecran ou d'une image du web, sans
+# qu'une petite image piegee occupe le gigaoctet du service (revue P2-2).
+FORMATS = ('JPEG', 'PNG', 'WEBP', 'GIF', 'BMP', 'TIFF')
+PIXELS_MAX = 120_000_000
+PIXELS_MAX_AUTRES = 40_000_000
+# Decodages simultanes : le service traite 8 requetes a la fois. Deux
+# images au plus en cours de decodage, dont une seule « lourde » (decodee
+# en entier : JPEG progressif ou autre format, au-dela de 10 Mpx), qui peut
+# occuper pres de 400 Mo ; une photo ordinaire, moins de 100 Mo (mesures
+# du 14/12, plafond memoire du service : 1 Go).
+DECODAGES = threading.BoundedSemaphore(2)
+LOURDS = threading.BoundedSemaphore(1)
+PIXELS_LOURD = 10_000_000
+ATTENTE_DECODAGE = 60
+
+
+class Occupe(Exception):
+    """Trop de photos en cours de traitement : a renvoyer plus tard."""
 
 # L'espace entre deux photos, celui que le modele laisse entre ses deux
 # emplacements de la diapositive 9.
@@ -69,14 +93,25 @@ def dossier(cache=None):
 
 
 def enregistrer(donnees, cache):
-    """Garde une photo reduite, et renvoie son identifiant et sa taille."""
-    image = ImageOps.exif_transpose(Image.open(io.BytesIO(donnees)))
-    image = image.convert('RGB')
-    image.thumbnail((COTE_MAX, COTE_MAX))
+    """Garde une photo reduite, et renvoie son identifiant et sa taille.
+
+    Seuls les formats d'appareil photo et du web sont decodes, et la taille
+    annoncee est verifiee avant la decompression : quelques kilo-octets
+    peuvent declarer une image de plusieurs giga-octets.
+    """
+    image = Image.open(io.BytesIO(donnees), formats=FORMATS)
+    jpeg = isinstance(image, JpegImagePlugin.JpegImageFile)  # MPO compris
+    plafond = PIXELS_MAX if jpeg else PIXELS_MAX_AUTRES
+    if image.width * image.height > plafond:
+        raise ValueError('image trop grande')
+    lourd = ((not jpeg or image.info.get('progressive'))
+             and image.width * image.height > PIXELS_LOURD)
+    with _tour(DECODAGES), _tour(LOURDS if lourd else None):
+        image = _reduire(image, jpeg)
     tampon = io.BytesIO()
     image.save(tampon, 'JPEG', quality=QUALITE, optimize=True)
     brut = tampon.getvalue()
-    ident = hashlib.sha1(brut).hexdigest()[:16]
+    ident = hashlib.sha1(brut, usedforsecurity=False).hexdigest()[:16]
     chemin = dossier(cache) / f'{ident}.jpg'
     # Une ecriture interrompue laissait un fichier vide que le meme envoi,
     # meme identifiant, ne reparait jamais : il est recrit, et d'un bloc.
@@ -84,7 +119,47 @@ def enregistrer(donnees, cache):
         provisoire = chemin.with_suffix('.tmp')
         provisoire.write_bytes(brut)
         os.replace(provisoire, chemin)
+    else:
+        # Deja la : sa date repart d'aujourd'hui, le menage des photos
+        # orphelines ne l'efface pas pendant son delai de grace (revue P2-3).
+        try:
+            os.utime(chemin)
+        except OSError:
+            pass
     return {'id': ident, 'largeur': image.width, 'hauteur': image.height}
+
+
+@contextlib.contextmanager
+def _tour(file):
+    """Attend une place dans `file` (aucune attente sans file), ou leve `Occupe`."""
+    if file is None:
+        yield
+        return
+    if not file.acquire(timeout=ATTENTE_DECODAGE):
+        raise Occupe()
+    try:
+        yield
+    finally:
+        file.release()
+
+
+def _reduire(image, jpeg):
+    """L'image decodee, dans COTE_MAX, tournee selon l'EXIF, en RGB.
+
+    Chaque etape travaille sur la plus petite image possible : decodage
+    deja reduit pour le JPEG, reduction avant la rotation et la conversion.
+    """
+    if jpeg:
+        # Decodage a l'echelle 1/2, 1/4 ou 1/8, jamais sous COTE_MAX.
+        image.draft('RGB', (COTE_MAX, COTE_MAX))
+    # Une image a palette se convertit d'abord : sa reduction serait sinon
+    # faite au plus proche voisin.
+    if image.mode in ('P', '1'):
+        image = image.convert('RGB')
+    # Le cadre est carre : reduire avant de tourner donne la meme taille.
+    image.thumbnail((COTE_MAX, COTE_MAX))
+    image = ImageOps.exif_transpose(image)
+    return image.convert('RGB')
 
 
 def _present(chemin):
@@ -443,6 +518,83 @@ def poser_nommes(contenus, slide, par_nom, cache):
                            p.get('cadrage'))
         xml = (xml[:m.start()] + garde + forme_image(900 + rang, nom, rid, pos, rect)
                + xml[m.end():])
+    contenus[slide] = xml.encode('utf-8')
+
+
+RE_IMAGE = re.compile(r'<p:pic>(?:(?!</p:pic>).)*?</p:pic>', re.S)
+
+
+def _croise(a, b):
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def liberer(contenus, slide):
+    """Une page dont la photo est facultative, sans photo : le texte s'elargit.
+
+    Les emplacements laisses vides partent ; le panneau de la mise en page
+    qui les portait est recouvert de blanc, et les images de la mise en
+    page posees sur ce panneau (le logo) sont reprises par-dessus. La
+    zone de texte voisine (`idx="14"`) s'etend alors jusqu'au bord gauche
+    des emplacements. Sans emplacement vide, la page reste telle quelle.
+    """
+    xml = contenus[slide].decode('utf-8')
+    vides = emplacements(xml)
+    if not vides:
+        return
+    zone = cadre([pos for _, pos in vides])
+    for m, _ in reversed(vides):
+        xml = xml[:m.start()] + xml[m.end():]
+
+    rels_nom = slide.replace('slides/', 'slides/_rels/') + '.rels'
+    rels = contenus[rels_nom].decode('utf-8')
+    gabarit = re.search(r'Target="\.\./slideLayouts/([^"]+)"', rels)
+    formes = []
+    if gabarit:
+        nom = f'ppt/slideLayouts/{gabarit.group(1)}'
+        lay = contenus[nom].decode('utf-8')
+        lay_rels = contenus.get(nom.replace('slideLayouts/', 'slideLayouts/_rels/') + '.rels', b'').decode('utf-8')
+        panneau = None
+        for f in RE_FORME.finditer(lay):
+            pos = RE_POSITION.search(f.group(0))
+            if '<p:ph' in f.group(0) or not pos:
+                continue
+            pos = tuple(int(v) for v in pos.groups())
+            if (pos[0] <= zone[0] and pos[1] <= zone[1] and pos[0] + pos[2] >= zone[0] + zone[2]
+                    and pos[1] + pos[3] >= zone[1] + zone[3]):
+                panneau = pos
+                break
+        if panneau:
+            ident = max([int(i) for i in re.findall(r'<p:cNvPr id="(\d+)"', xml)] or [0]) + 1
+            formes.append(
+                f'<p:sp><p:nvSpPr><p:cNvPr id="{ident}" name="Fond sans photo"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+                f'<p:spPr><a:xfrm><a:off x="{panneau[0]}" y="{panneau[1]}"/><a:ext cx="{panneau[2]}" cy="{panneau[3]}"/></a:xfrm>'
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>'
+                '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>')
+            for k, image in enumerate(RE_IMAGE.finditer(lay), 1):
+                pos = RE_POSITION.search(image.group(0))
+                rid = re.search(r'r:embed="([^"]+)"', image.group(0))
+                cible = rid and re.search(r'Id="' + rid.group(1) + r'"[^>]*Target="([^"]+)"', lay_rels)
+                if not (pos and cible and _croise(tuple(int(v) for v in pos.groups()), panneau)):
+                    continue
+                neuf = f'rIdLogo{k}'
+                rels = rels.replace('</Relationships>', f'<Relationship Id="{neuf}" Type="{TYPE_IMAGE}" '
+                                    f'Target="{cible.group(1)}"/></Relationships>')
+                copie = re.sub(r'<p:cNvPr id="\d+"', f'<p:cNvPr id="{ident + k}"', image.group(0), count=1)
+                copie = copie.replace(f'r:embed="{rid.group(1)}"', f'r:embed="{neuf}"').replace(' userDrawn="1"', '')
+                formes.append(copie)
+            contenus[rels_nom] = rels.encode('utf-8')
+    if formes:
+        # Juste apres les proprietes du groupe : sous tout le contenu de la page.
+        fin = xml.index('</p:grpSpPr>') + len('</p:grpSpPr>')
+        xml = xml[:fin] + ''.join(formes) + xml[fin:]
+
+    texte = re.search(r'<p:sp>(?:(?!</p:sp>).)*?<p:ph idx="14"/>.*?</p:sp>', xml, re.S)
+    pos = texte and RE_POSITION.search(texte.group(0))
+    if pos:
+        x, y, l, h = (int(v) for v in pos.groups())
+        if zone[0] < x:
+            neuf = texte.group(0).replace(pos.group(0), f'<a:off x="{zone[0]}" y="{y}"/><a:ext cx="{x + l - zone[0]}" cy="{h}"/>', 1)
+            xml = xml[:texte.start()] + neuf + xml[texte.end():]
     contenus[slide] = xml.encode('utf-8')
 
 

@@ -11,7 +11,7 @@ from .stockage import revision_de
 from .verrou import nom_de
 
 # Ce que chaque poste reecrit a chaque envoi, sans que le compte rendu change.
-TECHNIQUES = {"_id", "modifieLe", "revision", "ecrivain"}
+TECHNIQUES = {"_id", "modifieLe", "revision", "ecrivain", "ecrivainCompte"}
 LONGUEUR_MAX = 2000
 
 

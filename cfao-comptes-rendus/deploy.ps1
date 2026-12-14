@@ -9,6 +9,8 @@ param (
 )
 
 if (-not (Test-Path $EnvFile)) { New-Item -ItemType File $EnvFile | Out-Null }
+# Secrets : lisible par le seul compte qui deploie (heritage des droits coupe).
+icacls $EnvFile /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
 
 function Get-EnvValue([string]$key) {
     $match = (Get-Content $EnvFile | Where-Object { $_ -match "^$key=(.*)$" } | Select-Object -Last 1)
@@ -71,3 +73,8 @@ Write-Host "==========================================================" -Foregro
 docker compose --env-file $EnvFile -f $ComposeFile pull
 # --remove-orphans : retire l'ancien conteneur `api` (service renomme cr-api) ; volumes gardes.
 docker compose --env-file $EnvFile -f $ComposeFile up -d --remove-orphans
+
+if (Get-EnvValue "CR_COMPTE_TECHNIQUE_MDP") {
+    Write-Host "[deploy] Une fois connecte au compte technique, retirer CR_COMPTE_TECHNIQUE_MDP de $EnvFile :" -ForegroundColor Yellow
+    Write-Host "         le mot de passe initial n'y sert plus et ne doit pas rester sur le disque." -ForegroundColor Yellow
+}

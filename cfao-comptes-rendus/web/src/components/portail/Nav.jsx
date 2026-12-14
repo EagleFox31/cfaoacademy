@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef, useId } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState, useRef, useId } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import useNavScrollSpy from '../../hooks/useNavScrollSpy.js'
 import { useAuth } from '../../lib/auth'
@@ -6,6 +6,8 @@ import { adresse } from '../../lib/adresse'
 import { LIBELLES_ROLES, administre, rolesDe } from '../../utils/roles'
 import { scrollToPortalSection } from '../../utils/portalScroll.js'
 import { surApproche } from '../../utils/pagesALaDemande'
+import { AVIS_DECONNEXION, confirmationDeconnexion } from '../../utils/textesConfirmation'
+import useConfirmation from '../../hooks/useConfirmation'
 import {
   IconeBouee, IconeToque, IconeChevron, IconeEtoile, IconePressepapiers, IconeSortie,
   IconeTableauDeBord, IconeEngrenage,
@@ -14,6 +16,7 @@ import {
 // Adresse du portail, quand le module en est un satellite : « Retour au
 // portail » n'existe que si elle est renseignée.
 const PORTAIL_URL = import.meta.env.VITE_PORTAIL_URL
+
 
 /**
  * Pastilles centrales, comme le mode `appNav` de la barre du portail : chacune
@@ -208,10 +211,14 @@ function NavLinkList({ variant, activeKey, onSection }) {
  * menu du compte.
  * Sur la connexion : mode « non connecté », sans lien vers d'autres pages.
  */
+// Chargee a la premiere demande : ses styles restent hors du portail.
+const Confirmer = lazy(() => import('../cr/Confirmer'))
+
 export default function Nav() {
   const { pathname, hash } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
+  const { confirmer, fenetre } = useConfirmation()
   const onLogin = pathname === '/connexion'
   const onPortal = Boolean(user) && !onLogin
   const onHome = pathname === '/'
@@ -269,9 +276,23 @@ export default function Nav() {
       }
     : undefined
 
-  function handleLogout() {
-    logout()
-    navigate('/connexion', { replace: true })
+  async function handleLogout() {
+    // La deconnexion efface tout de l'appareil : ce qui attend part d'abord
+    // (comptes rendus, appels deja en route), et ce qui n'a pas pu partir
+    // n'est perdu qu'apres accord. Un module qui ne se charge pas (reseau)
+    // n'empeche pas de se deconnecter.
+    try {
+      const [envois, appels] = await Promise.all([
+        import('../../utils/brouillonsCompteRendu'),
+        import('../../utils/appelQuotidien'),
+      ])
+      if (envois.saisiesEnAttente().comptesRendus.length) await envois.envoyerCeQuiAttend()
+      await appels.attendreTousLesEnvois()
+      const reste = envois.saisiesEnAttente()
+      if ((reste.comptesRendus.length || reste.appels) && !await confirmer(confirmationDeconnexion(reste))) return
+    } catch { /* rien a envoyer d'ici : la deconnexion se fait */ }
+    const fermee = await logout()
+    navigate('/connexion', { replace: true, state: fermee ? undefined : { avis: AVIS_DECONNEXION } })
     closeMenu()
   }
 
@@ -430,6 +451,7 @@ export default function Nav() {
           </div>
         </div>
       )}
+      {fenetre.titre && <Suspense fallback={null}><Confirmer {...fenetre} /></Suspense>}
     </nav>
   )
 }

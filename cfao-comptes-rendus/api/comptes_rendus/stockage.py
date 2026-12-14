@@ -75,7 +75,7 @@ def ecrire(owner, ident, contenu, session=None):
     et refusee (`CONFLIT`, avec la version gardee), quelle que soit sa
     date : l'horloge d'un poste ne dit pas qui a vu la derniere version.
 
-    Un meme onglet (`ecrivain`) peut enchainer ses envois sans attendre
+    Un meme onglet (`ecrivain`, du meme compte `ecrivainCompte`) peut enchainer ses envois sans attendre
     la reponse du precedent : sa saisie prolonge sa propre ecriture.
     Entre deux de ses envois arrives dans le desordre, le plus ancien
     est ignore.
@@ -104,7 +104,8 @@ def ecrire(owner, ident, contenu, session=None):
         if actuel:
             courante = revision_de(actuel.contenu)
             meme_ecrivain = bool(contenu.get("ecrivain")) \
-                and actuel.contenu.get("ecrivain") == contenu.get("ecrivain")
+                and actuel.contenu.get("ecrivain") == contenu.get("ecrivain") \
+                and actuel.contenu.get("ecrivainCompte") == contenu.get("ecrivainCompte")
             if base != courante and not meme_ecrivain:
                 return actuel.contenu, CONFLIT
             if meme_ecrivain and actuel.modifie_le > modifie_le:

@@ -107,10 +107,10 @@ def test_desactiver_ferme_la_connexion_et_les_sessions_ouvertes(tech, anonyme, s
 
 
 def test_desactiver_un_compte_du_fichier(tech, anonyme, settings):
-    comptes.changer_mot_de_passe("f.b", "secret1")
+    comptes.changer_mot_de_passe("f.b", "secret1-assez-long")
     assert tech.patch(f"{URL}/f.b", {"actif": False}, format="json").status_code == 200
     settings.DEPLOYMENT_MODE = "local"
-    assert connecter(anonyme, "f.b", "secret1").status_code == 401
+    assert connecter(anonyme, "f.b", "secret1-assez-long").status_code == 401
     anonyme.cookies[locale.COOKIE] = locale.signer_session("f-b", False)[0]
     assert anonyme.get("/cr-donnees/session").status_code in (401, 403)
 
@@ -238,7 +238,7 @@ def test_un_id_deja_vu_ne_peut_pas_etre_redonne(tech, identifiant):
     from comptes_rendus import models
     models.Brouillon.objects.create(owner="Ancien.Owner", ident="x", contenu={}, modifie_le="2026-01-01")
     models.Erreur.objects.create(origine="service", owner="ancien.erreur", action="essai")
-    comptes.changer_mot_de_passe("deja.trace", "secret1", auteur="tech")
+    comptes.changer_mot_de_passe("deja.trace", "secret1-assez-long", auteur="tech")
     assert creer(tech, identifiant=identifiant).status_code == 409
 
 
@@ -295,7 +295,7 @@ def test_une_creation_dont_la_trace_echoue_n_ecrit_rien(base, monkeypatch):
         raise RuntimeError("disque plein")
     monkeypatch.setattr(comptes, "_tracer", panne)
     with pytest.raises(RuntimeError):
-        comptes.creer("x.y", {"id": "x.y", "origine": "ecran"}, "secret1", "tech")
+        comptes.creer("x.y", {"id": "x.y", "origine": "ecran"}, "secret1-assez-long", "tech")
     assert comptes.lignes() == {}
 
 
@@ -319,8 +319,8 @@ def test_compte_technique_refuse_un_id_deja_pris(base, settings, monkeypatch, ca
     from django.core.management import call_command
     settings.DEPLOYMENT_MODE = "local"
     monkeypatch.setenv("CR_COMPTE_TECHNIQUE", "nouveau.tech")
-    monkeypatch.setenv("CR_COMPTE_TECHNIQUE_MDP", "secret1")
-    comptes.creer("autre", {"id": "equipe.technique", "roles": ["trainer"], "origine": "ecran"}, "secret1", "tech")
+    monkeypatch.setenv("CR_COMPTE_TECHNIQUE_MDP", "secret1-assez-long")
+    comptes.creer("autre", {"id": "equipe.technique", "roles": ["trainer"], "origine": "ecran"}, "secret1-assez-long", "tech")
     avant = Path(settings.PROFILS_LOCAUX).read_text(encoding="utf-8")
     call_command("compte_technique")
     assert "deja pris" in capsys.readouterr().err
@@ -403,31 +403,31 @@ def test_les_ids_de_repli_sont_reserves(tech, ident):
 
 
 def test_un_compte_de_l_ecran_qui_reprend_l_id_d_un_compte_du_fichier_est_ecarte(base):
-    comptes.creer("intrus", {"id": "f-a", "roles": ["superadmin"], "origine": "ecran"}, "secret1", "tech")
+    comptes.creer("intrus", {"id": "f-a", "roles": ["superadmin"], "origine": "ecran"}, "secret1-assez-long", "tech")
     assert locale_profil("f-a")["roles"] != ["superadmin"]
     assert profil_local("intrus") is None
 
 
 def test_les_commandes_tracent_le_mot_de_passe(base):
     from django.core.management import call_command
-    call_command("mot_de_passe", "f.a", "secret1")
+    call_command("mot_de_passe", "f.a")
     assert any(t["auteur"] == "commande" and t["cible"] == "f.a" for t in comptes.traces())
 
 
 def test_un_nouveau_mot_de_passe_ferme_les_sessions_ouvertes(anonyme, base, settings):
-    comptes.changer_mot_de_passe("f.b", "secret1")
+    comptes.changer_mot_de_passe("f.b", "secret1-assez-long")
     settings.DEPLOYMENT_MODE = "local"
-    assert connecter(anonyme, "f.b", "secret1").status_code == 200
+    assert connecter(anonyme, "f.b", "secret1-assez-long").status_code == 200
     assert anonyme.get("/cr-donnees/session").status_code == 200
-    comptes.changer_mot_de_passe("f.b", "secret2")
+    comptes.changer_mot_de_passe("f.b", "secret2-assez-long")
     assert anonyme.get("/cr-donnees/session").status_code in (401, 403)
-    assert connecter(anonyme, "f.b", "secret2").status_code == 200
+    assert connecter(anonyme, "f.b", "secret2-assez-long").status_code == 200
     assert anonyme.get("/cr-donnees/session").status_code == 200
 
 
 def test_un_cookie_de_l_ancien_format_est_refuse_en_mode_local(anonyme, base, settings):
     from django.core import signing
-    comptes.changer_mot_de_passe("f.b", "secret1")
+    comptes.changer_mot_de_passe("f.b", "secret1-assez-long")
     settings.DEPLOYMENT_MODE = "local"
     ancien = "n:" + signing.TimestampSigner(salt=locale._SELS["n"][0]).sign("f-b")
     anonyme.cookies[locale.COOKIE] = ancien

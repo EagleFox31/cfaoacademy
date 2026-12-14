@@ -6,6 +6,7 @@ requete restee aussi longtemps muette. La production se lance, le portail
 suit son etat par des requetes courtes, puis telecharge le fichier.
 """
 import logging
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -34,11 +35,31 @@ def lancer_en_fond(fonction, *args):
     _FILS.submit(executer)
 
 
+# La file d'attente est bornee : sans plafond, un seul compte pourrait
+# empiler des centaines de rendus et bloquer tous les autres formateurs.
+PAR_UTILISATEUR = 2
+EN_COURS_MAX = 10
+_VERROU = threading.Lock()
+
+
+class FileEncombree(Exception):
+    """Trop de rapports deja en cours : la demande est refusee (429)."""
+
+
 def creer(owner, format_):
-    """Une nouvelle tache en cours ; les taches de plus d'une heure sont oubliees."""
-    TacheRapport.objects.filter(debut__lt=time.time() - DUREE_TACHE).delete()
-    return TacheRapport.objects.create(id=uuid.uuid4().hex, owner=owner, format=format_,
-                                       etat="en_cours", debut=time.time())
+    """Une nouvelle tache en cours ; les taches de plus d'une heure sont oubliees.
+    Refuse (`FileEncombree`) au-dela de `PAR_UTILISATEUR` taches en cours pour
+    ce compte ou de `EN_COURS_MAX` en tout."""
+    with _VERROU:
+        limite = time.time() - DUREE_TACHE
+        TacheRapport.objects.filter(debut__lt=limite).delete()
+        en_cours = TacheRapport.objects.filter(etat="en_cours", debut__gte=limite)
+        if en_cours.filter(owner=owner).count() >= PAR_UTILISATEUR:
+            raise FileEncombree("deux rapports sont déjà en cours : attendez qu'ils soient prêts")
+        if en_cours.count() >= EN_COURS_MAX:
+            raise FileEncombree("trop de rapports en cours, réessayez dans quelques minutes")
+        return TacheRapport.objects.create(id=uuid.uuid4().hex, owner=owner, format=format_,
+                                           etat="en_cours", debut=time.time())
 
 
 def produire(ident, rapport, pages, format_):
@@ -65,3 +86,22 @@ def etat(tache):
         tache.etat, tache.erreur = "echec", "production interrompue"
         tache.save(update_fields=["etat", "erreur"])
     return tache.etat
+
+
+def abandonner_interrompues():
+    """Au demarrage du service : les taches encore « en cours » ont perdu leur
+    fil avec l'ancien processus. Elles passent en echec tout de suite, au lieu
+    d'occuper la file une heure (revue securite P2-6).
+
+    Appelee par `config/wsgi.py` (le service web, un seul processus), jamais a
+    l'initialisation de Django : une commande `manage.py` lancee a cote du
+    service ferait echouer des rapports bien vivants."""
+    try:
+        n = TacheRapport.objects.filter(etat="en_cours").update(
+            etat="echec", erreur="production interrompue")
+    except Exception:  # noqa: BLE001 — base pas encore prete : etat() s'en chargera
+        journal.warning("taches interrompues non relevees", exc_info=True)
+        return 0
+    if n:
+        journal.info("%s tache(s) interrompue(s) par le redemarrage", n)
+    return n

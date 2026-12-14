@@ -29,15 +29,18 @@ from pathlib import Path
 from django.conf import settings
 from django.db import IntegrityError
 from django.http import FileResponse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .limites import Apercu, ConnexionParIP, Photo as LimitePhoto, Rendu
+
 import photos
 from core.auth import comptes, locale
-from core.auth.identity import profils_locaux, profil_local
+from core.auth.identity import identifiant_par_id, profils_locaux, profil_local
 from core.authz.cerbos import enforce_permission
 from moteur import rediger
 from moteur_certification import rediger_appreciation_certification, rediger_bilan_certification
@@ -167,11 +170,8 @@ class Sante(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({
-            "pret": Path(MODELE).exists() and Path(SOFFICE).exists(),
-            "modele": Path(MODELE).name,
-            "libreoffice": Path(SOFFICE).exists(),
-        })
+        # Route publique : l'etat seul, ni modele ni chemins (revue securite, m5).
+        return Response({"pret": Path(MODELE).exists() and Path(SOFFICE).exists()})
 
 
 # ── Connexion ──────────────────────────────────────────────────────────
@@ -183,6 +183,7 @@ class Sante(APIView):
 class Connexion(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ConnexionParIP]
 
     def post(self, request):
         if settings.DEPLOYMENT_MODE == "integrated":
@@ -226,6 +227,17 @@ class Deconnexion(APIView):
         corps = {"deconnecte": True}
         if settings.DEPLOYMENT_MODE == "integrated":
             corps["redirection"] = settings.OIDC_DECONNEXION
+        # Mode local : le cookie signe ne suffit plus apres la deconnexion,
+        # meme recopie ailleurs ; seule la session de cet appareil est fermee
+        # (un cookie ancien, sans sid, ferme toutes celles du compte).
+        lu = locale.lire_session(request.COOKIES.get(locale.COOKIE))
+        if settings.DEPLOYMENT_MODE == "local" and lu:
+            identifiant = identifiant_par_id(lu[0])
+            if identifiant and lu[1] == comptes.marque(identifiant):
+                if lu[2]:
+                    comptes.fermer_session(lu[2], locale.DUREE_PERSISTANTE)
+                else:
+                    comptes.fermer_sessions(identifiant)
         r = Response(corps)
         r.delete_cookie(locale.COOKIE, path="/", samesite="Lax")
         return r
@@ -403,6 +415,9 @@ class BrouillonDetail(APIView):
             if autre:
                 return self._adoption(request, autre)
         avant = dict(b.contenu) if b else {}
+        # L'onglet (`ecrivain`) vient du poste ; le compte, du serveur : un
+        # autre compte ne peut pas se faire passer pour cet onglet.
+        contenu["ecrivainCompte"] = str(request.user.id)
         try:
             garde, ecrit = stockage.ecrire(b.owner if b else request.user.id, ident, contenu, session=session)
         except IntegrityError:
@@ -616,6 +631,8 @@ class HistoriqueAdmin(APIView):
 # ── Photos ─────────────────────────────────────────────────────────────
 
 class PhotoEnvoi(APIView):
+    throttle_classes = [LimitePhoto]
+
     def post(self, request):
         """Recoit une photo, la reduit et renvoie son identifiant.
 
@@ -628,10 +645,15 @@ class PhotoEnvoi(APIView):
         _autoriser(request, PHOTO, "_new", "create")
         try:
             sortie = photos.enregistrer(donnees, CACHE)
+        except photos.Occupe:
+            return _erreur("service occupé, réessayez", 503)
         except Exception:  # noqa: BLE001 — fichier illisible
             journal.info("photo refusee", exc_info=True)
             return _erreur("image illisible", 400)
-        Photo.objects.get_or_create(owner=request.user.id, ident=sortie["id"])
+        photo, creee = Photo.objects.get_or_create(owner=request.user.id, ident=sortie["id"])
+        if not creee:
+            # Renvoyee : le delai de grace du menage repart d'aujourd'hui (revue P2-3).
+            Photo.objects.filter(pk=photo.pk).update(cree_le=timezone.now())
         if not photos._chemin(sortie["id"]):
             # Un justificatif de meme empreinte a pu etre efface entre l'ecriture et la ligne `Photo`.
             photos.enregistrer(donnees, CACHE)
@@ -658,6 +680,8 @@ class PhotoServie(APIView):
 # ── Rendu ──────────────────────────────────────────────────────────────
 
 class Page(APIView):
+    throttle_classes = [Apercu]
+
     def post(self, request):
         """L'image d'une diapositive, pour le mode apercu.
 
@@ -686,6 +710,8 @@ def _fichier(chemin, nom):
 
 
 class Document(APIView):
+    throttle_classes = [Rendu]
+
     def post(self, request):
         """Le rapport complet, une fois la relecture terminee."""
         _autoriser(request, RENDU, "service", "render")
@@ -693,10 +719,14 @@ class Document(APIView):
         parties = corps.get("parties") or []
         if not parties:
             return _erreur("aucune partie retenue", 400)
+        nb_jours = _borne(corps.get("nbJours"), JOURS_MAX)
+        nb_participants = _borne(corps.get("nbParticipants"), PARTICIPANTS_MAX)
+        if nb_jours is None or nb_participants is None:
+            return _erreur(f"{JOURS_MAX} jours et {PARTICIPANTS_MAX} participants au plus", 400)
         try:
             chemin = document(
                 parties, _photos_a_soi(request, [corps.get("valeurs")])[0],
-                corps.get("nbJours") or 0, corps.get("nbParticipants") or 0,
+                nb_jours, nb_participants,
                 corps.get("format") or "pptx", corps.get("variantes"))
         except Exception:  # noqa: BLE001
             return _echec_du_rendu(request, "document complet", {"parties": parties})
@@ -704,9 +734,30 @@ class Document(APIView):
 
 
 LOTS_MAX = 60
+# Bornes d'une demande de rendu : chaque page coute un passage de LibreOffice.
+JOURS_MAX = 60
+PARTICIPANTS_MAX = 60
+PAGES_MAX = 400
+TROP_DE_PAGES = f"{PAGES_MAX} pages au plus par envoi"
 CLASSEUR_MAX = 5 * 1024 * 1024
 CLASSEUR_MAX_BASE64 = 4 * -(-CLASSEUR_MAX // 3)
 CLASSEUR_TROP_LOURD = "fiche Excel trop lourde : 5 Mo au plus"
+
+
+def _borne(valeur, maxi):
+    """Un entier de 0 a `maxi` (absent vaut 0), sinon None."""
+    if isinstance(valeur, bool):
+        return None
+    try:
+        n = int(valeur or 0)
+    except (TypeError, ValueError):
+        return None
+    return n if 0 <= n <= maxi else None
+
+
+def _nb_pages(corps):
+    pages = corps.get("pages")
+    return len(pages) if isinstance(pages, list) else 0
 
 
 def _pages(request, corps):
@@ -720,10 +771,14 @@ def _format(corps):
 
 
 class RapportComplet(APIView):
+    throttle_classes = [Rendu]
+
     def post(self, request):
         """Le rapport termine : chaque page avec ses propres valeurs."""
         _autoriser(request, RENDU, "service", "render")
         corps = _corps(request)
+        if _nb_pages(corps) > PAGES_MAX:
+            return _erreur(TROP_DE_PAGES, 400)
         pages = _pages(request, corps)
         if not pages:
             return _erreur("aucune page", 400)
@@ -735,21 +790,33 @@ class RapportComplet(APIView):
         return _fichier(chemin, f"rapport{Path(chemin).suffix}")
 
 
+def _lancer(request, format_, fonction, donnees):
+    """Inscrit la tache et lance la production ; 429 si la file est pleine."""
+    try:
+        tache = taches.creer(request.user.id, format_)
+    except taches.FileEncombree as e:
+        return _erreur(str(e), 429)
+    taches.lancer_en_fond(taches.produire, tache.id, fonction, donnees, tache.format)
+    return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+
+
 class RapportLancer(APIView):
+    throttle_classes = [Rendu]
+
     def post(self, request):
         """Lance la production du rapport ; renvoie l'identifiant a suivre."""
         _autoriser(request, RENDU, "service", "render")
         corps = _corps(request)
         if "lots" in corps:
             return self._fiches(request, corps)
+        if _nb_pages(corps) > PAGES_MAX:
+            return _erreur(TROP_DE_PAGES, 400)
         pages = _pages(request, corps)
         if not pages:
             return _erreur("aucune page", 400)
         if "classeur" in corps:
             return self._avec_classeur(request, corps, pages)
-        tache = taches.creer(request.user.id, _format(corps))
-        taches.lancer_en_fond(taches.produire, tache.id, rapport, pages, tache.format)
-        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+        return _lancer(request, _format(corps), rapport, pages)
 
     def _avec_classeur(self, request, corps, pages):
         """Le rapport et la fiche d'evaluation Excel, ensemble dans un .zip
@@ -780,9 +847,7 @@ class RapportLancer(APIView):
         def produire(pages_, _format_):
             return rapport_et_classeur(pages_, nom, contenu, nom_classeur)
 
-        tache = taches.creer(request.user.id, "zip")
-        taches.lancer_en_fond(taches.produire, tache.id, produire, pages, tache.format)
-        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+        return _lancer(request, "zip", produire, pages)
 
     def _fiches(self, request, corps):
         """Les fiches individuelles, une par stagiaire, dans un .zip (D9)."""
@@ -791,14 +856,14 @@ class RapportLancer(APIView):
         # avant tout rendu (chaque lot coute un passage de LibreOffice).
         if isinstance(brut, list) and len(brut) > LOTS_MAX:
             return _erreur(f"{LOTS_MAX} fiches au plus par envoi", 400)
+        if isinstance(brut, list) and sum(_nb_pages(l) for l in brut if isinstance(l, dict)) > PAGES_MAX:
+            return _erreur(TROP_DE_PAGES, 400)
         lots = [{"nom": str(l.get("nom") or ""), "pages": _pages(request, l)}
                 for l in (brut if isinstance(brut, list) else []) if isinstance(l, dict)]
         lots = [l for l in lots if l["pages"]]
         if not lots:
             return _erreur("aucune fiche", 400)
-        tache = taches.creer(request.user.id, "zip")
-        taches.lancer_en_fond(taches.produire, tache.id, _en_lot, lots, tache.format)
-        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+        return _lancer(request, "zip", _en_lot, lots)
 
 
 def _en_lot(lots, _format_):

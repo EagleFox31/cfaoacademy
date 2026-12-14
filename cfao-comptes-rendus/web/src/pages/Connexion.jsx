@@ -161,6 +161,7 @@ export default function Connexion() {
                       </div>
 
                       <FormAlert type="error" message={auth.panel === 'login' ? formErrorMessage : null} />
+                      <FormAlert type="error" message={auth.panel === 'login' && !formErrorMessage ? lieu.state?.avis : null} />
 
                       <form className="login-form" onSubmit={auth.submitLogin} noValidate>
                         <div className="login-field">

@@ -34,9 +34,9 @@ def test_le_compte_technique_est_cree_superadmin(local):
 
 def test_un_mot_de_passe_change_survit_au_deploiement(local):
     call_command("compte_technique")
-    comptes.changer_mot_de_passe(IDENTIFIANT, "nouveau1")
+    comptes.changer_mot_de_passe(IDENTIFIANT, "nouveau1-assez-long")
     call_command("compte_technique")
-    assert comptes.verifier(IDENTIFIANT, "nouveau1")
+    assert comptes.verifier(IDENTIFIANT, "nouveau1-assez-long")
     profils = json.loads((local / "profils.json").read_text())
     assert [p["identifiant"] for p in profils].count(IDENTIFIANT) == 1
 
@@ -59,3 +59,11 @@ def test_aucun_identifiant_par_defaut_dans_le_code():
     # Garde-fou : un superadmin ne doit jamais avoir d'identifiants codes en dur.
     source = (Path(__file__).resolve().parents[1] / "management/commands/compte_technique.py").read_text()
     assert "@" not in source.split('"""', 2)[2]
+
+
+def test_un_mot_de_passe_trop_court_ne_bloque_pas_le_deploiement(local, monkeypatch):
+    import io
+    monkeypatch.setenv("CR_COMPTE_TECHNIQUE_MDP", "court")
+    erreurs = io.StringIO()
+    call_command("compte_technique", stdout=io.StringIO(), stderr=erreurs)
+    assert "refuse" in erreurs.getvalue()

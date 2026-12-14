@@ -12,6 +12,7 @@ import CompteRendu from './pages/CompteRendu'
 import { LISTE, REDIRECTIONS, versJourDAppel, versPageCompteRendu, versPageDEtape } from './utils/adressesModule'
 import { lireJours } from './utils/appelQuotidien'
 import { aLaDemande, prechargerEtapesAuRepos } from './utils/pagesALaDemande'
+import { accedeAuModule } from './utils/roles'
 
 const JournalErreurs = aLaDemande('JournalErreurs')
 const Administration = aLaDemande('Administration')
@@ -30,17 +31,39 @@ function Protege({ avecBarre = true }) {
   const { user } = useAuth()
   const lieu = useLocation()
   // Les etapes se chargent pendant que le formateur lit la page ouverte.
-  useEffect(() => (user ? prechargerEtapesAuRepos() : undefined), [user])
+  useEffect(() => (user && accedeAuModule(user) ? prechargerEtapesAuRepos() : undefined), [user])
   if (!user) {
     const retour = `${lieu.pathname}${lieu.search}${lieu.hash}`
     return <Navigate to="/connexion" replace state={{ retour }} />
   }
+  // Compte sans role du module (apprenant…) : le service refuserait chaque donnee.
+  if (!accedeAuModule(user)) return <AppShell><AccesReserve /></AppShell>
   // La liste porte sa propre barre (cadre du module), comme l'accueil formateur du portail.
   if (!avecBarre) return <Suspense fallback={OUVERTURE}><Outlet /></Suspense>
   return (
     <AppShell>
       <Suspense fallback={OUVERTURE}><Outlet /></Suspense>
     </AppShell>
+  )
+}
+
+/** Ecran des comptes qui n'ont aucun role du module, au modele de l'administration. */
+function AccesReserve() {
+  return (
+    <main className="portal-page cr-assistant cr-assistant--defile">
+      <header className="cr-home-header cr-home-header--slim">
+        <div className="container cr-entete-assistant">
+          <h1 className="cr-home-title cr-home-title--sm">Comptes rendus de formation</h1>
+        </div>
+      </header>
+      <section className="cr-etape">
+        <div className="container cr-admin">
+          <div className="cr-panel">
+            <p className="cr-panel-hint">Accès réservé aux formateurs, aux lecteurs des comptes rendus et à l’administration.</p>
+          </div>
+        </div>
+      </section>
+    </main>
   )
 }
 

@@ -1,13 +1,15 @@
-Django>=5.1,<5.2
-djangorestframework>=3.15,<3.16
+Django>=5.2.17,<5.3
+djangorestframework>=3.18.3,<3.19
 django-environ>=0.11.2
 psycopg[binary]>=3.1.18
 requests>=2.31.0
 PyJWT[crypto]>=2.8.0
 gunicorn>=22.0.0
 # Rendu des diapositives et des photos (rendu/), LibreOffice installe a part.
-pillow>=11,<13
+pillow>=13,<14
 pymupdf>=1.24,<2
 numpy>=2,<3
 # Lecture du fichier Excel du referentiel des formations (import_referentiel.py).
 openpyxl>=3.1,<4
+# openpyxl l'utilise de lui-meme s'il est installe : XML sans entites externes.
+defusedxml>=0.7,<1

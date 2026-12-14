@@ -35,6 +35,13 @@ export function lecteurSeulement(user) {
   return roles.includes('lecteur_cr') && !roles.some(r => ECRIVAINS.includes(r))
 }
 
+/**
+ * Le module sert ceux qui redigent, lisent ou administrent les comptes
+ * rendus ; le service refuse leurs donnees aux autres (un apprenant, par exemple).
+ */
+export const accedeAuModule = user =>
+  peutRediger(user) || rolesDe(user).some(r => r === 'lecteur_cr' || r === 'admin_referentiel')
+
 /** Correction des sessions (T4) : l'administrateur du referentiel seul (Cerbos `referentiel:modifier`). */
 export const corrigeSessions = user => rolesDe(user).includes('admin_referentiel')
 

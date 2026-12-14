@@ -254,8 +254,8 @@ palier. Neutre en genre, graine par clic (« Autre proposition » /
 aléatoires (cohérence qualificatifs/chiffres, élisions, aucun pronom).
 Route `type: 'accueil'` de `/apercu/redaction`. Modèle : intitulé
 « Appréciation du formateur : » gras 16 pt + texte 12 pt
-(`outils/fiche_appreciation.py`). L'ancien `rediger_accueil` n'est plus
-appelé. Bilan : le bouton de rédaction groupée est retiré (une
+(`outils/fiche_appreciation.py`). L'ancien `rediger_accueil` a été
+retiré. Bilan : le bouton de rédaction groupée est retiré (une
 proposition par rubrique).
 
 **Brouillons vides** : `enregistrer()` n'écrit que si `aDuContenu()`

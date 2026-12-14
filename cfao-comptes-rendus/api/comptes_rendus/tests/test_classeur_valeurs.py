@@ -31,3 +31,13 @@ def test_une_formule_non_remplie_reste():
     feuille = classeurs.remplir_classeur(parts, {'B2': 0.9})['xl/worksheets/sheet1.xml']
     assert b'<f>AVERAGE(B2:B3)</f>' in feuille
 
+
+def test_une_reference_de_cellule_invalide_est_ignoree():
+    # Les references viennent du client : ni motif d'expression reguliere
+    # (blocage par retour arriere), ni fragment XML injecte dans la feuille.
+    parts = acquisition()
+    avant = parts['xl/worksheets/sheet1.xml']
+    for ref in ['B2"/><x', '(a+)+$', 'B.*', 'b2', 'B', 'ABCD1', 'B123456']:
+        feuille = classeurs.remplir_classeur(parts, {ref: 0.5})['xl/worksheets/sheet1.xml']
+        assert feuille == avant, ref
+

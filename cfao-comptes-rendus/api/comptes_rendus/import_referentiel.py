@@ -17,6 +17,7 @@ Le fichier est lu en memoire et n'est jamais conserve.
 """
 import re
 import unicodedata
+import zipfile
 from collections import Counter
 from datetime import date, datetime, timedelta
 
@@ -180,6 +181,24 @@ def _absent(presence):
     return p.startswith("absent") or p in ("non", "n", "0", "abs")
 
 
+# Un .xlsx est un zip : borne ce qu'il deviendrait une fois decompresse.
+TAILLE_DECOMPRESSEE_MAX = 200 * 1024 * 1024
+NB_ENTREES_MAX = 2000
+
+
+def _verifier_zip(fichier):
+    try:
+        with zipfile.ZipFile(fichier) as archive:
+            entrees = archive.infolist()
+    except (zipfile.BadZipFile, OSError) as e:
+        raise FichierInvalide("fichier Excel illisible (format .xlsx attendu)") from e
+    finally:
+        if hasattr(fichier, "seek"):
+            fichier.seek(0)
+    if len(entrees) > NB_ENTREES_MAX or sum(e.file_size for e in entrees) > TAILLE_DECOMPRESSEE_MAX:
+        raise FichierInvalide("fichier Excel trop volumineux une fois décompressé")
+
+
 def lire(fichier):
     """Les lignes du fichier Excel (chemin ou objet fichier) : une par stagiaire d'une session.
 
@@ -188,6 +207,7 @@ def lire(fichier):
     `fin_brut`), `lieu`, `nom`, `prenom`, `pays`, `absent`.
     """
     from openpyxl import load_workbook
+    _verifier_zip(fichier)
     try:
         classeur = load_workbook(fichier, read_only=True, data_only=True)
     except Exception as e:  # noqa: BLE001 — zip invalide, format inconnu...

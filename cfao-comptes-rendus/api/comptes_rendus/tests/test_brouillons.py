@@ -19,7 +19,7 @@ def test_ecrit_puis_relit_un_brouillon(client):
     c = client()
     r = c.put(B1, {"intitule": "Essai", "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
     assert r.status_code == 200
-    assert r.json() == {"ecrit": True, "brouillon": {"intitule": "Essai", "revision": 1,
+    assert r.json() == {"ecrit": True, "brouillon": {"intitule": "Essai", "revision": 1, "ecrivainCompte": "tech",
                                                      "modifieLe": "2026-01-01T00:00:00.000Z"}}
     assert c.get(B1).json()["intitule"] == "Essai"
 
@@ -29,6 +29,13 @@ def test_un_formateur_ne_lit_pas_le_brouillon_d_un_autre(client):
     assert a.put(B1, {"modifieLe": "2026-01-01T00:00:00.000Z"}, format="json").status_code == 200
     assert b.get(B1).status_code == 404
     assert b.get("/cr-donnees/brouillons").json()["brouillons"] == []
+
+
+def test_le_compte_ecrivain_est_fixe_par_le_serveur(client):
+    """Revue securite m7 : l'onglet vient du poste, le compte du serveur."""
+    r = client().put(B1, {"v": 1, "ecrivain": "a", "ecrivainCompte": "usurpe",
+                          "modifieLe": "2026-01-01T00:00:00.000Z"}, format="json")
+    assert r.json()["brouillon"]["ecrivainCompte"] == "tech"
 
 
 def test_chaque_ecriture_porte_une_revision(client):

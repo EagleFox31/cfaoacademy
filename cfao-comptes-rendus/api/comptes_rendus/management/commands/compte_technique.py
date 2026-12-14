@@ -49,5 +49,11 @@ class Command(BaseCommand):
         if comptes.existe(identifiant):
             self.stdout.write(f"compte technique : {identifiant} a deja un mot de passe")
             return
-        comptes.changer_mot_de_passe(identifiant, mot_de_passe, auteur="commande")
+        try:
+            comptes.changer_mot_de_passe(identifiant, mot_de_passe, auteur="commande")
+        except ValueError as e:
+            # Ne bloque pas les migrations du deploiement : le compte attend un
+            # mot de passe conforme au prochain demarrage.
+            self.stderr.write(f"compte technique : CR_COMPTE_TECHNIQUE_MDP refuse ({e}), aucun compte cree")
+            return
         self.stdout.write(f"compte technique : mot de passe initial de {identifiant} cree")

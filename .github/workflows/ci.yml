@@ -455,6 +455,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Les avis moderes (exceljs, code navigateur) sont acceptes : voir docs/revues/securite-cr.md.
+      - run: npm audit --audit-level=high
 
   rapports:
     name: cfao-comptes-rendus (Django · pytest)
@@ -475,6 +477,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       # Le rendu LibreOffice est saute sans LibreOffice ; le reste s'execute.
       - run: pytest -q
+      - run: pip install -q pip-audit && pip-audit -r requirements.txt
 
   secrets:
     name: Secret scanning

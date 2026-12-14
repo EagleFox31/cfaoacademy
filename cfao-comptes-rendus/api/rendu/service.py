@@ -40,7 +40,7 @@ import classeurs
 import formule
 import mise_en_page
 import photos
-from modele import diapos_pour
+from modele import DIAPOS, diapos_pour
 
 RACINE = Path(__file__).resolve().parent
 MODELE = Path(os.environ.get(
@@ -642,6 +642,12 @@ def remplir(source, cible, valeurs, diapos=None, imposes=None):
             continue
         poser_photos(contenus, slide, contenu)
 
+    # La photo du bilan est facultative : sans elle, pas de cadre vide.
+    for diapo in DIAPOS['bilan']:
+        slide = f'ppt/slides/slide{diapo}.xml'
+        if slide in contenus:
+            photos.liberer(contenus, slide)
+
     # Tailles de texte ecrites en clair, rien sous les logos, pas de pied
     # de page : l'apercu montre ce que PowerPoint ouvrira.
     for nom in list(contenus):
@@ -700,7 +706,7 @@ def empreinte(diapo, valeurs, imposes=None):
     brut = json.dumps({'d': diapo, 'v': valeurs, 'm': VERSION_RENDU, 'i': imposes or {},
                        'p': etat_des_photos(valeurs)},
                       sort_keys=True, ensure_ascii=False)
-    return hashlib.sha1(brut.encode('utf-8')).hexdigest()[:16]
+    return hashlib.sha1(brut.encode('utf-8'), usedforsecurity=False).hexdigest()[:16]
 
 
 GARDE_APERCUS = 7 * 24 * 3600
@@ -891,6 +897,8 @@ def _pages_remplies(pages, rempli, numeros=None):
         poses = (valeurs.get('@photos') or {}).get(str(numero))
         if poses:
             poser_photos(contenus, nom, poses)
+        if numero in DIAPOS['bilan']:
+            photos.liberer(contenus, nom)
         xml = mise_en_page.ajuster(contenus[nom].decode('utf-8'), imposes)
         imprime = numeros[rang] if numeros else rang + 1
         contenus[nom] = mise_en_page.numeroter(xml, imprime).encode('utf-8')

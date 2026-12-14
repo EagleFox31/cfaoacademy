@@ -10,6 +10,8 @@ set -euo pipefail
 COMPOSE_FILE="${1:-docker-compose.prod.yml}"
 ENV_FILE="${ENV_FILE:-.env}"
 touch "$ENV_FILE"
+# Secrets : lisible par le seul compte qui deploie.
+chmod 600 "$ENV_FILE"
 
 env_value() {
   sed -n "s/^$1=//p" "$ENV_FILE" | tr -d '\r' | tail -n 1
@@ -64,3 +66,8 @@ echo "=========================================================="
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" pull
 # --remove-orphans : retire l'ancien conteneur `api` (service renomme cr-api) ; volumes gardes.
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --remove-orphans
+
+if [ -n "$(env_value CR_COMPTE_TECHNIQUE_MDP)" ]; then
+  echo "[deploy] Une fois connecte au compte technique, retirer CR_COMPTE_TECHNIQUE_MDP de $ENV_FILE :"
+  echo "         le mot de passe initial n'y sert plus et ne doit pas rester sur le disque."
+fi

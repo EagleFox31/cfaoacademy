@@ -21,6 +21,13 @@ def dossiers_temporaires(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def compteurs_de_debit_a_zero():
+    """Les limites de debit comptent dans le cache : chaque test repart de zero."""
+    from django.core.cache import cache
+    cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def taches_synchrones(monkeypatch):
     """La production « en fond » s'execute tout de suite, dans le fil du test."""
     monkeypatch.setattr(taches, "lancer_en_fond", lambda fonction, *args: fonction(*args))

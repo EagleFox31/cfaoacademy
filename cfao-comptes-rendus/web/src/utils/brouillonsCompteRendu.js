@@ -21,7 +21,7 @@ import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSessio
 import { adresse } from '../lib/adresse'
 import { etapeDe } from './etapesCompteRendu'
 import { lecteurSeulement, profilRetenu } from './roles'
-import { ecrireVisite, lireVisite } from './memoireVisite'
+import { ecrireVisite, lireVisite, surOubli } from './memoireVisite'
 
 const CLE_ANCIENNE = 'cfao.comptes-rendus'
 const API = adresse('/cr-donnees/brouillons')
@@ -164,7 +164,7 @@ const bases = new Map()
 // changement depuis, il n'a rien a envoyer.
 const vus = new Map()
 const signer = b => JSON.stringify({
-  ...b, _id: undefined, modifieLe: undefined, revision: undefined, ecrivain: undefined,
+  ...b, _id: undefined, modifieLe: undefined, revision: undefined, ecrivain: undefined, ecrivainCompte: undefined,
   identServeur: undefined,
 })
 const rev = b => Number(b?.revision) || 0
@@ -620,6 +620,36 @@ const cleFormateurs = () => `${cle()}.formateurs`
  * donne avec la liste et refuse de les ecrire.
  */
 const cleConsultation = () => `${cle()}.consultation`
+
+// A la deconnexion (decision du 14/12, revue securite m3) : rien ne reste
+// sur l'appareil, tous comptes confondus (brouillons, copies, caches, appel ;
+// voir `oublierAppareil`). Ce qui attendait encore un envoi est abandonne :
+// `saisiesEnAttente` permet d'avertir avant.
+surOubli(() => {
+  enFile.clear()
+  nonEnvoyes.clear()
+})
+
+/** Les saisies pas encore prises par le service : comptes rendus et appels gardes ici. */
+export function saisiesEnAttente() {
+  const ids = new Set([...nonEnvoyes, ...enFile.keys()])
+  let appels = 0
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      if (localStorage.key(i)?.startsWith('cfao-appel:')) appels += 1
+    }
+  } catch { /* stockage indisponible : rien n'y attend */ }
+  return { comptesRendus: [...ids], appels }
+}
+
+/** Tente d'envoyer tout ce qui attend, `delai` ms au plus. */
+export async function envoyerCeQuiAttend(delai = 3000) {
+  const { comptesRendus } = saisiesEnAttente()
+  await Promise.race([
+    Promise.allSettled(comptesRendus.map(viderEnvoi)),
+    new Promise(fin => setTimeout(fin, delai)),
+  ])
+}
 
 function lireConsultation() {
   try {

@@ -442,6 +442,8 @@ class AppelJustificatif(APIView):
         # Decodage et ecriture hors verrou : une grosse photo ne bloque pas l'appel des collegues.
         try:
             ident = photos.enregistrer(donnees, CACHE)["id"]
+        except photos.Occupe:
+            return _erreur("service occupé, réessayez", 503, "occupe")
         except Exception:  # noqa: BLE001 — fichier illisible
             return _erreur("image illisible", 400, "image")
         try:
