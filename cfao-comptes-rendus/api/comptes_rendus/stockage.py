@@ -104,7 +104,8 @@ def ecrire(owner, ident, contenu, session=None):
         if actuel:
             courante = revision_de(actuel.contenu)
             meme_ecrivain = bool(contenu.get("ecrivain")) \
-                and actuel.contenu.get("ecrivain") == contenu.get("ecrivain")                 and actuel.contenu.get("ecrivainCompte") == contenu.get("ecrivainCompte")
+                and actuel.contenu.get("ecrivain") == contenu.get("ecrivain") \
+                and actuel.contenu.get("ecrivainCompte") == contenu.get("ecrivainCompte")
             if base != courante and not meme_ecrivain:
                 return actuel.contenu, CONFLIT
             if meme_ecrivain and actuel.modifie_le > modifie_le:

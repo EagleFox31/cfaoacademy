@@ -86,3 +86,22 @@ def etat(tache):
         tache.etat, tache.erreur = "echec", "production interrompue"
         tache.save(update_fields=["etat", "erreur"])
     return tache.etat
+
+
+def abandonner_interrompues():
+    """Au demarrage du service : les taches encore « en cours » ont perdu leur
+    fil avec l'ancien processus. Elles passent en echec tout de suite, au lieu
+    d'occuper la file une heure (revue securite P2-6).
+
+    Appelee par `config/wsgi.py` (le service web, un seul processus), jamais a
+    l'initialisation de Django : une commande `manage.py` lancee a cote du
+    service ferait echouer des rapports bien vivants."""
+    try:
+        n = TacheRapport.objects.filter(etat="en_cours").update(
+            etat="echec", erreur="production interrompue")
+    except Exception:  # noqa: BLE001 — base pas encore prete : etat() s'en chargera
+        journal.warning("taches interrompues non relevees", exc_info=True)
+        return 0
+    if n:
+        journal.info("%s tache(s) interrompue(s) par le redemarrage", n)
+    return n

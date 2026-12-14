@@ -189,5 +189,7 @@ REST_FRAMEWORK = {
                                "connexion": "30/min"},
     # Une passerelle nginx devant l'API : l'IP du client est la derniere
     # entree de X-Forwarded-For (celle qu'ajoute nginx, non falsifiable).
+    # Un proxy TLS devant la passerelle : la configurer avec `real_ip_header`
+    # (voir gateway/nginx.conf) plutot que de passer a 2 ici.
     "NUM_PROXIES": 1,
 }

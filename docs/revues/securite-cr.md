@@ -28,7 +28,7 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 | D2 | `web/package.json` | Dépendances front vulnérables | react-router-dom `^7.18.3`, vite `^6.4.6`, vitest `^4.1.12`, plugin-react `^4.7.0`, override `unzipper` 0.12.5 ; vitest + build | corrigé (0 haute/critique, 759 tests, build ; `.npmrc` legacy-peer-deps : boucle npm 10 sur les peers de vitest 4) |
 | I1 | `api/config/settings/base.py:175-186`, `gateway/nginx.conf` | Aucune limitation de débit (rendu LibreOffice, connexion) | `limit_req` nginx par IP sur `/connexion` et `/apercu/` ; `ScopedRateThrottle` DRF sur le rendu | corrigé : `comptes_rendus/limites.py` (par compte : aperçu 120/min, rendu 12/min ; connexion 30/min par IP, `NUM_PROXIES=1`), `limit_req` nginx sur la connexion ; test `test_limites_debit.py` |
 | I2 | `api/rendu/classeurs.py:107,111,122,127` | Clés `@classeurs` du client injectées dans une regex (ReDoS) et dans le XML | `re.fullmatch(r'[A-Z]{1,3}[0-9]{1,5}')` à l'entrée + `re.escape` ; test | corrigé (tests) |
-| I3 | `api/rendu/photos.py:73-75` | Bombe de décompression d'image, formats libres | `formats=["JPEG","PNG","WEBP"]`, refus > 40 Mpx avant `load()` ; test | corrigé (tests) |
+| I3 | `api/rendu/photos.py` (`enregistrer`, `_reduire`) | Bombe de décompression d'image, formats libres | Formats JPEG/MPO, PNG, WEBP, GIF, BMP, TIFF ; taille vérifiée avant décodage : 120 Mpx pour le JPEG (décodé réduit, `draft`), 40 Mpx pour les autres ; deux décodages simultanés dont un seul complet ; 120 envois/min par compte (passe 2, P2-2) | corrigé (tests ; pic mesuré 391 Mo au pire, contre 936 Mo) |
 | I4 | `api/comptes_rendus/views.py:697-700,712-715,727,745,794`, `api/rendu/modele.py:62,65` | `nbJours`, `nbParticipants`, nombre de pages non bornés | Bornes entières (jours max, 60 participants, pages par requête/lot) ; 400 sinon ; tests | corrigé (tests) |
 | I5 | `api/comptes_rendus/taches.py:24-34` | File de tâches de rapport non bornée | Max 2 tâches en cours par utilisateur, M au total, 429 au-delà ; test | corrigé : `taches.creer` (2 en cours par compte, 10 en tout, 429 via `views._lancer`) ; test `test_file_bornee.py` |
 | I6 | `api/rendu/photos.py:60-86`, `views.py:444`, `stockage.py:124-138` | Photos et justificatifs conservés sans limite, même après suppression du brouillon | Pas de durée de conservation (DECISIONS.md). Images partagées par empreinte : commande `menage_photos` (essai par défaut, `--appliquer`, grâce 30 j) qui efface fichiers et lignes `Photo` cités par aucun brouillon, historique ni justificatif ; justificatifs déjà libérés à leur retrait. Recompression déjà faite à la réception (1600 px, JPEG 85). | corrigé |
@@ -47,8 +47,25 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 | m8 | `import_referentiel.py:190-192` | openpyxl sans defusedxml ni garde zip (admin seul) | `defusedxml` + somme des tailles décompressées | corrigé : `defusedxml` (pris par openpyxl), contrôle du zip avant lecture (200 Mo décompressés, 2 000 entrées) ; tests `test_mineurs_securite.py` |
 | m9 | `gateway/nginx.conf:13` | Google Fonts externes, `unsafe-inline`, pas de `Permissions-Policy` | Polices hébergées localement, `Permissions-Policy` | différé (vérifier l'impact visuel) |
 | m10 | `deploy.sh:12,22` | `.env` lisible par tous ; mot de passe initial du superadmin gardé | `chmod 600` ; retrait après 1er déploiement | corrigé : `chmod 600` / `icacls` sur `.env` (deploy.sh/ps1), rappel de retirer `CR_COMPTE_TECHNIQUE_MDP` ; `compte_technique` ne bloque plus `migrate` si ce mot de passe a moins de 12 caractères |
-| m11 | `docker-compose.prod.yml` | Pas de `cap_drop`/`no-new-privileges` ; images par étiquette | `cap_drop: [ALL]`, `security_opt: no-new-privileges` | corrigé : `no-new-privileges`, `cap_drop: ALL` partout ; `cap_add` minimal pour db et gateway (vérifié sur postgres:16-alpine, nginx:1.27-alpine, cerbos 0.40) ; épinglage des images par condensat non fait |
+| m11 | `docker-compose.prod.yml` | Pas de `cap_drop`/`no-new-privileges` ; images par étiquette | `cap_drop: [ALL]`, `security_opt: no-new-privileges` | partiel : `no-new-privileges`, `cap_drop: ALL` partout ; `cap_add` minimal pour db et gateway (vérifié sur postgres:16-alpine, nginx:1.27-alpine, cerbos 0.40) ; épinglage des images par condensat non fait | 
 | m12 | `views.py:632,887`, `erreurs.py:77` | Piles d'exception possiblement nominatives en base | Journaliser le type d'exception seul | corrigé : pile sans messages (appels + type), message = type de l'exception ; tests `test_journal_erreurs.py` |
+
+## Passe 2 (14/12/2026, dernière passe)
+
+Vérifiés sans écart : m2, I1, I2, I4, I5, m5–m8, m12, CI, `jwt_verifier` intact, commits.
+
+| ID | Où | Problème | Correction | Statut |
+|---|---|---|---|---|
+| P2-1 (bloquant) | `web/src/lib/auth.jsx`, `web/src/utils/memoireVisite.js` | Une session refusée, lente ou en erreur au démarrage effaçait les brouillons non envoyés | `oublierVisite` (onglet) distinct de `oublierAppareil` (déconnexion seule) | corrigé (`lib/auth.test.js`, échoue sans le correctif) |
+| P2-2 | `api/rendu/photos.py` | PNG de 0,5 Mo à 120 Mpx : pic de 934 Mo (plafond du service : 1 Go) | Voir I3 | corrigé (tests, mesures) |
+| P2-3 | `menage_photos.py`, `views.py` (`PhotoEnvoi`), `photos.enregistrer` | Une image renvoyée à l'identique gardait sa date : effaçable par le ménage | Date de la ligne et du fichier rafraîchie au renvoi ; relecture des brouillons et de l'historique avant d'effacer | corrigé (tests, échouent sans le correctif) |
+| P2-4 | `gateway/nginx.conf`, `config/settings/base.py` | Un proxy TLS ajouté devant la passerelle (B1) ferait partager une seule IP à tous (limites de débit) | Marche à suivre documentée aux deux endroits : `set_real_ip_from` + `real_ip_header` dans la passerelle | corrigé (documentation) |
+| P2-5 | `api/comptes_rendus/stockage.py:107` | Deux conditions sur une ligne | Retour à la ligne | corrigé |
+| P2-6 | `api/comptes_rendus/taches.py`, `config/wsgi.py` | Rapports restés « en cours » une heure après un redémarrage | Passés en échec au démarrage du service web (pas dans `AppConfig.ready` : une commande `manage.py` tuerait des rapports vivants) | corrigé (tests) |
+| P2-7 | `web/src/components/portail/Nav.jsx` | Déconnexion sans attendre les appels en route ; `import()` sans garde | Attente des envois d'appel en vol (les choix retrouvés restent à la main du formateur, décision existante) ; `try` autour du chargement | corrigé |
+| P2-8 | `web/src/lib/auth.jsx` | `logout()` n'attendait pas le service | Attend la réponse ; avis sur la page de connexion si non confirmée | corrigé (tests) |
+| P2-9 | `web/src/lib/auth.jsx` | Les autres onglets restaient connectés | Signal `cfao.cr.deconnexion` + événement `storage` | corrigé (tests) |
+| P2-10 | ce registre | I3 et m11 décalés du code | Alignés | corrigé |
 
 ## Rejetés (faux positifs outils)
 
