@@ -66,6 +66,10 @@ export const confirmationDeconnexion = ({ comptesRendus = [], appels = 0 } = {})
   }
 }
 
+// Le service n'a pas confirme la fermeture de la session : l'appareil est
+// oublie, mais la session peut rester ouverte cote serveur jusqu'a expiration.
+export const AVIS_DECONNEXION = "Vous êtes déconnecté de cet appareil, mais le service n'a pas pu le confirmer. Sur un poste partagé, fermez le navigateur."
+
 export const confirmationFermerEdition = n => ({
   titre: 'Fermer sans enregistrer ?',
   texte: `Les modifications de la page ${n} seront perdues ; la page du rapport reste inchangée.`,

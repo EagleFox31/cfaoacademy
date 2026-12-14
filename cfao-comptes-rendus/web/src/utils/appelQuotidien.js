@@ -180,6 +180,14 @@ export async function attendreEnvois(session, jour) {
   }
 }
 
+/** Se resout quand plus aucun envoi d'appel n'est en vol, ou apres `delai` ms (deconnexion). */
+export async function attendreTousLesEnvois(delai = 3000) {
+  await Promise.race([
+    Promise.allSettled([...envoisEnVol.values()].flatMap(lot => [...lot])),
+    new Promise(fin => setTimeout(fin, delai)),
+  ])
+}
+
 // ── Calculs de l'ecran ──────────────────────────────────────────────────
 
 /**

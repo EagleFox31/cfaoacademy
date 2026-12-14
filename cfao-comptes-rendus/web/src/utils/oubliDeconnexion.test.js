@@ -24,24 +24,32 @@ describe('deconnexion (revue securite m3)', () => {
 
   it("efface tout ce que le portail garde sur l'appareil, tous comptes confondus", async () => {
     await import('./brouillonsCompteRendu')
-    const { oublierVisite } = await import('./memoireVisite')
+    const { oublierAppareil } = await import('./memoireVisite')
     const effacer = ['cfao.comptes-rendus.f-demo', 'cfao.comptes-rendus.f-demo.copies', 'cfao-appel:12:2026-01-05',
       'cfao.comptes-rendus.f-demo.consultation', 'cfao.comptes-rendus.f-autre.formateurs', 'cfao.comptes-rendus']
     const garder = ['autre-application']
     for (const k of [...garder, ...effacer]) localStorage.setItem(k, '{}')
-    oublierVisite()
+    oublierAppareil()
     expect(effacer.filter(k => localStorage.getItem(k) !== null)).toEqual([])
     expect(garder.filter(k => localStorage.getItem(k) === null)).toEqual([])
   })
 
   it("compte les appels en attente, puis plus rien apres l'oubli", async () => {
     const { saisiesEnAttente } = await import('./brouillonsCompteRendu')
-    const { oublierVisite } = await import('./memoireVisite')
+    const { oublierAppareil } = await import('./memoireVisite')
     localStorage.setItem('cfao-appel:12:2026-01-05', '{"s1":"absent"}')
     localStorage.setItem('cfao-appel:12:2026-01-06', '{"s1":"present"}')
     expect(saisiesEnAttente()).toEqual({ comptesRendus: [], appels: 2 })
-    oublierVisite()
+    oublierAppareil()
     expect(saisiesEnAttente()).toEqual({ comptesRendus: [], appels: 0 })
+  })
+
+  it("une visite oubliee sans deconnexion (session expiree) garde les saisies de l'appareil", async () => {
+    const { oublierVisite } = await import('./memoireVisite')
+    localStorage.setItem('cfao.comptes-rendus.f-demo', '{}')
+    localStorage.setItem('cfao-appel:12:2026-01-05', '{}')
+    oublierVisite()
+    expect(localStorage.length).toBe(2)
   })
 
   it("annonce ce qui sera perdu", async () => {

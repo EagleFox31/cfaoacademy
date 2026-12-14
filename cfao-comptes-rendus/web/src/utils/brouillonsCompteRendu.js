@@ -623,7 +623,7 @@ const cleConsultation = () => `${cle()}.consultation`
 
 // A la deconnexion (decision du 14/12, revue securite m3) : rien ne reste
 // sur l'appareil, tous comptes confondus (brouillons, copies, caches, appel ;
-// voir `oublierVisite`). Ce qui attendait encore un envoi est abandonne :
+// voir `oublierAppareil`). Ce qui attendait encore un envoi est abandonne :
 // `saisiesEnAttente` permet d'avertir avant.
 surOubli(() => {
   enFile.clear()
