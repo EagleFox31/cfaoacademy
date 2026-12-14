@@ -30,7 +30,7 @@ deux fois donne le meme texte.
 import hashlib
 import random
 
-from lexique import (ACCUEIL, CLOTURES, CONSTATS, ELEARNING, NUANCES,
+from lexique import (CLOTURES, CONSTATS, ELEARNING, NUANCES,
                      OUVERTURES, PROGRESSION, QUALIFICATIF,
                      palier_progression)
 from regles import palier_au_seuil, seuil_de
@@ -229,26 +229,6 @@ def rediger(participant, longueur="standard"):
         "signes": len(texte),
         "relecture_requise": True,
     }
-
-
-def rediger_accueil(participant):
-    """Appreciation de la formation et de l'accueil (fiche B, page 27)."""
-    p = dict(participant)
-    t = Tirage(_graine(p) + 7)
-    s = p.get("satisfaction")
-    niveau = "moyen" if s is None else (
-        "haut" if s >= 85 else "moyen" if s >= 60 else "bas")
-    phrases = [t.choisir(ACCUEIL[niveau])]
-    prog = p.get("taux_progression")
-    if prog is not None:
-        nom = _nom_usage(p)
-        gain = palier_progression(prog)
-        phrases.insert(0, f"{nom} affiche un taux de progression de "
-                          f"{prog} %, soit {PROGRESSION[gain][0]}.")
-    texte = _accorder(
-        _elider(_contracter(" ".join(x for x in phrases if x))),
-        p.get("genre"))
-    return {"texte": texte, "registre": niveau, "relecture_requise": True}
 
 
 def verifier(resultat, participant):

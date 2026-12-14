@@ -208,26 +208,6 @@ CLOTURES = {
     ],
 }
 
-# ── Appreciation de la formation et de l'accueil (fiche B, page 27) ────────
-ACCUEIL = {
-    "haut": [
-        "La formation et l'accueil ont été jugés très satisfaisants.",
-        "Le participant exprime une satisfaction élevée sur "
-        "le déroulement et les conditions d'accueil.",
-    ],
-    "moyen": [
-        "La formation et l'accueil recueillent une appreciation favorable.",
-        "Le déroulement de la session est juge satisfaisant.",
-    ],
-    "bas": [
-        "L'appreciation portee sur les conditions de la session "
-        "appelle des aménagements.",
-        "Le participant signale des points d'amelioration sur "
-        "l'organisation de la session.",
-    ],
-}
-
-
 def qualificatif(note):
     """Le qualificatif accorde à la note : jamais « excellent » pour 60 %."""
     p = palier(note)
