@@ -38,6 +38,8 @@ from pathlib import Path
 # seconde. Toutes les conversions du service passent par ce verrou.
 LIBREOFFICE = threading.Lock()
 
+REF_CELLULE = re.compile(r'[A-Z]{1,3}[0-9]{1,5}')
+
 NATURES = {
     'TAUX DE PROGRESSION': 'progression',
     # La fiche individuelle (diapositive 27) titre le sien « PROGRESSION ».
@@ -104,7 +106,7 @@ def _poser_cellule(feuille, ref, valeur):
     les deux s'ecartent des qu'une note manque.
     """
     v = f'<v>{float(valeur):.10g}</v>'
-    motif = re.compile(r'<c r="' + ref + r'"([^>]*?)(/>|>(.*?)</c>)', re.S)
+    motif = re.compile(r'<c r="' + re.escape(ref) + r'"([^>]*?)(/>|>(.*?)</c>)', re.S)
     m = motif.search(feuille)
     if not m:
         return feuille
@@ -119,7 +121,7 @@ def _poser_tiret(feuille, ref):
     Un zero laisserait croire a une evaluation nulle. La formule tombe
     avec la valeur : une moyenne sur des cellules vides redonnerait 0.
     """
-    motif = re.compile(r'<c r="' + ref + r'"([^>]*?)(/>|>(.*?)</c>)', re.S)
+    motif = re.compile(r'<c r="' + re.escape(ref) + r'"([^>]*?)(/>|>(.*?)</c>)', re.S)
     m = motif.search(feuille)
     if not m:
         return feuille
@@ -163,6 +165,10 @@ def _cache(graphique, cellules):
 def remplir_classeur(parts, cellules):
     """Les parties du classeur, cellules et caches de graphiques a jour."""
     parts = dict(parts)
+    # Les references viennent du client : une cellule Excel (A1 a XFD99999),
+    # rien d'autre n'entre dans une expression reguliere ou dans le XML.
+    cellules = {r: v for r, v in cellules.items()
+                if isinstance(r, str) and REF_CELLULE.fullmatch(r)}
     feuille = parts['xl/worksheets/sheet1.xml'].decode('utf-8')
     for ref, valeur in cellules.items():
         feuille = (_poser_cellule(feuille, ref, valeur) if valeur is not None

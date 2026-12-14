@@ -32,6 +32,11 @@ import mise_en_page
 # imprimee, sans garder la definition d'un capteur de telephone.
 COTE_MAX = 1600
 QUALITE = 85
+# Formats acceptes a la reception (le JPEG couvre aussi le MPO de certains
+# telephones) et definition maximale : 120 Mpx, au-dessus du mode 108 Mpx
+# des telephones.
+FORMATS = ('JPEG', 'PNG', 'WEBP', 'GIF', 'BMP', 'TIFF')
+PIXELS_MAX = 120_000_000
 
 # L'espace entre deux photos, celui que le modele laisse entre ses deux
 # emplacements de la diapositive 9.
@@ -69,8 +74,16 @@ def dossier(cache=None):
 
 
 def enregistrer(donnees, cache):
-    """Garde une photo reduite, et renvoie son identifiant et sa taille."""
-    image = ImageOps.exif_transpose(Image.open(io.BytesIO(donnees)))
+    """Garde une photo reduite, et renvoie son identifiant et sa taille.
+
+    Seuls les formats d'appareil photo et du web sont decodes, et la taille
+    annoncee est verifiee avant la decompression : quelques kilo-octets
+    peuvent declarer une image de plusieurs giga-octets.
+    """
+    image = Image.open(io.BytesIO(donnees), formats=FORMATS)
+    if image.width * image.height > PIXELS_MAX:
+        raise ValueError('image trop grande')
+    image = ImageOps.exif_transpose(image)
     image = image.convert('RGB')
     image.thumbnail((COTE_MAX, COTE_MAX))
     tampon = io.BytesIO()

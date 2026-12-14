@@ -693,10 +693,14 @@ class Document(APIView):
         parties = corps.get("parties") or []
         if not parties:
             return _erreur("aucune partie retenue", 400)
+        nb_jours = _borne(corps.get("nbJours"), JOURS_MAX)
+        nb_participants = _borne(corps.get("nbParticipants"), PARTICIPANTS_MAX)
+        if nb_jours is None or nb_participants is None:
+            return _erreur(f"{JOURS_MAX} jours et {PARTICIPANTS_MAX} participants au plus", 400)
         try:
             chemin = document(
                 parties, _photos_a_soi(request, [corps.get("valeurs")])[0],
-                corps.get("nbJours") or 0, corps.get("nbParticipants") or 0,
+                nb_jours, nb_participants,
                 corps.get("format") or "pptx", corps.get("variantes"))
         except Exception:  # noqa: BLE001
             return _echec_du_rendu(request, "document complet", {"parties": parties})
@@ -704,9 +708,30 @@ class Document(APIView):
 
 
 LOTS_MAX = 60
+# Bornes d'une demande de rendu : chaque page coute un passage de LibreOffice.
+JOURS_MAX = 60
+PARTICIPANTS_MAX = 60
+PAGES_MAX = 400
+TROP_DE_PAGES = f"{PAGES_MAX} pages au plus par envoi"
 CLASSEUR_MAX = 5 * 1024 * 1024
 CLASSEUR_MAX_BASE64 = 4 * -(-CLASSEUR_MAX // 3)
 CLASSEUR_TROP_LOURD = "fiche Excel trop lourde : 5 Mo au plus"
+
+
+def _borne(valeur, maxi):
+    """Un entier de 0 a `maxi` (absent vaut 0), sinon None."""
+    if isinstance(valeur, bool):
+        return None
+    try:
+        n = int(valeur or 0)
+    except (TypeError, ValueError):
+        return None
+    return n if 0 <= n <= maxi else None
+
+
+def _nb_pages(corps):
+    pages = corps.get("pages")
+    return len(pages) if isinstance(pages, list) else 0
 
 
 def _pages(request, corps):
@@ -724,6 +749,8 @@ class RapportComplet(APIView):
         """Le rapport termine : chaque page avec ses propres valeurs."""
         _autoriser(request, RENDU, "service", "render")
         corps = _corps(request)
+        if _nb_pages(corps) > PAGES_MAX:
+            return _erreur(TROP_DE_PAGES, 400)
         pages = _pages(request, corps)
         if not pages:
             return _erreur("aucune page", 400)
@@ -742,6 +769,8 @@ class RapportLancer(APIView):
         corps = _corps(request)
         if "lots" in corps:
             return self._fiches(request, corps)
+        if _nb_pages(corps) > PAGES_MAX:
+            return _erreur(TROP_DE_PAGES, 400)
         pages = _pages(request, corps)
         if not pages:
             return _erreur("aucune page", 400)
@@ -791,6 +820,8 @@ class RapportLancer(APIView):
         # avant tout rendu (chaque lot coute un passage de LibreOffice).
         if isinstance(brut, list) and len(brut) > LOTS_MAX:
             return _erreur(f"{LOTS_MAX} fiches au plus par envoi", 400)
+        if isinstance(brut, list) and sum(_nb_pages(l) for l in brut if isinstance(l, dict)) > PAGES_MAX:
+            return _erreur(TROP_DE_PAGES, 400)
         lots = [{"nom": str(l.get("nom") or ""), "pages": _pages(request, l)}
                 for l in (brut if isinstance(brut, list) else []) if isinstance(l, dict)]
         lots = [l for l in lots if l["pages"]]
