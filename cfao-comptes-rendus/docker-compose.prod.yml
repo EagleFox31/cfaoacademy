@@ -14,10 +14,19 @@ x-journaux: &journaux
     max-size: "10m"
     max-file: "3"
 
+# Aucune capacite noyau par defaut, pas d'elevation de privileges ; chaque
+# service ne rajoute que ce que son image demande au demarrage.
+x-durci: &durci
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    <<: *durci
+    # Entree postgres : prepare le dossier de donnees puis passe a l'utilisateur postgres.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     logging: *journaux
     mem_limit: 256m
     environment:
@@ -35,6 +44,7 @@ services:
   cerbos:
     image: antifragile237/cfao-comptes-rendus-cerbos:${CR_VERSION:-v0.4.1}
     restart: unless-stopped
+    <<: *durci
     logging: *journaux
     mem_limit: 256m
     environment:
@@ -48,6 +58,7 @@ services:
   cr-api:
     image: antifragile237/cfao-comptes-rendus-api:${CR_VERSION:-v0.4.1}
     restart: unless-stopped
+    <<: *durci
     logging: *journaux
     mem_limit: 1g
     env_file: .env
@@ -93,6 +104,7 @@ services:
   # jamais ecrase. S'il echoue, l'API ne demarre pas : `docker compose logs migrate`.
   migrate:
     image: antifragile237/cfao-comptes-rendus-api:${CR_VERSION:-v0.4.1}
+    <<: *durci
     restart: "no"
     logging: *journaux
     mem_limit: 512m
@@ -107,6 +119,9 @@ services:
   gateway:
     image: antifragile237/cfao-comptes-rendus-gateway:${CR_VERSION:-v0.4.1}
     restart: unless-stopped
+    <<: *durci
+    # nginx : port 80 puis bascule des workers sur l'utilisateur nginx.
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
     logging: *journaux
     mem_limit: 128m
     ports:

@@ -6,8 +6,11 @@ from comptes_rendus import erreurs, views
 from comptes_rendus.models import Erreur
 
 
+CHEMIN = "C:/secret/ppt/slides/slide999.xml"
+
+
 def _panne(*_a, **_k):
-    raise KeyError("C:/secret/ppt/slides/slide999.xml")
+    raise KeyError(CHEMIN)
 
 
 @pytest.mark.parametrize("route, corps, action", [
@@ -21,7 +24,9 @@ def test_un_rendu_en_echec_est_note_avec_sa_pile(monkeypatch, client, route, cor
     assert client("f-demo").post(route, corps, format="json").status_code == 500
     e = Erreur.objects.get()
     assert (e.origine, e.owner, e.action) == ("service", "f-demo", action)
-    assert "slide999" in e.detail and "Traceback" in e.detail
+    # La pile garde les appels et le type, jamais le message (donnees possibles).
+    assert "Traceback" in e.detail and e.detail.endswith("KeyError") and "_panne" in e.detail
+    assert "slide999" not in e.detail and "slide999" not in e.message
 
 
 def test_un_rapport_de_fond_en_echec_est_note(monkeypatch, client):
@@ -69,7 +74,9 @@ def test_une_exception_non_rattrapee_est_notee(monkeypatch, client):
     c = client()
     c.raise_request_exception = False
     assert c.get("/apercu/sante").status_code == 500
-    assert Erreur.objects.get().action == "GET /apercu/sante"
+    e = Erreur.objects.get()
+    assert (e.action, e.message) == ("GET /apercu/sante", "KeyError")
+    assert "secret" not in e.detail
 
 
 def test_le_journal_ne_garde_que_les_dernieres_lignes(monkeypatch, db):
@@ -82,3 +89,23 @@ def test_le_journal_ne_garde_que_les_dernieres_lignes(monkeypatch, db):
 def test_noter_n_echoue_jamais(db):
     erreurs.noter("portail", "x", contexte={"objet": object()})
     assert Erreur.objects.get().contexte["objet"].startswith("<object")
+
+
+def test_un_compte_ne_peut_pas_noyer_le_journal(monkeypatch, db):
+    monkeypatch.setattr(erreurs, "QUOTA_AUTEUR", 3)
+    for i in range(5):
+        erreurs.noter("portail", f"a{i}", detail="", owner="f-demo")
+    erreurs.noter("portail", "autre", detail="", owner="f-autre")
+    erreurs.noter("service", "s", detail="", owner="f-demo")
+    assert Erreur.objects.filter(owner="f-demo", origine="portail").count() == 3
+    assert Erreur.objects.filter(owner="f-autre").count() == 1
+    assert Erreur.objects.filter(origine="service").count() == 1
+
+
+def test_le_portail_n_efface_pas_les_erreurs_du_service(monkeypatch, db):
+    monkeypatch.setattr(erreurs, "MAXIMUM", 2)
+    erreurs.noter("service", "panne", detail="")
+    for i in range(4):
+        erreurs.noter("portail", f"a{i}", detail="", owner=f"f-{i}")
+    assert Erreur.objects.filter(origine="service").count() == 1
+    assert Erreur.objects.filter(origine="portail").count() == 2

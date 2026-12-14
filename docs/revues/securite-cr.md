@@ -37,17 +37,17 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 | N° | Où | Classe | Correction décidée | Statut |
 |---|---|---|---|---|
 | m1 | `api/core/auth/comptes.py:33`, `management/commands/mot_de_passe.py:20` | Mot de passe min. 4 ; mot de passe en argument de commande | Min. 12 ; `getpass` | corrigé : `LONGUEUR_MIN = 12` ; commande `mot_de_passe --saisir` (getpass + confirmation), sinon tirage de 14 caractères ; test `test_mineurs_securite.py` |
-| m2 | `views.py:225-231`, `core/auth/locale.py:21-49` | Déconnexion sans révocation serveur | Compteur de session en base porté dans la marque | à corriger |
-| m3 | `web/src/utils/brouillonsCompteRendu.js:56,663,764`, `appelQuotidien.js:151` | Données stagiaires dans `localStorage` après déconnexion | Purge à la déconnexion | à corriger |
-| m4 | `api/core/auth/comptes.py:139-148` | Verrouillage par identifiant seul : blocage ciblé d'un formateur | Couplé à I1 (limite par IP) | à corriger |
+| m2 | `views.py:225-231`, `core/auth/locale.py:21-49` | Déconnexion sans révocation serveur | Compteur de session en base porté dans la marque | corrigé : compteur `generation` du compte porté dans la marque, incrémenté à la déconnexion (toutes les sessions du compte fermées) ; génération 0 = marque inchangée, aucune session coupée au déploiement ; tests `test_mode_local.py` |
+| m3 | `web/src/utils/brouillonsCompteRendu.js:56,663,764`, `appelQuotidien.js:151` | Données stagiaires dans `localStorage` après déconnexion | Purge à la déconnexion | corrigé en partie : caches redonnés par le service (`.consultation`, `.formateurs`) effacés à la déconnexion ; saisies non envoyées, copies de secours et appel en attente gardés (les effacer perdrait du travail) : à trancher ; test `oubliDeconnexion.test.js` |
+| m4 | `api/core/auth/comptes.py:139-148` | Verrouillage par identifiant seul : blocage ciblé d'un formateur | Couplé à I1 (limite par IP) | couvert par I1 (connexion limitée à 30/min par IP, `limit_req` nginx) |
 | m5 | `views.py:165-174` | `/apercu/sante` public révèle modèle et LibreOffice | Ne renvoyer que `{"pret": bool}` | corrigé : `/apercu/sante` renvoie `{"pret": bool}` seul ; test `test_mineurs_securite.py` |
-| m6 | `erreurs.py:22,59-63`, `views.py:914-924` | Un formateur peut noyer le journal d'erreurs | Quota par auteur ; purge limitée aux entrées « portail » | à corriger |
-| m7 | `stockage.py:106-108` | `ecrivain` fourni par le client | Lié à l'utilisateur authentifié | à corriger |
-| m8 | `import_referentiel.py:190-192` | openpyxl sans defusedxml ni garde zip (admin seul) | `defusedxml` + somme des tailles décompressées | à corriger |
+| m6 | `erreurs.py:22,59-63`, `views.py:914-924` | Un formateur peut noyer le journal d'erreurs | Quota par auteur ; purge limitée aux entrées « portail » | corrigé : 30 signalements portail par compte et par heure ; plafond de lignes par origine (le portail n'efface plus les erreurs du service) ; tests `test_journal_erreurs.py` |
+| m7 | `stockage.py:106-108` | `ecrivain` fourni par le client | Lié à l'utilisateur authentifié | corrigé : `ecrivainCompte` fixé par le serveur (compte connecté), exigé pour prolonger l'onglet ; tests `test_brouillons.py`, `test_mineurs_securite.py` |
+| m8 | `import_referentiel.py:190-192` | openpyxl sans defusedxml ni garde zip (admin seul) | `defusedxml` + somme des tailles décompressées | corrigé : `defusedxml` (pris par openpyxl), contrôle du zip avant lecture (200 Mo décompressés, 2 000 entrées) ; tests `test_mineurs_securite.py` |
 | m9 | `gateway/nginx.conf:13` | Google Fonts externes, `unsafe-inline`, pas de `Permissions-Policy` | Polices hébergées localement, `Permissions-Policy` | différé (vérifier l'impact visuel) |
-| m10 | `deploy.sh:12,22` | `.env` lisible par tous ; mot de passe initial du superadmin gardé | `chmod 600` ; retrait après 1er déploiement | à corriger |
-| m11 | `docker-compose.prod.yml` | Pas de `cap_drop`/`no-new-privileges` ; images par étiquette | `cap_drop: [ALL]`, `security_opt: no-new-privileges` | à corriger |
-| m12 | `views.py:632,887`, `erreurs.py:77` | Piles d'exception possiblement nominatives en base | Journaliser le type d'exception seul | à corriger |
+| m10 | `deploy.sh:12,22` | `.env` lisible par tous ; mot de passe initial du superadmin gardé | `chmod 600` ; retrait après 1er déploiement | corrigé : `chmod 600` / `icacls` sur `.env` (deploy.sh/ps1), rappel de retirer `CR_COMPTE_TECHNIQUE_MDP` ; `compte_technique` ne bloque plus `migrate` si ce mot de passe a moins de 12 caractères |
+| m11 | `docker-compose.prod.yml` | Pas de `cap_drop`/`no-new-privileges` ; images par étiquette | `cap_drop: [ALL]`, `security_opt: no-new-privileges` | corrigé : `no-new-privileges`, `cap_drop: ALL` partout ; `cap_add` minimal pour db et gateway (vérifié sur postgres:16-alpine, nginx:1.27-alpine, cerbos 0.40) ; épinglage des images par condensat non fait |
+| m12 | `views.py:632,887`, `erreurs.py:77` | Piles d'exception possiblement nominatives en base | Journaliser le type d'exception seul | corrigé : pile sans messages (appels + type), message = type de l'exception ; tests `test_journal_erreurs.py` |
 
 ## Rejetés (faux positifs outils)
 

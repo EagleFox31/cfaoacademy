@@ -58,7 +58,7 @@ const LIBELLES_TEXTES = {
 // les notes brutes saisies, les filtres de la liste. Jamais montre.
 const TECHNIQUES = new Set([
   'phase', 'atteinte', 'identServeur', 'infosModifiees', 'sessionId', 'manuel',
-  'q', 'mois', '_id', 'modifieLe', 'revision', 'ecrivain', 'empreintes', 'reinitialiseLe',
+  'q', 'mois', '_id', 'modifieLe', 'revision', 'ecrivain', 'ecrivainCompte', 'empreintes', 'reinitialiseLe',
 ])
 
 /** La cle d'une ligne : une revision peut revenir, jamais avec la meme heure et la meme place. */

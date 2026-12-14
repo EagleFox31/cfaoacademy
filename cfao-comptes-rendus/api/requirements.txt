@@ -11,3 +11,5 @@ pymupdf>=1.24,<2
 numpy>=2,<3
 # Lecture du fichier Excel du referentiel des formations (import_referentiel.py).
 openpyxl>=3.1,<4
+# openpyxl l'utilise de lui-meme s'il est installe : XML sans entites externes.
+defusedxml>=0.7,<1

@@ -118,3 +118,32 @@ def test_la_commande_change_le_mot_de_passe(local, anonyme, capsys, monkeypatch)
     call_command("mot_de_passe", "Formateur.Demo", "--saisir")
     assert connecter(anonyme, "secret1-assez-long").status_code == 401
     assert connecter(anonyme, "nouveau1-assez-long").status_code == 200
+
+
+def test_la_deconnexion_ferme_la_session_cote_serveur(local, anonyme):
+    """Revue securite m2 : un cookie recopie avant la deconnexion ne rouvre rien."""
+    connecter(anonyme, "secret1-assez-long")
+    copie = anonyme.cookies[locale.COOKIE].value
+    assert anonyme.post("/cr-donnees/deconnexion").status_code == 200
+    anonyme.cookies[locale.COOKIE] = copie
+    assert anonyme.get("/cr-donnees/session").status_code in (401, 403)
+    # Une nouvelle connexion repart normalement.
+    connecter(anonyme, "secret1-assez-long")
+    assert anonyme.get("/cr-donnees/session").json()["id"] == "f-demo"
+
+
+def test_une_deconnexion_sans_session_valide_ne_ferme_rien(local, anonyme):
+    marque = comptes.marque("formateur.demo")
+    anonyme.cookies[locale.COOKIE] = "n:falsifie"
+    anonyme.post("/cr-donnees/deconnexion")
+    assert comptes.marque("formateur.demo") == marque
+
+
+def test_une_base_sans_generation_garde_ses_sessions(local):
+    """Bases d'avant le compteur : la marque ne change pas a la mise a niveau."""
+    import hashlib
+    import sqlite3
+    cx = sqlite3.connect(local.COMPTES_LOCAUX)
+    empreinte = cx.execute("SELECT empreinte FROM comptes").fetchone()[0]
+    cx.close()
+    assert comptes.marque("formateur.demo") == hashlib.sha256(empreinte.encode()).hexdigest()[:16]

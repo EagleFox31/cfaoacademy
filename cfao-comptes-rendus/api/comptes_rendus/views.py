@@ -39,7 +39,7 @@ from .limites import Apercu, ConnexionParIP, Rendu
 
 import photos
 from core.auth import comptes, locale
-from core.auth.identity import profils_locaux, profil_local
+from core.auth.identity import identifiant_par_id, profils_locaux, profil_local
 from core.authz.cerbos import enforce_permission
 from moteur import rediger
 from moteur_certification import rediger_appreciation_certification, rediger_bilan_certification
@@ -226,6 +226,13 @@ class Deconnexion(APIView):
         corps = {"deconnecte": True}
         if settings.DEPLOYMENT_MODE == "integrated":
             corps["redirection"] = settings.OIDC_DECONNEXION
+        # Mode local : le cookie signe ne suffit plus apres la deconnexion,
+        # meme recopie ailleurs (sessions du compte fermees cote serveur).
+        lu = locale.lire_session(request.COOKIES.get(locale.COOKIE))
+        if settings.DEPLOYMENT_MODE == "local" and lu:
+            identifiant = identifiant_par_id(lu[0])
+            if identifiant and lu[1] == comptes.marque(identifiant):
+                comptes.fermer_sessions(identifiant)
         r = Response(corps)
         r.delete_cookie(locale.COOKIE, path="/", samesite="Lax")
         return r
@@ -403,6 +410,9 @@ class BrouillonDetail(APIView):
             if autre:
                 return self._adoption(request, autre)
         avant = dict(b.contenu) if b else {}
+        # L'onglet (`ecrivain`) vient du poste ; le compte, du serveur : un
+        # autre compte ne peut pas se faire passer pour cet onglet.
+        contenu["ecrivainCompte"] = str(request.user.id)
         try:
             garde, ecrit = stockage.ecrire(b.owner if b else request.user.id, ident, contenu, session=session)
         except IntegrityError:

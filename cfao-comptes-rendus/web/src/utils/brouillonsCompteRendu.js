@@ -21,7 +21,7 @@ import { estSessionReferentiel, sessionDepuisBrouillon } from './brouillonSessio
 import { adresse } from '../lib/adresse'
 import { etapeDe } from './etapesCompteRendu'
 import { lecteurSeulement, profilRetenu } from './roles'
-import { ecrireVisite, lireVisite } from './memoireVisite'
+import { ecrireVisite, lireVisite, surOubli } from './memoireVisite'
 
 const CLE_ANCIENNE = 'cfao.comptes-rendus'
 const API = adresse('/cr-donnees/brouillons')
@@ -164,7 +164,7 @@ const bases = new Map()
 // changement depuis, il n'a rien a envoyer.
 const vus = new Map()
 const signer = b => JSON.stringify({
-  ...b, _id: undefined, modifieLe: undefined, revision: undefined, ecrivain: undefined,
+  ...b, _id: undefined, modifieLe: undefined, revision: undefined, ecrivain: undefined, ecrivainCompte: undefined,
   identServeur: undefined,
 })
 const rev = b => Number(b?.revision) || 0
@@ -620,6 +620,18 @@ const cleFormateurs = () => `${cle()}.formateurs`
  * donne avec la liste et refuse de les ecrire.
  */
 const cleConsultation = () => `${cle()}.consultation`
+
+// A la deconnexion, tous comptes confondus : ce que le service redonne a la
+// connexion suivante ne reste pas sur un poste partage (comptes rendus
+// d'autres formateurs lus, formateurs de chaque compte rendu). Les saisies
+// pas encore envoyees et les copies mises de cote restent : les effacer
+// perdrait le travail du formateur.
+const CACHES = /\.(consultation|formateurs)$/
+surOubli(() => {
+  const cles = []
+  for (let i = 0; i < localStorage.length; i += 1) cles.push(localStorage.key(i))
+  cles.filter(k => k?.startsWith(`${CLE_ANCIENNE}.`) && CACHES.test(k)).forEach(k => localStorage.removeItem(k))
+})
 
 function lireConsultation() {
   try {
