@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { administre, lecteurSeulement, peutRediger, rolesDe } from './roles'
+import { accedeAuModule, administre, lecteurSeulement, peutRediger, rolesDe } from './roles'
 
 describe('lecteurSeulement', () => {
   it('le role lecteur seul', () => {
@@ -32,5 +32,18 @@ describe('administre / peutRediger', () => {
     expect(peutRediger({ roles: ['admin_referentiel'] })).toBe(false)
     expect(peutRediger({ roles: ['admin_referentiel', 'lecteur_cr'] })).toBe(false)
     expect(peutRediger({ roles: ['trainer'] })).toBe(true)
+  })
+})
+
+describe('accedeAuModule', () => {
+  it('redacteurs, lecteur et administrateurs du referentiel', () => {
+    for (const r of ['trainer', 'formateur', 'ki', 'pic', 'superadmin', 'lecteur_cr', 'admin_referentiel']) {
+      expect(accedeAuModule({ roles: [r] })).toBe(true)
+    }
+  })
+  it('refuse un apprenant ou un compte sans role', () => {
+    expect(accedeAuModule({ roles: ['learner'] })).toBe(false)
+    expect(accedeAuModule({ roles: [] })).toBe(false)
+    expect(accedeAuModule(null)).toBe(false)
   })
 })
