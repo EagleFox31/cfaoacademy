@@ -247,3 +247,33 @@ def test_le_menage_efface_les_apercus_inutilises(tmp_path, monkeypatch):
     service.menage_des_apercus()
     assert not vieux.exists() and recent.exists() and autre.exists()
     assert not classeur_vieux.exists() and classeur_recent.exists()
+
+
+def test_bilan_sans_photo_ne_garde_pas_de_cadre_vide(tmp_path):
+    """La photo du bilan est facultative : sans elle, le texte prend la page."""
+    cible = tmp_path / 'r.pptx'
+    service.remplir(service.MODELE, cible, {})
+    with zipfile.ZipFile(cible) as z:
+        xml = z.read('ppt/slides/slide20.xml').decode('utf-8')
+        rels = z.read('ppt/slides/_rels/slide20.xml.rels').decode('utf-8')
+        autre = z.read('ppt/slides/slide22.xml').decode('utf-8')
+    assert 'Emplacement photo' not in xml
+    assert 'name="Fond sans photo"' in xml and 'rIdLogo' in xml and 'rIdLogo' in rels
+    texte = re.search(r'<p:ph idx="14"/>.*?<a:off x="(\d+)"', xml, re.S)
+    assert int(texte.group(1)) < 1000000
+    assert 'Emplacement photo' in autre
+
+
+def test_bilan_avec_photo_reste_en_deux_colonnes(tmp_path, monkeypatch):
+    import io
+    from PIL import Image
+    import photos
+    monkeypatch.setattr(photos, 'PERMANENT', tmp_path / 'photos')
+    tampon = io.BytesIO()
+    Image.new('RGB', (40, 30), 'red').save(tampon, 'JPEG')
+    ident = photos.enregistrer(tampon.getvalue(), None)['id']
+    cible = tmp_path / 'r.pptx'
+    service.remplir(service.MODELE, cible, {'@photos': {'20': [{'id': ident, 'x': 0, 'y': 0, 'l': 1, 'h': 1}]}})
+    with zipfile.ZipFile(cible) as z:
+        xml = z.read('ppt/slides/slide20.xml').decode('utf-8')
+    assert 'Fond sans photo' not in xml and 'rIdPhoto1' in xml

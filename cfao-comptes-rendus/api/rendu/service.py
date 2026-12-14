@@ -40,7 +40,7 @@ import classeurs
 import formule
 import mise_en_page
 import photos
-from modele import diapos_pour
+from modele import DIAPOS, diapos_pour
 
 RACINE = Path(__file__).resolve().parent
 MODELE = Path(os.environ.get(
@@ -641,6 +641,12 @@ def remplir(source, cible, valeurs, diapos=None, imposes=None):
         if slide not in contenus:
             continue
         poser_photos(contenus, slide, contenu)
+
+    # La photo du bilan est facultative : sans elle, pas de cadre vide.
+    for diapo in DIAPOS['bilan']:
+        slide = f'ppt/slides/slide{diapo}.xml'
+        if slide in contenus:
+            photos.liberer(contenus, slide)
 
     # Tailles de texte ecrites en clair, rien sous les logos, pas de pied
     # de page : l'apercu montre ce que PowerPoint ouvrira.

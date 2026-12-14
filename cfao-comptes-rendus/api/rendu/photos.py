@@ -446,6 +446,83 @@ def poser_nommes(contenus, slide, par_nom, cache):
     contenus[slide] = xml.encode('utf-8')
 
 
+RE_IMAGE = re.compile(r'<p:pic>(?:(?!</p:pic>).)*?</p:pic>', re.S)
+
+
+def _croise(a, b):
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def liberer(contenus, slide):
+    """Une page dont la photo est facultative, sans photo : le texte s'elargit.
+
+    Les emplacements laisses vides partent ; le panneau de la mise en page
+    qui les portait est recouvert de blanc, et les images de la mise en
+    page posees sur ce panneau (le logo) sont reprises par-dessus. La
+    zone de texte voisine (`idx="14"`) s'etend alors jusqu'au bord gauche
+    des emplacements. Sans emplacement vide, la page reste telle quelle.
+    """
+    xml = contenus[slide].decode('utf-8')
+    vides = emplacements(xml)
+    if not vides:
+        return
+    zone = cadre([pos for _, pos in vides])
+    for m, _ in reversed(vides):
+        xml = xml[:m.start()] + xml[m.end():]
+
+    rels_nom = slide.replace('slides/', 'slides/_rels/') + '.rels'
+    rels = contenus[rels_nom].decode('utf-8')
+    gabarit = re.search(r'Target="\.\./slideLayouts/([^"]+)"', rels)
+    formes = []
+    if gabarit:
+        nom = f'ppt/slideLayouts/{gabarit.group(1)}'
+        lay = contenus[nom].decode('utf-8')
+        lay_rels = contenus.get(nom.replace('slideLayouts/', 'slideLayouts/_rels/') + '.rels', b'').decode('utf-8')
+        panneau = None
+        for f in RE_FORME.finditer(lay):
+            pos = RE_POSITION.search(f.group(0))
+            if '<p:ph' in f.group(0) or not pos:
+                continue
+            pos = tuple(int(v) for v in pos.groups())
+            if (pos[0] <= zone[0] and pos[1] <= zone[1] and pos[0] + pos[2] >= zone[0] + zone[2]
+                    and pos[1] + pos[3] >= zone[1] + zone[3]):
+                panneau = pos
+                break
+        if panneau:
+            ident = max([int(i) for i in re.findall(r'<p:cNvPr id="(\d+)"', xml)] or [0]) + 1
+            formes.append(
+                f'<p:sp><p:nvSpPr><p:cNvPr id="{ident}" name="Fond sans photo"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+                f'<p:spPr><a:xfrm><a:off x="{panneau[0]}" y="{panneau[1]}"/><a:ext cx="{panneau[2]}" cy="{panneau[3]}"/></a:xfrm>'
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>'
+                '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>')
+            for k, image in enumerate(RE_IMAGE.finditer(lay), 1):
+                pos = RE_POSITION.search(image.group(0))
+                rid = re.search(r'r:embed="([^"]+)"', image.group(0))
+                cible = rid and re.search(r'Id="' + rid.group(1) + r'"[^>]*Target="([^"]+)"', lay_rels)
+                if not (pos and cible and _croise(tuple(int(v) for v in pos.groups()), panneau)):
+                    continue
+                neuf = f'rIdLogo{k}'
+                rels = rels.replace('</Relationships>', f'<Relationship Id="{neuf}" Type="{TYPE_IMAGE}" '
+                                    f'Target="{cible.group(1)}"/></Relationships>')
+                copie = re.sub(r'<p:cNvPr id="\d+"', f'<p:cNvPr id="{ident + k}"', image.group(0), count=1)
+                copie = copie.replace(f'r:embed="{rid.group(1)}"', f'r:embed="{neuf}"').replace(' userDrawn="1"', '')
+                formes.append(copie)
+            contenus[rels_nom] = rels.encode('utf-8')
+    if formes:
+        # Juste apres les proprietes du groupe : sous tout le contenu de la page.
+        fin = xml.index('</p:grpSpPr>') + len('</p:grpSpPr>')
+        xml = xml[:fin] + ''.join(formes) + xml[fin:]
+
+    texte = re.search(r'<p:sp>(?:(?!</p:sp>).)*?<p:ph idx="14"/>.*?</p:sp>', xml, re.S)
+    pos = texte and RE_POSITION.search(texte.group(0))
+    if pos:
+        x, y, l, h = (int(v) for v in pos.groups())
+        if zone[0] < x:
+            neuf = texte.group(0).replace(pos.group(0), f'<a:off x="{zone[0]}" y="{y}"/><a:ext cx="{x + l - zone[0]}" cy="{h}"/>', 1)
+            xml = xml[:texte.start()] + neuf + xml[texte.end():]
+    contenus[slide] = xml.encode('utf-8')
+
+
 def _joindre(contenus, slide, rang, chemin):
     """Joint une image au paquet et a la diapositive ; renvoie sa relation."""
     base = Path(slide).stem
