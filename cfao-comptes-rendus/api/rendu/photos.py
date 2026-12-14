@@ -119,6 +119,13 @@ def enregistrer(donnees, cache):
         provisoire = chemin.with_suffix('.tmp')
         provisoire.write_bytes(brut)
         os.replace(provisoire, chemin)
+    else:
+        # Deja la : sa date repart d'aujourd'hui, le menage des photos
+        # orphelines ne l'efface pas pendant son delai de grace (revue P2-3).
+        try:
+            os.utime(chemin)
+        except OSError:
+            pass
     return {'id': ident, 'largeur': image.width, 'hauteur': image.height}
 
 

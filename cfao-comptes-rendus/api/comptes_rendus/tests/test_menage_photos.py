@@ -96,3 +96,41 @@ def test_un_delai_nul_est_refuse():
     from django.core.management.base import CommandError
     with pytest.raises(CommandError):
         menage("--jours", "0")
+
+
+def _jpeg():
+    from io import BytesIO
+    from PIL import Image
+    tampon = BytesIO()
+    Image.new("RGB", (20, 10), (1, 2, 3)).save(tampon, "JPEG")
+    return tampon.getvalue()
+
+
+def test_une_photo_renvoyee_repart_pour_un_delai_de_grace(client):
+    """Revue P2-3 : le renvoi d'une image identique rafraichit la ligne et le fichier."""
+    c = client("f-a")
+    ident = c.post("/apercu/photo", _jpeg(), content_type="image/jpeg").json()["id"]
+    chemin = photos.PERMANENT / f"{ident}.jpg"
+    Photo.objects.filter(ident=ident).update(cree_le=timezone.now() - timedelta(days=40))
+    os.utime(chemin, (VIEUX, VIEUX))
+    assert c.post("/apercu/photo", _jpeg(), content_type="image/jpeg").json()["id"] == ident
+    assert "lignes : 0, fichiers : 0" in menage("--appliquer")
+    assert chemin.exists() and Photo.objects.filter(ident=ident).exists()
+
+
+def test_un_brouillon_enregistre_pendant_le_menage_garde_la_photo(monkeypatch):
+    """Revue P2-3 : la relecture avant d'effacer voit aussi brouillons et historique."""
+    from comptes_rendus.management.commands import menage_photos
+    f, g = fichier("a" * 16), fichier("b" * 16)
+    vrai = menage_photos.references
+
+    def puis_enregistre():
+        cites = vrai()
+        b = Brouillon.objects.create(owner="f-a", ident="cr", modifie_le="2099-01-01",
+                                     contenu={"photos": {"j1": [{"ref": "a" * 16}]}})
+        HistoriqueCompteRendu.objects.create(brouillon=b, ident="cr", revision=1, auteur="f-a",
+                                             changements=[{"avant": "b" * 16}])
+        return cites
+    monkeypatch.setattr(menage_photos, "references", puis_enregistre)
+    menage("--appliquer")
+    assert f.exists() and g.exists()

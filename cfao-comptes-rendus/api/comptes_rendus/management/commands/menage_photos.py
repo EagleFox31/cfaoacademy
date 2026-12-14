@@ -53,6 +53,15 @@ def references():
     return cites
 
 
+def encore_citee(ident):
+    """Relecture juste avant d'effacer : une ligne `Photo`, un brouillon,
+    l'historique ou un justificatif qui la cite la garde."""
+    return (Photo.objects.filter(ident=ident).exists()
+            or Presence.objects.filter(justificatif=ident).exists()
+            or Brouillon.objects.filter(contenu__icontains=ident).exists()
+            or HistoriqueCompteRendu.objects.filter(changements__icontains=ident).exists())
+
+
 class Command(BaseCommand):
     help = "Efface les photos qu'aucun brouillon, historique ni justificatif ne cite (essai par defaut)."
 
@@ -101,10 +110,9 @@ class Command(BaseCommand):
                           f"Mo : {bilan['octets'] / 1_048_576:.1f}")
 
     def _effacer(self, chemin):
-        # Revu juste avant : un envoi ou un justificatif a pu la citer entre-temps.
-        ident = chemin.stem
-        if chemin.suffix == ".jpg" and (Photo.objects.filter(ident=ident).exists()
-                                        or Presence.objects.filter(justificatif=ident).exists()):
+        # Revu juste avant : un envoi, un brouillon enregistre ou un justificatif
+        # a pu la citer depuis le releve des references (revue P2-3).
+        if chemin.suffix == ".jpg" and encore_citee(chemin.stem):
             return
         try:
             chemin.unlink(missing_ok=True)

@@ -29,6 +29,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import IntegrityError
 from django.http import FileResponse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
@@ -649,7 +650,10 @@ class PhotoEnvoi(APIView):
         except Exception:  # noqa: BLE001 — fichier illisible
             journal.info("photo refusee", exc_info=True)
             return _erreur("image illisible", 400)
-        Photo.objects.get_or_create(owner=request.user.id, ident=sortie["id"])
+        photo, creee = Photo.objects.get_or_create(owner=request.user.id, ident=sortie["id"])
+        if not creee:
+            # Renvoyee : le delai de grace du menage repart d'aujourd'hui (revue P2-3).
+            Photo.objects.filter(pk=photo.pk).update(cree_le=timezone.now())
         if not photos._chemin(sortie["id"]):
             # Un justificatif de meme empreinte a pu etre efface entre l'ecriture et la ligne `Photo`.
             photos.enregistrer(donnees, CACHE)
