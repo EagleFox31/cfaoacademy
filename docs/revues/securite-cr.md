@@ -12,6 +12,7 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 | bandit | 4 HIGH B324 (SHA1 de clés de cache, faux positif), LOW sans impact |
 | pip-audit | Django 5.1.15 (9 avis, branche 5.1 hors support), DRF 3.15.2 (5), Pillow 12.3.0 (40+) → D1 |
 | npm audit | 2 critiques, 4 hautes, 10 modérées → D2 |
+| Après correction (14/12) | pip-audit : aucun avis ; npm audit : 6 modérées, aucune haute. Les deux tournent désormais dans la CI du module (`ci.yml`, jobs `rapports` et `cr-web`, seuil « high » côté npm). |
 
 ## Bloquant
 
