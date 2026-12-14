@@ -227,12 +227,16 @@ class Deconnexion(APIView):
         if settings.DEPLOYMENT_MODE == "integrated":
             corps["redirection"] = settings.OIDC_DECONNEXION
         # Mode local : le cookie signe ne suffit plus apres la deconnexion,
-        # meme recopie ailleurs (sessions du compte fermees cote serveur).
+        # meme recopie ailleurs ; seule la session de cet appareil est fermee
+        # (un cookie ancien, sans sid, ferme toutes celles du compte).
         lu = locale.lire_session(request.COOKIES.get(locale.COOKIE))
         if settings.DEPLOYMENT_MODE == "local" and lu:
             identifiant = identifiant_par_id(lu[0])
             if identifiant and lu[1] == comptes.marque(identifiant):
-                comptes.fermer_sessions(identifiant)
+                if lu[2]:
+                    comptes.fermer_session(lu[2], locale.DUREE_PERSISTANTE)
+                else:
+                    comptes.fermer_sessions(identifiant)
         r = Response(corps)
         r.delete_cookie(locale.COOKIE, path="/", samesite="Lax")
         return r

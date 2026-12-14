@@ -54,6 +54,18 @@ export const confirmationRetirer = (nom, qui) => ({
   action: 'Retirer',
 })
 
+export const confirmationDeconnexion = ({ comptesRendus = [], appels = 0 } = {}) => {
+  const quoi = [
+    comptesRendus.length && `${comptesRendus.length} compte${comptesRendus.length > 1 ? 's' : ''} rendu${comptesRendus.length > 1 ? 's' : ''}`,
+    appels && `${appels} appel${appels > 1 ? 's' : ''}`,
+  ].filter(Boolean).join(' et ')
+  return {
+    titre: 'Se déconnecter sans enregistrer ?',
+    texte: `Des saisies non enregistrées (${quoi}) n'ont pas pu être envoyées : elles seront perdues.`,
+    action: 'Se déconnecter',
+  }
+}
+
 export const confirmationFermerEdition = n => ({
   titre: 'Fermer sans enregistrer ?',
   texte: `Les modifications de la page ${n} seront perdues ; la page du rapport reste inchangée.`,

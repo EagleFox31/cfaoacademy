@@ -17,7 +17,7 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 
 | N° | Où | Classe | Correction décidée | Statut |
 |---|---|---|---|---|
-| B1 | `gateway/nginx.conf:4`, `deploy.sh:7,38,48-49`, `deploy.ps1:53,58` | Pas de TLS : mot de passe et cookie de session (30 j) en clair sur le LAN | Terminaison TLS (passerelle ou proxy), redirection 80, `COOKIE_SECURE=True`, HSTS ; deploy refuse `http://` hors localhost. Proxy TLS existant en prod ? | à trancher (infrastructure) |
+| B1 | `gateway/nginx.conf:4`, `deploy.sh:7,38,48-49`, `deploy.ps1:53,58` | Pas de TLS : mot de passe et cookie de session (30 j) en clair sur le LAN | Terminaison TLS (passerelle ou proxy), redirection 80, `COOKIE_SECURE=True`, HSTS ; deploy refuse `http://` hors localhost. Proxy TLS existant en prod ? | différé (décision du 14/12 : HTTP sur le LAN pour l'instant ; HTTPS à poser par l'exploitant) |
 
 ## Importants
 
@@ -37,8 +37,8 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 | N° | Où | Classe | Correction décidée | Statut |
 |---|---|---|---|---|
 | m1 | `api/core/auth/comptes.py:33`, `management/commands/mot_de_passe.py:20` | Mot de passe min. 4 ; mot de passe en argument de commande | Min. 12 ; `getpass` | corrigé : `LONGUEUR_MIN = 12` ; commande `mot_de_passe --saisir` (getpass + confirmation), sinon tirage de 14 caractères ; test `test_mineurs_securite.py` |
-| m2 | `views.py:225-231`, `core/auth/locale.py:21-49` | Déconnexion sans révocation serveur | Compteur de session en base porté dans la marque | corrigé : compteur `generation` du compte porté dans la marque, incrémenté à la déconnexion (toutes les sessions du compte fermées) ; génération 0 = marque inchangée, aucune session coupée au déploiement ; tests `test_mode_local.py` |
-| m3 | `web/src/utils/brouillonsCompteRendu.js:56,663,764`, `appelQuotidien.js:151` | Données stagiaires dans `localStorage` après déconnexion | Purge à la déconnexion | corrigé en partie : caches redonnés par le service (`.consultation`, `.formateurs`) effacés à la déconnexion ; saisies non envoyées, copies de secours et appel en attente gardés (les effacer perdrait du travail) : à trancher ; test `oubliDeconnexion.test.js` |
+| m2 | `views.py:225-231`, `core/auth/locale.py:21-49` | Déconnexion sans révocation serveur | Compteur de session en base porté dans la marque | corrigé (décision 14/12) : déconnexion = cet appareil seul ; `sid` aléatoire signé dans le cookie, table `sessions_fermees(sid, expire)` gardée jusqu'à l'expiration du cookie puis purgée ; changement de mot de passe = toutes les sessions (marque) ; cookie ancien sans sid : repli sur le compteur `generation` (toutes) ; tests `test_mode_local.py` |
+| m3 | `web/src/utils/brouillonsCompteRendu.js:56,663,764`, `appelQuotidien.js:151` | Données stagiaires dans `localStorage` après déconnexion | Purge à la déconnexion | corrigé (décision 14/12) : la déconnexion efface tout l'appareil, tous comptes (`cfao.comptes-rendus*`, `cfao-appel:*`, mémoire de visite, files d'envoi) ; avant, ce qui attend est envoyé (3 s au plus) et s'il en reste, confirmation « seront perdues » avec annulation (`Nav.jsx`) ; test `oubliDeconnexion.test.js` |
 | m4 | `api/core/auth/comptes.py:139-148` | Verrouillage par identifiant seul : blocage ciblé d'un formateur | Couplé à I1 (limite par IP) | couvert par I1 (connexion limitée à 30/min par IP, `limit_req` nginx) |
 | m5 | `views.py:165-174` | `/apercu/sante` public révèle modèle et LibreOffice | Ne renvoyer que `{"pret": bool}` | corrigé : `/apercu/sante` renvoie `{"pret": bool}` seul ; test `test_mineurs_securite.py` |
 | m6 | `erreurs.py:22,59-63`, `views.py:914-924` | Un formateur peut noyer le journal d'erreurs | Quota par auteur ; purge limitée aux entrées « portail » | corrigé : 30 signalements portail par compte et par heure ; plafond de lignes par origine (le portail n'efface plus les erreurs du service) ; tests `test_journal_erreurs.py` |

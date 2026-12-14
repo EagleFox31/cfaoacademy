@@ -621,17 +621,35 @@ const cleFormateurs = () => `${cle()}.formateurs`
  */
 const cleConsultation = () => `${cle()}.consultation`
 
-// A la deconnexion, tous comptes confondus : ce que le service redonne a la
-// connexion suivante ne reste pas sur un poste partage (comptes rendus
-// d'autres formateurs lus, formateurs de chaque compte rendu). Les saisies
-// pas encore envoyees et les copies mises de cote restent : les effacer
-// perdrait le travail du formateur.
-const CACHES = /\.(consultation|formateurs)$/
+// A la deconnexion (decision du 14/12, revue securite m3) : rien ne reste
+// sur l'appareil, tous comptes confondus (brouillons, copies, caches, appel ;
+// voir `oublierVisite`). Ce qui attendait encore un envoi est abandonne :
+// `saisiesEnAttente` permet d'avertir avant.
 surOubli(() => {
-  const cles = []
-  for (let i = 0; i < localStorage.length; i += 1) cles.push(localStorage.key(i))
-  cles.filter(k => k?.startsWith(`${CLE_ANCIENNE}.`) && CACHES.test(k)).forEach(k => localStorage.removeItem(k))
+  enFile.clear()
+  nonEnvoyes.clear()
 })
+
+/** Les saisies pas encore prises par le service : comptes rendus et appels gardes ici. */
+export function saisiesEnAttente() {
+  const ids = new Set([...nonEnvoyes, ...enFile.keys()])
+  let appels = 0
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      if (localStorage.key(i)?.startsWith('cfao-appel:')) appels += 1
+    }
+  } catch { /* stockage indisponible : rien n'y attend */ }
+  return { comptesRendus: [...ids], appels }
+}
+
+/** Tente d'envoyer tout ce qui attend, `delai` ms au plus. */
+export async function envoyerCeQuiAttend(delai = 3000) {
+  const { comptesRendus } = saisiesEnAttente()
+  await Promise.race([
+    Promise.allSettled(comptesRendus.map(viderEnvoi)),
+    new Promise(fin => setTimeout(fin, delai)),
+  ])
+}
 
 function lireConsultation() {
   try {

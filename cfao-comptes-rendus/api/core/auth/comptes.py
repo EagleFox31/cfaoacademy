@@ -76,6 +76,10 @@ def _base():
                         # Un autre processus vient de l'ajouter : le verrou ne vaut que pour celui-ci.
                         if colonne not in {c[1] for c in cx.execute("PRAGMA table_info(comptes)")}:
                             raise
+                # Sessions fermees une a une (deconnexion d'un appareil),
+                # gardees jusqu'a l'expiration de leur cookie.
+                cx.execute("CREATE TABLE IF NOT EXISTS sessions_fermees ("
+                           " sid TEXT PRIMARY KEY, expire REAL NOT NULL)")
                 cx.execute("CREATE TABLE IF NOT EXISTS traces ("
                            " le TEXT NOT NULL, auteur TEXT NOT NULL, action TEXT NOT NULL, cible TEXT NOT NULL)")
                 cx.commit()
@@ -177,7 +181,7 @@ def changer_mot_de_passe(identifiant, mot_de_passe, auteur=None):
 def marque(identifiant):
     """Une courte trace du mot de passe du moment, portee par le cookie de session.
 
-    Elle change avec le mot de passe et a chaque deconnexion (`generation`) ;
+    Elle change avec le mot de passe (et avec `generation`, voir `fermer_sessions`) ;
     elle ne permet pas de retrouver le mot de passe (condensat de
     l'empreinte, elle-meme salee).
     """
@@ -190,8 +194,27 @@ def marque(identifiant):
     return hashlib.sha256(source.encode()).hexdigest()[:16]
 
 
+def fermer_session(sid, duree):
+    """Ferme une seule session (un appareil) : son cookie est refuse jusqu'a
+    son expiration (`duree` secondes au plus), puis l'entree disparait."""
+    import time
+    maintenant = time.time()
+    with _transaction() as cx:
+        cx.execute("DELETE FROM sessions_fermees WHERE expire < ?", (maintenant,))
+        cx.execute("INSERT OR REPLACE INTO sessions_fermees (sid, expire) VALUES (?, ?)",
+                   (sid, maintenant + duree))
+
+
+def session_fermee(sid):
+    """Vrai si la session `sid` a ete fermee par une deconnexion."""
+    with closing(_base()) as cx:
+        return cx.execute("SELECT 1 FROM sessions_fermees WHERE sid = ?", (sid,)).fetchone() is not None
+
+
 def fermer_sessions(identifiant):
-    """Change la marque du compte : toutes ses sessions ouvertes sont refusees."""
+    """Change la marque du compte : toutes ses sessions ouvertes sont refusees.
+
+    Repli pour les cookies d'avant l'identifiant de session (sans `sid`)."""
     with _transaction() as cx:
         cx.execute("UPDATE comptes SET generation = generation + 1 WHERE identifiant = ?",
                    ((identifiant or "").strip().lower(),))

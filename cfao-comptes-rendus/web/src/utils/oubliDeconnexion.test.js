@@ -22,14 +22,32 @@ describe('deconnexion (revue securite m3)', () => {
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 503, json: async () => ({}) }))
   })
 
-  it('efface les caches redonnes par le service, garde les saisies et les copies', async () => {
+  it("efface tout ce que le portail garde sur l'appareil, tous comptes confondus", async () => {
     await import('./brouillonsCompteRendu')
     const { oublierVisite } = await import('./memoireVisite')
-    const garder = ['cfao.comptes-rendus.f-demo', 'cfao.comptes-rendus.f-demo.copies', 'cfao-appel:12:2026-01-05']
-    const effacer = ['cfao.comptes-rendus.f-demo.consultation', 'cfao.comptes-rendus.f-autre.formateurs']
+    const effacer = ['cfao.comptes-rendus.f-demo', 'cfao.comptes-rendus.f-demo.copies', 'cfao-appel:12:2026-01-05',
+      'cfao.comptes-rendus.f-demo.consultation', 'cfao.comptes-rendus.f-autre.formateurs', 'cfao.comptes-rendus']
+    const garder = ['autre-application']
     for (const k of [...garder, ...effacer]) localStorage.setItem(k, '{}')
     oublierVisite()
-    expect(garder.filter(k => localStorage.getItem(k) === null)).toEqual([])
     expect(effacer.filter(k => localStorage.getItem(k) !== null)).toEqual([])
+    expect(garder.filter(k => localStorage.getItem(k) === null)).toEqual([])
+  })
+
+  it("compte les appels en attente, puis plus rien apres l'oubli", async () => {
+    const { saisiesEnAttente } = await import('./brouillonsCompteRendu')
+    const { oublierVisite } = await import('./memoireVisite')
+    localStorage.setItem('cfao-appel:12:2026-01-05', '{"s1":"absent"}')
+    localStorage.setItem('cfao-appel:12:2026-01-06', '{"s1":"present"}')
+    expect(saisiesEnAttente()).toEqual({ comptesRendus: [], appels: 2 })
+    oublierVisite()
+    expect(saisiesEnAttente()).toEqual({ comptesRendus: [], appels: 0 })
+  })
+
+  it("annonce ce qui sera perdu", async () => {
+    const { confirmationDeconnexion } = await import('./textesConfirmation')
+    const t = confirmationDeconnexion({ comptesRendus: ['a', 'b'], appels: 1 })
+    expect(t.texte).toContain('2 comptes rendus et 1 appel')
+    expect(t.texte).toContain('seront perdues')
   })
 })

@@ -39,7 +39,11 @@ const oublis = new Set()
 /** `oublier` sera appele a la deconnexion, avec le reste de la memoire de la visite. */
 export function surOubli(oublier) { oublis.add(oublier) }
 
-/** Efface la memoire de la visite, tous comptes confondus (deconnexion). */
+// Ce que le portail garde sur l'appareil (brouillons, copies, caches, appels
+// en attente) : la deconnexion l'efface aussi, poste partage oblige.
+const PREFIXES_APPAREIL = ['cfao.comptes-rendus', 'cfao-appel:']
+
+/** Efface la memoire de la visite et celle de l'appareil, tous comptes confondus (deconnexion). */
 export function oublierVisite() {
   oublis.forEach(oublier => {
     try { oublier() } catch { /* une memoire qui resiste n'empeche pas les autres */ }
@@ -48,5 +52,10 @@ export function oublierVisite() {
     const cles = []
     for (let i = 0; i < sessionStorage.length; i += 1) cles.push(sessionStorage.key(i))
     cles.filter(k => k?.startsWith(PREFIXE)).forEach(k => sessionStorage.removeItem(k))
+  } catch { /* stockage indisponible : rien a effacer */ }
+  try {
+    const cles = []
+    for (let i = 0; i < localStorage.length; i += 1) cles.push(localStorage.key(i))
+    cles.filter(k => PREFIXES_APPAREIL.some(p => k?.startsWith(p))).forEach(k => localStorage.removeItem(k))
   } catch { /* stockage indisponible : rien a effacer */ }
 }

@@ -147,3 +147,42 @@ def test_une_base_sans_generation_garde_ses_sessions(local):
     empreinte = cx.execute("SELECT empreinte FROM comptes").fetchone()[0]
     cx.close()
     assert comptes.marque("formateur.demo") == hashlib.sha256(empreinte.encode()).hexdigest()[:16]
+
+
+def test_la_deconnexion_ne_ferme_que_cet_appareil(local, anonyme):
+    """Decision du 14/12 (m2) : l'autre appareil reste connecte."""
+    from rest_framework.test import APIClient
+    autre = APIClient()
+    connecter(anonyme, "secret1-assez-long")
+    connecter(autre, "secret1-assez-long")
+    anonyme.post("/cr-donnees/deconnexion")
+    assert autre.get("/cr-donnees/session").json()["id"] == "f-demo"
+
+
+def test_un_cookie_sans_sid_ferme_toutes_les_sessions(local, anonyme):
+    """Cookies d'avant le sid : la deconnexion garde l'ancien comportement."""
+    from django.core import signing
+    from rest_framework.test import APIClient
+    autre = APIClient()
+    connecter(autre, "secret1-assez-long")
+    ancien = signing.TimestampSigner(salt="cr-session-navigateur").sign(
+        f"f-demo|{comptes.marque('formateur.demo')}")
+    anonyme.cookies[locale.COOKIE] = f"n:{ancien}"
+    assert anonyme.get("/cr-donnees/session").json()["id"] == "f-demo"
+    anonyme.post("/cr-donnees/deconnexion")
+    assert autre.get("/cr-donnees/session").status_code in (401, 403)
+
+
+def test_les_sessions_fermees_expirees_sont_oubliees(local, monkeypatch):
+    import time
+    comptes.fermer_session("a" * 32, 10)
+    assert comptes.session_fermee("a" * 32)
+    reel = time.time
+    monkeypatch.setattr(time, "time", lambda: reel() + 60)
+    comptes.fermer_session("b" * 32, 10)
+    assert not comptes.session_fermee("a" * 32) and comptes.session_fermee("b" * 32)
+
+
+def test_le_sid_est_lu_et_distinct_a_chaque_connexion():
+    un, deux = (locale.lire_session(locale.signer_session("f-demo", False, "m" * 16)[0]) for _ in range(2))
+    assert un[:2] == ("f-demo", "m" * 16) and len(un[2]) == 32 and un[2] != deux[2]
