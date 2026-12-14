@@ -25,6 +25,11 @@ class Rendu(_ParCompte):
     scope = "rendu"
 
 
+class Photo(_ParCompte):
+    """Photo envoyee pour l'apercu : chaque decodage occupe le processeur (revue P2-2)."""
+    scope = "photo"
+
+
 class ConnexionParIP(SimpleRateThrottle):
     scope = "connexion"
 

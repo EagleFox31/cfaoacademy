@@ -185,7 +185,8 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.exceptions.erreur_en_francais",
     # Limites de debit (comptes_rendus/limites.py) : par compte pour les
     # rendus, par IP pour la connexion.
-    "DEFAULT_THROTTLE_RATES": {"apercu": "120/min", "rendu": "12/min", "connexion": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {"apercu": "120/min", "rendu": "12/min", "photo": "120/min",
+                               "connexion": "30/min"},
     # Une passerelle nginx devant l'API : l'IP du client est la derniere
     # entree de X-Forwarded-For (celle qu'ajoute nginx, non falsifiable).
     "NUM_PROXIES": 1,

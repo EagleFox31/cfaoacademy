@@ -35,7 +35,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .limites import Apercu, ConnexionParIP, Rendu
+from .limites import Apercu, ConnexionParIP, Photo as LimitePhoto, Rendu
 
 import photos
 from core.auth import comptes, locale
@@ -630,6 +630,8 @@ class HistoriqueAdmin(APIView):
 # ── Photos ─────────────────────────────────────────────────────────────
 
 class PhotoEnvoi(APIView):
+    throttle_classes = [LimitePhoto]
+
     def post(self, request):
         """Recoit une photo, la reduit et renvoie son identifiant.
 
@@ -642,6 +644,8 @@ class PhotoEnvoi(APIView):
         _autoriser(request, PHOTO, "_new", "create")
         try:
             sortie = photos.enregistrer(donnees, CACHE)
+        except photos.Occupe:
+            return _erreur("service occupé, réessayez", 503)
         except Exception:  # noqa: BLE001 — fichier illisible
             journal.info("photo refusee", exc_info=True)
             return _erreur("image illisible", 400)

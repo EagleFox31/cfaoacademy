@@ -17,14 +17,16 @@ delimitent le cadre reserve aux images. On les retire et on pose les
 photos dans ce cadre selon la disposition choisie par le formateur,
 chacune rognee pour remplir sa case sans se deformer.
 """
+import contextlib
 import hashlib
 import html
 import io
 import os
 import re
+import threading
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, JpegImagePlugin
 
 import mise_en_page
 
@@ -33,10 +35,27 @@ import mise_en_page
 COTE_MAX = 1600
 QUALITE = 85
 # Formats acceptes a la reception (le JPEG couvre aussi le MPO de certains
-# telephones) et definition maximale : 120 Mpx, au-dessus du mode 108 Mpx
-# des telephones.
+# telephones) et definition maximale. Le JPEG se decode deja reduit
+# (`draft`) : 120 Mpx, au-dessus du mode 108 Mpx des telephones. Les autres
+# formats se decodent en entier (4 octets par pixel, plus la conversion) :
+# 40 Mpx, bien au-dela d'une capture d'ecran ou d'une image du web, sans
+# qu'une petite image piegee occupe le gigaoctet du service (revue P2-2).
 FORMATS = ('JPEG', 'PNG', 'WEBP', 'GIF', 'BMP', 'TIFF')
 PIXELS_MAX = 120_000_000
+PIXELS_MAX_AUTRES = 40_000_000
+# Decodages simultanes : le service traite 8 requetes a la fois. Deux
+# images au plus en cours de decodage, dont une seule « lourde » (decodee
+# en entier : JPEG progressif ou autre format, au-dela de 10 Mpx), qui peut
+# occuper pres de 400 Mo ; une photo ordinaire, moins de 100 Mo (mesures
+# du 14/12, plafond memoire du service : 1 Go).
+DECODAGES = threading.BoundedSemaphore(2)
+LOURDS = threading.BoundedSemaphore(1)
+PIXELS_LOURD = 10_000_000
+ATTENTE_DECODAGE = 60
+
+
+class Occupe(Exception):
+    """Trop de photos en cours de traitement : a renvoyer plus tard."""
 
 # L'espace entre deux photos, celui que le modele laisse entre ses deux
 # emplacements de la diapositive 9.
@@ -81,11 +100,14 @@ def enregistrer(donnees, cache):
     peuvent declarer une image de plusieurs giga-octets.
     """
     image = Image.open(io.BytesIO(donnees), formats=FORMATS)
-    if image.width * image.height > PIXELS_MAX:
+    jpeg = isinstance(image, JpegImagePlugin.JpegImageFile)  # MPO compris
+    plafond = PIXELS_MAX if jpeg else PIXELS_MAX_AUTRES
+    if image.width * image.height > plafond:
         raise ValueError('image trop grande')
-    image = ImageOps.exif_transpose(image)
-    image = image.convert('RGB')
-    image.thumbnail((COTE_MAX, COTE_MAX))
+    lourd = ((not jpeg or image.info.get('progressive'))
+             and image.width * image.height > PIXELS_LOURD)
+    with _tour(DECODAGES), _tour(LOURDS if lourd else None):
+        image = _reduire(image, jpeg)
     tampon = io.BytesIO()
     image.save(tampon, 'JPEG', quality=QUALITE, optimize=True)
     brut = tampon.getvalue()
@@ -98,6 +120,39 @@ def enregistrer(donnees, cache):
         provisoire.write_bytes(brut)
         os.replace(provisoire, chemin)
     return {'id': ident, 'largeur': image.width, 'hauteur': image.height}
+
+
+@contextlib.contextmanager
+def _tour(file):
+    """Attend une place dans `file` (aucune attente sans file), ou leve `Occupe`."""
+    if file is None:
+        yield
+        return
+    if not file.acquire(timeout=ATTENTE_DECODAGE):
+        raise Occupe()
+    try:
+        yield
+    finally:
+        file.release()
+
+
+def _reduire(image, jpeg):
+    """L'image decodee, dans COTE_MAX, tournee selon l'EXIF, en RGB.
+
+    Chaque etape travaille sur la plus petite image possible : decodage
+    deja reduit pour le JPEG, reduction avant la rotation et la conversion.
+    """
+    if jpeg:
+        # Decodage a l'echelle 1/2, 1/4 ou 1/8, jamais sous COTE_MAX.
+        image.draft('RGB', (COTE_MAX, COTE_MAX))
+    # Une image a palette se convertit d'abord : sa reduction serait sinon
+    # faite au plus proche voisin.
+    if image.mode in ('P', '1'):
+        image = image.convert('RGB')
+    # Le cadre est carre : reduire avant de tourner donne la meme taille.
+    image.thumbnail((COTE_MAX, COTE_MAX))
+    image = ImageOps.exif_transpose(image)
+    return image.convert('RGB')
 
 
 def _present(chemin):
