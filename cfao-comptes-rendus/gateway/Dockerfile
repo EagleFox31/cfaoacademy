@@ -4,7 +4,7 @@
 
 FROM node:20-alpine AS web
 WORKDIR /web
-COPY web/package.json web/package-lock.json ./
+COPY web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
 # Préfixe de service, le même que la route de cfao-edge (nginx.conf le suppose).
