@@ -875,14 +875,14 @@ def rendre(classeurs_bruts, soffice, profil, cache, legendes=None):
         return (tuple((legendes or {}).get(cle, ())) + (None,) * 4)[:4]
 
     def signe(brut):
-        return hashlib.sha1(brut).hexdigest()[:16]
+        return hashlib.sha1(brut, usedforsecurity=False).hexdigest()[:16]
 
     images, a_faire, cadres, references = {}, {}, {}, {}
     for cle, brut in classeurs_bruts.items():
         # Le meme classeur peut tenir dans deux cadres de proportions
         # differentes : l'image en depend aussi.
         _, _, ratio, reference = legende(cle)
-        empreinte = hashlib.sha1(brut + f'|v{VERSION_IMAGES}|{ratio}'.encode()).hexdigest()[:16]
+        empreinte = hashlib.sha1(brut + f'|v{VERSION_IMAGES}|{ratio}'.encode(), usedforsecurity=False).hexdigest()[:16]
         chemin = dossier / f'{empreinte}.png'
         if chemin.exists():
             images[cle] = chemin.read_bytes()

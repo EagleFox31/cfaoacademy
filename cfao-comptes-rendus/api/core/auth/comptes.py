@@ -30,7 +30,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 
 ECHECS_MAX, ATTENTE = 5, 60
-LONGUEUR_MIN = 4
+LONGUEUR_MIN = 12  # ASVS 2.1.1 ; les mots de passe tires en font 14
 _N, _R, _P = 32768, 8, 1
 # Une empreinte de reference : un identifiant inconnu coute le meme calcul
 # qu'un mauvais mot de passe, sa reponse ne le trahit pas.

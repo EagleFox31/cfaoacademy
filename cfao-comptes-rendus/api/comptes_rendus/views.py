@@ -35,6 +35,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .limites import Apercu, ConnexionParIP, Rendu
+
 import photos
 from core.auth import comptes, locale
 from core.auth.identity import profils_locaux, profil_local
@@ -167,11 +169,8 @@ class Sante(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({
-            "pret": Path(MODELE).exists() and Path(SOFFICE).exists(),
-            "modele": Path(MODELE).name,
-            "libreoffice": Path(SOFFICE).exists(),
-        })
+        # Route publique : l'etat seul, ni modele ni chemins (revue securite, m5).
+        return Response({"pret": Path(MODELE).exists() and Path(SOFFICE).exists()})
 
 
 # ── Connexion ──────────────────────────────────────────────────────────
@@ -183,6 +182,7 @@ class Sante(APIView):
 class Connexion(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ConnexionParIP]
 
     def post(self, request):
         if settings.DEPLOYMENT_MODE == "integrated":
@@ -658,6 +658,8 @@ class PhotoServie(APIView):
 # ── Rendu ──────────────────────────────────────────────────────────────
 
 class Page(APIView):
+    throttle_classes = [Apercu]
+
     def post(self, request):
         """L'image d'une diapositive, pour le mode apercu.
 
@@ -686,6 +688,8 @@ def _fichier(chemin, nom):
 
 
 class Document(APIView):
+    throttle_classes = [Rendu]
+
     def post(self, request):
         """Le rapport complet, une fois la relecture terminee."""
         _autoriser(request, RENDU, "service", "render")
@@ -745,6 +749,8 @@ def _format(corps):
 
 
 class RapportComplet(APIView):
+    throttle_classes = [Rendu]
+
     def post(self, request):
         """Le rapport termine : chaque page avec ses propres valeurs."""
         _autoriser(request, RENDU, "service", "render")
@@ -762,7 +768,19 @@ class RapportComplet(APIView):
         return _fichier(chemin, f"rapport{Path(chemin).suffix}")
 
 
+def _lancer(request, format_, fonction, donnees):
+    """Inscrit la tache et lance la production ; 429 si la file est pleine."""
+    try:
+        tache = taches.creer(request.user.id, format_)
+    except taches.FileEncombree as e:
+        return _erreur(str(e), 429)
+    taches.lancer_en_fond(taches.produire, tache.id, fonction, donnees, tache.format)
+    return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+
+
 class RapportLancer(APIView):
+    throttle_classes = [Rendu]
+
     def post(self, request):
         """Lance la production du rapport ; renvoie l'identifiant a suivre."""
         _autoriser(request, RENDU, "service", "render")
@@ -776,9 +794,7 @@ class RapportLancer(APIView):
             return _erreur("aucune page", 400)
         if "classeur" in corps:
             return self._avec_classeur(request, corps, pages)
-        tache = taches.creer(request.user.id, _format(corps))
-        taches.lancer_en_fond(taches.produire, tache.id, rapport, pages, tache.format)
-        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+        return _lancer(request, _format(corps), rapport, pages)
 
     def _avec_classeur(self, request, corps, pages):
         """Le rapport et la fiche d'evaluation Excel, ensemble dans un .zip
@@ -809,9 +825,7 @@ class RapportLancer(APIView):
         def produire(pages_, _format_):
             return rapport_et_classeur(pages_, nom, contenu, nom_classeur)
 
-        tache = taches.creer(request.user.id, "zip")
-        taches.lancer_en_fond(taches.produire, tache.id, produire, pages, tache.format)
-        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+        return _lancer(request, "zip", produire, pages)
 
     def _fiches(self, request, corps):
         """Les fiches individuelles, une par stagiaire, dans un .zip (D9)."""
@@ -827,9 +841,7 @@ class RapportLancer(APIView):
         lots = [l for l in lots if l["pages"]]
         if not lots:
             return _erreur("aucune fiche", 400)
-        tache = taches.creer(request.user.id, "zip")
-        taches.lancer_en_fond(taches.produire, tache.id, _en_lot, lots, tache.format)
-        return Response({"id": tache.id}, status=status.HTTP_202_ACCEPTED)
+        return _lancer(request, "zip", _en_lot, lots)
 
 
 def _en_lot(lots, _format_):

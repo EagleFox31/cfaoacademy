@@ -706,7 +706,7 @@ def empreinte(diapo, valeurs, imposes=None):
     brut = json.dumps({'d': diapo, 'v': valeurs, 'm': VERSION_RENDU, 'i': imposes or {},
                        'p': etat_des_photos(valeurs)},
                       sort_keys=True, ensure_ascii=False)
-    return hashlib.sha1(brut.encode('utf-8')).hexdigest()[:16]
+    return hashlib.sha1(brut.encode('utf-8'), usedforsecurity=False).hexdigest()[:16]
 
 
 GARDE_APERCUS = 7 * 24 * 3600

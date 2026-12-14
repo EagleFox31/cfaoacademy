@@ -89,7 +89,7 @@ def enregistrer(donnees, cache):
     tampon = io.BytesIO()
     image.save(tampon, 'JPEG', quality=QUALITE, optimize=True)
     brut = tampon.getvalue()
-    ident = hashlib.sha1(brut).hexdigest()[:16]
+    ident = hashlib.sha1(brut, usedforsecurity=False).hexdigest()[:16]
     chemin = dossier(cache) / f'{ident}.jpg'
     # Une ecriture interrompue laissait un fichier vide que le meme envoi,
     # meme identifiant, ne reparait jamais : il est recrit, et d'un bloc.

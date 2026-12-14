@@ -25,22 +25,22 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 |---|---|---|---|---|
 | D1 | `api/requirements.txt` | Dépendances Python vulnérables | Django `>=5.2.17,<5.3` (LTS), DRF `>=3.18.3,<3.19`, Pillow `>=13,<14` ; suite pytest complète | corrigé (833 tests verts) |
 | D2 | `web/package.json` | Dépendances front vulnérables | react-router-dom `^7.18.3`, vite `^6.4.6`, vitest `^4.1.12`, plugin-react `^4.7.0`, override `unzipper` 0.12.5 ; vitest + build | corrigé (0 haute/critique, 759 tests, build ; `.npmrc` legacy-peer-deps : boucle npm 10 sur les peers de vitest 4) |
-| I1 | `api/config/settings/base.py:175-186`, `gateway/nginx.conf` | Aucune limitation de débit (rendu LibreOffice, connexion) | `limit_req` nginx par IP sur `/connexion` et `/apercu/` ; `ScopedRateThrottle` DRF sur le rendu | à corriger |
+| I1 | `api/config/settings/base.py:175-186`, `gateway/nginx.conf` | Aucune limitation de débit (rendu LibreOffice, connexion) | `limit_req` nginx par IP sur `/connexion` et `/apercu/` ; `ScopedRateThrottle` DRF sur le rendu | corrigé : `comptes_rendus/limites.py` (par compte : aperçu 120/min, rendu 12/min ; connexion 30/min par IP, `NUM_PROXIES=1`), `limit_req` nginx sur la connexion ; test `test_limites_debit.py` |
 | I2 | `api/rendu/classeurs.py:107,111,122,127` | Clés `@classeurs` du client injectées dans une regex (ReDoS) et dans le XML | `re.fullmatch(r'[A-Z]{1,3}[0-9]{1,5}')` à l'entrée + `re.escape` ; test | corrigé (tests) |
 | I3 | `api/rendu/photos.py:73-75` | Bombe de décompression d'image, formats libres | `formats=["JPEG","PNG","WEBP"]`, refus > 40 Mpx avant `load()` ; test | corrigé (tests) |
 | I4 | `api/comptes_rendus/views.py:697-700,712-715,727,745,794`, `api/rendu/modele.py:62,65` | `nbJours`, `nbParticipants`, nombre de pages non bornés | Bornes entières (jours max, 60 participants, pages par requête/lot) ; 400 sinon ; tests | corrigé (tests) |
-| I5 | `api/comptes_rendus/taches.py:24-34` | File de tâches de rapport non bornée | Max 2 tâches en cours par utilisateur, M au total, 429 au-delà ; test | à corriger |
+| I5 | `api/comptes_rendus/taches.py:24-34` | File de tâches de rapport non bornée | Max 2 tâches en cours par utilisateur, M au total, 429 au-delà ; test | corrigé : `taches.creer` (2 en cours par compte, 10 en tout, 429 via `views._lancer`) ; test `test_file_bornee.py` |
 | I6 | `api/rendu/photos.py:60-86`, `views.py:444`, `stockage.py:124-138` | Photos et justificatifs conservés sans limite, même après suppression du brouillon | Suppression des orphelins à la suppression du brouillon ; durée de conservation à fixer (DECISIONS.md) | à trancher (durée) |
 
 ## Mineurs
 
 | N° | Où | Classe | Correction décidée | Statut |
 |---|---|---|---|---|
-| m1 | `api/core/auth/comptes.py:33`, `management/commands/mot_de_passe.py:20` | Mot de passe min. 4 ; mot de passe en argument de commande | Min. 12 ; `getpass` | à corriger |
+| m1 | `api/core/auth/comptes.py:33`, `management/commands/mot_de_passe.py:20` | Mot de passe min. 4 ; mot de passe en argument de commande | Min. 12 ; `getpass` | corrigé : `LONGUEUR_MIN = 12` ; commande `mot_de_passe --saisir` (getpass + confirmation), sinon tirage de 14 caractères ; test `test_mineurs_securite.py` |
 | m2 | `views.py:225-231`, `core/auth/locale.py:21-49` | Déconnexion sans révocation serveur | Compteur de session en base porté dans la marque | à corriger |
 | m3 | `web/src/utils/brouillonsCompteRendu.js:56,663,764`, `appelQuotidien.js:151` | Données stagiaires dans `localStorage` après déconnexion | Purge à la déconnexion | à corriger |
 | m4 | `api/core/auth/comptes.py:139-148` | Verrouillage par identifiant seul : blocage ciblé d'un formateur | Couplé à I1 (limite par IP) | à corriger |
-| m5 | `views.py:165-174` | `/apercu/sante` public révèle modèle et LibreOffice | Ne renvoyer que `{"pret": bool}` | à corriger |
+| m5 | `views.py:165-174` | `/apercu/sante` public révèle modèle et LibreOffice | Ne renvoyer que `{"pret": bool}` | corrigé : `/apercu/sante` renvoie `{"pret": bool}` seul ; test `test_mineurs_securite.py` |
 | m6 | `erreurs.py:22,59-63`, `views.py:914-924` | Un formateur peut noyer le journal d'erreurs | Quota par auteur ; purge limitée aux entrées « portail » | à corriger |
 | m7 | `stockage.py:106-108` | `ecrivain` fourni par le client | Lié à l'utilisateur authentifié | à corriger |
 | m8 | `import_referentiel.py:190-192` | openpyxl sans defusedxml ni garde zip (admin seul) | `defusedxml` + somme des tailles décompressées | à corriger |

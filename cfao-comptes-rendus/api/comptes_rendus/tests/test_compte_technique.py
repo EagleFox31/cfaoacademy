@@ -34,9 +34,9 @@ def test_le_compte_technique_est_cree_superadmin(local):
 
 def test_un_mot_de_passe_change_survit_au_deploiement(local):
     call_command("compte_technique")
-    comptes.changer_mot_de_passe(IDENTIFIANT, "nouveau1")
+    comptes.changer_mot_de_passe(IDENTIFIANT, "nouveau1-assez-long")
     call_command("compte_technique")
-    assert comptes.verifier(IDENTIFIANT, "nouveau1")
+    assert comptes.verifier(IDENTIFIANT, "nouveau1-assez-long")
     profils = json.loads((local / "profils.json").read_text())
     assert [p["identifiant"] for p in profils].count(IDENTIFIANT) == 1
 

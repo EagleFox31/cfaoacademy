@@ -6,6 +6,7 @@ requete restee aussi longtemps muette. La production se lance, le portail
 suit son etat par des requetes courtes, puis telecharge le fichier.
 """
 import logging
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -34,11 +35,31 @@ def lancer_en_fond(fonction, *args):
     _FILS.submit(executer)
 
 
+# La file d'attente est bornee : sans plafond, un seul compte pourrait
+# empiler des centaines de rendus et bloquer tous les autres formateurs.
+PAR_UTILISATEUR = 2
+EN_COURS_MAX = 10
+_VERROU = threading.Lock()
+
+
+class FileEncombree(Exception):
+    """Trop de rapports deja en cours : la demande est refusee (429)."""
+
+
 def creer(owner, format_):
-    """Une nouvelle tache en cours ; les taches de plus d'une heure sont oubliees."""
-    TacheRapport.objects.filter(debut__lt=time.time() - DUREE_TACHE).delete()
-    return TacheRapport.objects.create(id=uuid.uuid4().hex, owner=owner, format=format_,
-                                       etat="en_cours", debut=time.time())
+    """Une nouvelle tache en cours ; les taches de plus d'une heure sont oubliees.
+    Refuse (`FileEncombree`) au-dela de `PAR_UTILISATEUR` taches en cours pour
+    ce compte ou de `EN_COURS_MAX` en tout."""
+    with _VERROU:
+        limite = time.time() - DUREE_TACHE
+        TacheRapport.objects.filter(debut__lt=limite).delete()
+        en_cours = TacheRapport.objects.filter(etat="en_cours", debut__gte=limite)
+        if en_cours.filter(owner=owner).count() >= PAR_UTILISATEUR:
+            raise FileEncombree("deux rapports sont déjà en cours : attendez qu'ils soient prêts")
+        if en_cours.count() >= EN_COURS_MAX:
+            raise FileEncombree("trop de rapports en cours, réessayez dans quelques minutes")
+        return TacheRapport.objects.create(id=uuid.uuid4().hex, owner=owner, format=format_,
+                                           etat="en_cours", debut=time.time())
 
 
 def produire(ident, rapport, pages, format_):

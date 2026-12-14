@@ -1,10 +1,12 @@
 """Cree ou remplace le mot de passe d'un compte du mode local.
 
-    python manage.py mot_de_passe <identifiant> [mot de passe]
+    python manage.py mot_de_passe <identifiant> [--saisir]
 
-Sans mot de passe, en genere un et l'affiche une seule fois.
+Par defaut, en tire un et l'affiche une seule fois. `--saisir` le demande
+au clavier, sans echo : jamais en argument, qui resterait dans
+l'historique du shell et la liste des processus.
 """
-import secrets
+import getpass
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -17,15 +19,24 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("identifiant")
-        parser.add_argument("mot_de_passe", nargs="?")
+        parser.add_argument("--saisir", action="store_true",
+                            help="saisir le mot de passe au clavier (masque)")
 
-    def handle(self, identifiant, mot_de_passe=None, **options):
+    def handle(self, identifiant, saisir=False, **options):
         identifiant = identifiant.strip().lower()
         if not profil_connu(identifiant):
             raise CommandError(f"aucun profil local pour {identifiant}")
-        mot_de_passe = mot_de_passe or secrets.token_urlsafe(9)
+        if saisir:
+            mot_de_passe = getpass.getpass("mot de passe : ")
+            if getpass.getpass("confirmation : ") != mot_de_passe:
+                raise CommandError("les deux saisies different")
+        else:
+            mot_de_passe = comptes.tirer_mot_de_passe()
         try:
             comptes.changer_mot_de_passe(identifiant, mot_de_passe, auteur="commande")
         except ValueError as e:
             raise CommandError(str(e)) from e
-        self.stdout.write(f"nouveau mot de passe de {identifiant} : {mot_de_passe}")
+        if saisir:
+            self.stdout.write(f"mot de passe de {identifiant} enregistre")
+        else:
+            self.stdout.write(f"nouveau mot de passe de {identifiant} : {mot_de_passe}")

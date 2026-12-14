@@ -183,4 +183,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "core.exceptions.erreur_en_francais",
+    # Limites de debit (comptes_rendus/limites.py) : par compte pour les
+    # rendus, par IP pour la connexion.
+    "DEFAULT_THROTTLE_RATES": {"apercu": "120/min", "rendu": "12/min", "connexion": "30/min"},
+    # Une passerelle nginx devant l'API : l'IP du client est la derniere
+    # entree de X-Forwarded-For (celle qu'ajoute nginx, non falsifiable).
+    "NUM_PROXIES": 1,
 }

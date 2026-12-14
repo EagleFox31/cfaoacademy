@@ -9,6 +9,9 @@ def erreur_en_francais(exc, context):
         return None
     if isinstance(exc, exceptions.NotAuthenticated):
         message = "connexion requise"
+    elif isinstance(exc, exceptions.Throttled):
+        attente = f" dans {int(exc.wait) + 1} s" if exc.wait else ""
+        message = f"trop de demandes, réessayez{attente}"
     elif isinstance(exc, exceptions.APIException) and isinstance(exc.detail, str):
         message = str(exc.detail)
     else:
