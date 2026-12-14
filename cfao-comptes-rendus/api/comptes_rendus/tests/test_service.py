@@ -277,3 +277,12 @@ def test_bilan_avec_photo_reste_en_deux_colonnes(tmp_path, monkeypatch):
     with zipfile.ZipFile(cible) as z:
         xml = z.read('ppt/slides/slide20.xml').decode('utf-8')
     assert 'Fond sans photo' not in xml and 'rIdPhoto1' in xml
+
+
+def test_le_rapport_complet_libere_aussi_le_bilan_sans_photo(tmp_path):
+    """Le rapport copie ses pages : la copie du bilan perd aussi son cadre vide."""
+    rempli = tmp_path / 'r.pptx'
+    copies = service._pages_remplies([{'diapo': 20, 'valeurs': {}}], rempli)
+    with zipfile.ZipFile(rempli) as z:
+        xml = z.read(f'ppt/slides/slide{copies[0]}.xml').decode('utf-8')
+    assert 'Emplacement photo' not in xml and 'Fond sans photo' in xml

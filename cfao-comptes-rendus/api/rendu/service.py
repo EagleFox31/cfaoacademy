@@ -897,6 +897,8 @@ def _pages_remplies(pages, rempli, numeros=None):
         poses = (valeurs.get('@photos') or {}).get(str(numero))
         if poses:
             poser_photos(contenus, nom, poses)
+        if numero in DIAPOS['bilan']:
+            photos.liberer(contenus, nom)
         xml = mise_en_page.ajuster(contenus[nom].decode('utf-8'), imposes)
         imprime = numeros[rang] if numeros else rang + 1
         contenus[nom] = mise_en_page.numeroter(xml, imprime).encode('utf-8')
