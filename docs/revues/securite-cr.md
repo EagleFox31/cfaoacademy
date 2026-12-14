@@ -30,7 +30,7 @@ Statuts : `à corriger`, `corrigé`, `différé (raison)`, `rejeté (raison)`, `
 | I3 | `api/rendu/photos.py:73-75` | Bombe de décompression d'image, formats libres | `formats=["JPEG","PNG","WEBP"]`, refus > 40 Mpx avant `load()` ; test | corrigé (tests) |
 | I4 | `api/comptes_rendus/views.py:697-700,712-715,727,745,794`, `api/rendu/modele.py:62,65` | `nbJours`, `nbParticipants`, nombre de pages non bornés | Bornes entières (jours max, 60 participants, pages par requête/lot) ; 400 sinon ; tests | corrigé (tests) |
 | I5 | `api/comptes_rendus/taches.py:24-34` | File de tâches de rapport non bornée | Max 2 tâches en cours par utilisateur, M au total, 429 au-delà ; test | corrigé : `taches.creer` (2 en cours par compte, 10 en tout, 429 via `views._lancer`) ; test `test_file_bornee.py` |
-| I6 | `api/rendu/photos.py:60-86`, `views.py:444`, `stockage.py:124-138` | Photos et justificatifs conservés sans limite, même après suppression du brouillon | Suppression des orphelins à la suppression du brouillon ; durée de conservation à fixer (DECISIONS.md) | à trancher (durée) |
+| I6 | `api/rendu/photos.py:60-86`, `views.py:444`, `stockage.py:124-138` | Photos et justificatifs conservés sans limite, même après suppression du brouillon | Pas de durée de conservation (DECISIONS.md). Images partagées par empreinte : commande `menage_photos` (essai par défaut, `--appliquer`, grâce 30 j) qui efface fichiers et lignes `Photo` cités par aucun brouillon, historique ni justificatif ; justificatifs déjà libérés à leur retrait. Recompression déjà faite à la réception (1600 px, JPEG 85). | corrigé |
 
 ## Mineurs
 
