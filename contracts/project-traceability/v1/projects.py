@@ -48,6 +48,7 @@ def membership(project_id, request=graphql):
         seen.add(cursor)
 
 def plan_membership(repository, issue_plan, members):
-    return [{"number": item["number"],
-             "action": "retain" if (repository.lower(), item["number"]) in members else "propose_add"}
-            for item in issue_plan if item["action"] == "retain"]
+    numbers = sorted({item["number"] for item in issue_plan if item["action"] == "retain"})
+    return [{"number": number,
+             "action": "retain" if (repository.lower(), number) in members else "propose_add"}
+            for number in numbers]
