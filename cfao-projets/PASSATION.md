@@ -330,3 +330,12 @@ Journal en ajout seulement : chaque session ajoute une entrée datée à la fin.
 - Avis rendu : greffe faisable sur le modele cfao-needs (depot separe, image, reseau externe, route `/pj-donnees/` sur la passerelle plateforme, lien portail `VITE_PJ_URL`). Correspond a l application 15 de `PLATFORM_APPS.md`.
 - A adapter le jour venu : `MAIL_HUB_URL` par defaut `mail-api:8000` alors que la plateforme expose `mail-api:5180` ; declarer cfao-projets consommateur de `mail-outbound` dans `contracts/registry.json` ; profils du par. 15 dans Cerbos ; ecarts (webhook push, roadmap, rappel jeudi).
 - Decision utilisateur : pas maintenant. Prealable : `api/profils-locaux.json` (adresses reelles, depot public) toujours en attente.
+
+## 2026-12-18 16:04 — Module rapatrie dans cfaoacademy
+
+- Le module vit desormais dans `EagleFox31/cfaoacademy`, dossier `cfao-projets/` (comme cfao-comptes-rendus et cfao-needs). Import par `git subtree add` : les 43 commits de `EagleFox31/cfao-projets` sont conserves, arbre identique (a9895be).
+- Branche `feature/module-cfao-projets` ; CI plateforme : jobs `projets` (pytest), `projets-web` (vitest + build) et compilation des tests Cerbos.
+- Verifie en local au nouvel emplacement : 97 tests pytest, `docker compose config -q`. Cerbos non rejoue localement (Docker arrete) : arbre identique a celui deja valide, la CI le rejoue.
+- Ancien depot `EagleFox31/cfao-projets` : a archiver (pas supprimer) apres fusion, avec un renvoi dans son README.
+- Inchange : `api/profils-locaux.json` (adresses reelles) suit le module, deja public auparavant ; decision toujours en attente.
+- Greffe fonctionnelle (route passerelle, lien portail, `mail-api:5180`, registre des contrats) toujours reportee.
