@@ -27,7 +27,8 @@
       "cfao-projets"
     ],
     "16": [
-      "cfao-needs"
+      "cfao-needs",
+      "cfao-planning"
     ],
     "00": [
       "platform"
@@ -46,11 +47,13 @@
     "04": [
       "frontend",
       "cfao-operations",
-      "cfao-comptes-rendus"
+      "cfao-comptes-rendus",
+      "cfao-planning"
     ],
     "05": [
       "frontend",
-      "cfao-operations"
+      "cfao-operations",
+      "cfao-planning"
     ],
     "06": [
       "frontend",
@@ -62,14 +65,54 @@
     ],
     "08": [
       "frontend",
-      "cfao-operations"
+      "cfao-operations",
+      "cfao-planning"
     ],
     "09": [
       "frontend",
       "cfao-core"
     ],
     "T": [
-      "platform"
+      "platform",
+      "cfao-supervision"
     ]
-  }
+  },
+  "modules": [
+    {
+      "id": "frontend",
+      "source_ref": "main"
+    },
+    {
+      "id": "cfao-core",
+      "source_ref": "main"
+    },
+    {
+      "id": "cfao-operations",
+      "source_ref": "main"
+    },
+    {
+      "id": "cfao-comptes-rendus",
+      "source_ref": "main"
+    },
+    {
+      "id": "cfao-needs",
+      "source_ref": "main"
+    },
+    {
+      "id": "cfao-academy-mail",
+      "source_ref": "main"
+    },
+    {
+      "id": "cfao-projets",
+      "source_ref": "feature/module-cfao-projets"
+    },
+    {
+      "id": "cfao-planning",
+      "source_ref": "feature/15-1-cerbos-pdp-unique"
+    },
+    {
+      "id": "cfao-supervision",
+      "source_ref": "feature/15-1-cerbos-pdp-unique"
+    }
+  ]
 }
