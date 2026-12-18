@@ -120,5 +120,4 @@ CMS_PORT=8100
 
 ## Dette notée (ne pas toucher maintenant)
 
-- `technical_expert` est hors du catalogue de cfao-core.
 - `admin_referentiel` et `lecteur_cr` sont absents du realm.
