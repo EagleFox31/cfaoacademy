@@ -80,39 +80,64 @@
   "modules": [
     {
       "id": "frontend",
-      "source_ref": "main"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown",
+      "documented_versions": {
+        "module": "0.2.5"
+      }
     },
     {
       "id": "cfao-core",
-      "source_ref": "main"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown"
     },
     {
       "id": "cfao-operations",
-      "source_ref": "main"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown"
     },
     {
       "id": "cfao-comptes-rendus",
-      "source_ref": "main"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown",
+      "documented_versions": {
+        "module": "0.5.2"
+      }
     },
     {
       "id": "cfao-needs",
-      "source_ref": "main"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown",
+      "documented_versions": {
+        "api": "0.2.5",
+        "gateway": "0.4.1"
+      }
     },
     {
       "id": "cfao-academy-mail",
-      "source_ref": "main"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown"
     },
     {
       "id": "cfao-projets",
-      "source_ref": "feature/module-cfao-projets"
+      "source_ref": "feature/module-cfao-projets",
+      "production_status": "unknown"
     },
     {
       "id": "cfao-planning",
-      "source_ref": "feature/15-1-cerbos-pdp-unique"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown",
+      "documented_versions": {
+        "module": "0.2.5"
+      }
     },
     {
       "id": "cfao-supervision",
-      "source_ref": "feature/15-1-cerbos-pdp-unique"
+      "source_ref": "feature/15-1-cerbos-pdp-unique",
+      "production_status": "unknown",
+      "documented_versions": {
+        "module": "0.1.0"
+      }
     }
   ]
 }
