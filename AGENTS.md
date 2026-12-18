@@ -79,3 +79,7 @@
 - **Avant** : lire la synthèse de [docs/engineering/lessons-learned.md](docs/engineering/lessons-learned.md), puis faire la recherche reuse-first (Adopt / Adapt / Learn / Build).
 - **Après** toute erreur ou near miss : y ajouter une entrée avec cause racine, prévention vérifiable et leçon généralisée. En cas de récidive, renforcer le contrôle.
 - Toute exception à RAIDER est justifiée dans le walkthrough ou la PR.
+
+## 7. Traçabilité fonctionnelle (mode observation)
+
+Appliquer [les conventions de réalisation](contracts/project-traceability/v1/conventions.md). Résoudre les identifiants depuis le backlog, rattacher les PR aux issues, ne jamais saisir de maturité technique à la main. Les preuves doivent référencer la révision réellement testée ou livrée. Aucun statut Disponible sans preuve fonctionnelle. Les rattachements incertains restent à confirmer.
