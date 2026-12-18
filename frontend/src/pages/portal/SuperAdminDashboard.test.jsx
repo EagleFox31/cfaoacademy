@@ -9,10 +9,15 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} takeRecords() { return [] } }
 
 // Super admin connecté par OIDC : aucun demoKey, donc aucune donnée de démonstration.
-const { statsMock, comptesMock } = vi.hoisted(() => ({
-  statsMock: vi.fn(() => ({ stats: null })),
-  comptesMock: vi.fn(() => ({ data: [], status: 'ready' })),
-}))
+// Réponse stable comme le vrai hook (même objet d'un rendu à l'autre) : un objet neuf à chaque
+// appel relance sans fin l'effet de PropositionsPortails qui dépend de la ressource.
+const { statsMock, comptesMock } = vi.hoisted(() => {
+  const comptesPrets = { data: [], status: 'ready' }
+  return {
+    statsMock: vi.fn(() => ({ stats: null })),
+    comptesMock: vi.fn(() => comptesPrets),
+  }
+})
 vi.mock('../../hooks/useAdminResource.js', () => ({ default: (...a) => comptesMock(...a), fetchAllUsers: () => null }))
 
 vi.mock('../../lib/auth.js', async importOriginal => ({ ...(await importOriginal()), OIDC_ACTIF: true }))
