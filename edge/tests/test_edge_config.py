@@ -277,6 +277,13 @@ APPELANTS = {
 }
 
 
+RESEAUX_ADMIS = {(MAILLAGE, frozenset(r.items())) for r in ({"name": MAILLAGE}, {"name": MAILLAGE, "external": True})}
+
+
+def _est_une_api(nom):
+    return nom == "api" or nom.endswith("-api")
+
+
 def _composes_du_maillage():
     # Fichiers suivis et nouveaux : un module en cours de création est contrôlé aussi.
     sortie = subprocess.run(
@@ -291,18 +298,20 @@ def _ecarts_maillage(composes):
     for fichier, texte in composes.items():
         compose = yaml.safe_load(texte) or {}
         for cle, reseau in (compose.get("networks") or {}).items():
-            # Nom différent = deux réseaux disjoints sans aucune erreur ;
-            # `external` = un module ne démarre plus seul.
-            if "maillage" in f"{cle} {(reseau or {}).get('name', '')}" and (cle, reseau) != (MAILLAGE, {"name": MAILLAGE}):
+            # Nom différent = deux réseaux disjoints sans aucune erreur. `external` est admis :
+            # la recette crée cfao-maillage une fois et chaque module s'y joint (Cerbos par son nom).
+            if "maillage" in f"{cle} {(reseau or {}).get('name', '')}" and (cle, frozenset((reseau or {}).items())) not in RESEAUX_ADMIS:
                 ecarts.append(f"{fichier} : réseau {cle} = {reseau}")
         for nom, service in (compose.get("services") or {}).items():
             reseaux = service.get("networks") or []
             if MAILLAGE not in reseaux:
                 continue
-            if not nom.endswith("-api") and nom not in APPELANTS:
+            if not _est_une_api(nom) and nom not in APPELANTS:
                 ecarts.append(f"{fichier} : {nom} n'est pas une API, il reste hors du maillage")
             options = reseaux[MAILLAGE] if isinstance(reseaux, dict) else None
-            for joignable in [nom, *((options or {}).get("aliases") or [])]:
+            # `api` est un nom local à chaque module (cms, comptes-rendus) : aucun module ne l'appelle
+            # sur le maillage, seuls les noms qualifiés (`<module>-api`, alias) doivent y être uniques.
+            for joignable in [*([] if nom == "api" else [nom]), *((options or {}).get("aliases") or [])]:
                 modules_par_nom.setdefault(joignable, set()).add(str(Path(fichier).parent))
     # Deux modules sous un même nom : la résolution DNS tomberait au hasard sur l'un ou l'autre.
     ecarts += [f"{n} porté par plusieurs modules : {sorted(m)}" for n, m in modules_par_nom.items() if len(m) > 1]
@@ -323,19 +332,25 @@ def test_maillage_inter_modules():
 
 
 @pytest.mark.parametrize("composes", [
-    {"a/c.yml": _compose(reseau={"name": MAILLAGE, "external": True})},
     {"a/c.yml": _compose(reseau={"name": "cfao-maillage-2"})},
+    {"a/c.yml": _compose(reseau={"name": "cfao-maillage-2", "external": True})},
     {"a/c.yml": _compose(cle="maillage")},
     {"a/c.yml": _compose(service="a-db")},
     {"a/c.yml": _compose(service="keycloak-db")},
     {"a/c.yml": _compose(), "b/c.yml": _compose()},
-], ids=["external", "autre-nom", "autre-cle", "base-sur-le-reseau", "base-de-keycloak", "nom-en-double"])
+], ids=["autre-nom", "autre-nom-externe", "autre-cle", "base-sur-le-reseau", "base-de-keycloak", "nom-en-double"])
 def test_maillage_refuse_les_ecarts(composes):
     assert _ecarts_maillage(composes)
 
 
 def test_maillage_accepte_dev_et_prod_d_un_meme_module():
     assert _ecarts_maillage({"a/docker-compose.yml": _compose(), "a/docker-compose.prod.yml": _compose()}) == []
+
+
+def test_maillage_accepte_le_reseau_externe_et_l_api_locale_de_chaque_module():
+    externe = {"name": MAILLAGE, "external": True}
+    assert _ecarts_maillage({"a/c.yml": _compose(service="api", reseau=externe),
+                             "b/c.yml": _compose(service="api", reseau=externe)}) == []
 
 
 SH = shutil.which("sh")

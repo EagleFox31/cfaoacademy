@@ -87,7 +87,8 @@ def _build_key(service: dict, base: Path):
         context = (base / (build.get("context") or ".")).resolve()
         return ("build", str(context), build.get("dockerfile") or "Dockerfile")
     if service.get("image"):
-        return ("image", service["image"])
+        # `${VAR:?message}` et `${VAR:?}` designent la meme image : seul le message d'erreur change.
+        return ("image", re.sub(r"\$\{(\w+):?\?[^}]*\}", r"${\1}", service["image"]))
     return None
 
 

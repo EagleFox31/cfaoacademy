@@ -366,7 +366,8 @@ networks:
     external: true
     name: cfao-academy-mail_default
   # Maillage partagé entre piles (planning, needs, cms…) : le PDP Cerbos y est joignable par nom.
-  # Volontairement pas `external` : la première pile démarrée le crée (même clé et même nom partout).
+  # Créer une fois s'il manque : docker network create cfao-maillage
   cfao-maillage:
+    external: true
     name: cfao-maillage
 

@@ -38,8 +38,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
-  # Même nom qu'en prod : unique sur cfao-maillage ; alias `api` sur le réseau du module.
-  cms-api:
+  api:
     build: ./api
     image: cfao-cms-api:dev
     restart: unless-stopped
@@ -48,10 +47,7 @@ services:
       - "127.0.0.1:${CMS_PORT:-8100}:8000"
     volumes:
       - cms-medias:/donnees/medias
-    networks:
-      default:
-        aliases: [api]
-      cfao-maillage: {}
+    networks: [default, cfao-maillage]
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -84,4 +80,5 @@ volumes:
 networks:
   # PDP Cerbos de recette joint par nom (cerbos) sur ce maillage, sans port hôte.
   cfao-maillage:
+    external: true
     name: cfao-maillage

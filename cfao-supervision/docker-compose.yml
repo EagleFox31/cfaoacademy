@@ -136,6 +136,7 @@ networks:
     internal: true
   # PDP Cerbos de recette joint par nom (cerbos) sur ce maillage, sans port hôte.
   cfao-maillage:
+    external: true
     name: cfao-maillage
 volumes:
   supervision-db-data:
