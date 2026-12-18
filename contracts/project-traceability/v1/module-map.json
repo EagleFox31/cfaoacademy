@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "applications": {
+    "10": [
+      "frontend",
+      "cfao-core"
+    ],
+    "11": [
+      "frontend",
+      "cfao-core"
+    ],
+    "12": [
+      "frontend",
+      "cfao-core"
+    ],
+    "13": [
+      "frontend",
+      "cfao-core"
+    ],
+    "14": [
+      "cfao-academy-mail",
+      "cfao-core",
+      "frontend"
+    ],
+    "15": [
+      "cfao-projets"
+    ],
+    "16": [
+      "cfao-needs"
+    ],
+    "00": [
+      "platform"
+    ],
+    "01": [
+      "frontend"
+    ],
+    "02": [
+      "frontend",
+      "cfao-core"
+    ],
+    "03": [
+      "frontend",
+      "cfao-core"
+    ],
+    "04": [
+      "frontend",
+      "cfao-operations",
+      "cfao-comptes-rendus"
+    ],
+    "05": [
+      "frontend",
+      "cfao-operations"
+    ],
+    "06": [
+      "frontend",
+      "cfao-operations"
+    ],
+    "07": [
+      "frontend",
+      "cfao-core"
+    ],
+    "08": [
+      "frontend",
+      "cfao-operations"
+    ],
+    "09": [
+      "frontend",
+      "cfao-core"
+    ],
+    "T": [
+      "platform"
+    ]
+  }
+}
