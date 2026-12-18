@@ -162,4 +162,4 @@ Tests : rendu de la liste et chemin 403.
   - Absents à 0 en 2026 : écrire « Non renseigné », pas « Absent ».
   - Les formations à distance d'un jour (TOYOTA) apparaîtront « Hors calendrier ». C'est voulu ; à confirmer au lot 0.
   - Données aberrantes (CE52 : une date en 2028, deux pays) : visibles, jamais corrigées automatiquement.
-  - Conteneur front partagé : vitest ciblé seulement. L'image v0.2.8 attend le go de manitou.
+  - Conteneur front partagé : vitest ciblé seulement. L'image v0.2.8 attend le go de l'exploitant.

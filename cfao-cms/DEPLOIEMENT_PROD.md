@@ -1,6 +1,6 @@
 # cfao-cms : plan de déploiement en production
 
-À valider par manitou avant tout build. Rien n'est construit, poussé ni lancé sur le serveur avant ce go.
+À valider par l'exploitant avant tout build. Rien n'est construit, poussé ni lancé sur le serveur avant ce go.
 
 ## 1. Ce qui part
 
@@ -68,11 +68,11 @@ CMS_PORT=8100
    - le rôle realm `content_publisher` s'il manque ;
    - le client public `cfao-cms` (PKCE S256, flux standard seul, `redirectUris=https://<hôte>/cms-admin/oidc/callback/`).
 3. Rien d'autre n'est modifié.
-4. Les rôles `content_editor` et `content_publisher` sont donnés à jakaa-ext@cfao.com par manitou. Le superadmin reste sans accès CMS : séparation des tâches.
+4. Les rôles `content_editor` et `content_publisher` sont donnés au compte éditeur du CMS par l'exploitant. Le superadmin reste sans accès CMS : séparation des tâches.
 
 ## 7. Ordre d'exécution le jour J
 
-1. Go de manitou. On pose le verrou.
+1. Go de l'exploitant. On pose le verrou.
 2. Build et push de l'image. On relève son digest.
 3. Sur le serveur : `docker compose pull`, puis `up -d`, puis `logs cms-migrate`. Ensuite `curl 127.0.0.1:8100/health`.
 4. Keycloak : sauvegarde, puis ajout du client.
@@ -102,7 +102,7 @@ CMS_PORT=8100
   - les mêmes sondes restent vertes ;
   - `docker stats` sur les quatre conteneurs cms.
 
-## 10. Décisions de manitou (25/11)
+## 10. Décisions de l'exploitant (25/11)
 
 1. `/actualites` lira l'API. La liste fusionne les articles du CMS et les JSON pas encore migrés, sans doublon, avec un état vide propre.
    - Ce code part dans l'image portail v0.2.15 : pas de build dédié.
@@ -116,7 +116,7 @@ CMS_PORT=8100
 4. Étapes :
    - Étape 1 : image et stack sur `127.0.0.1:8100` seulement, sans edge ni Keycloak.
    - Étape 2 : edge et Keycloak, sur un nouveau GO avec la version d'edge en prod, son commit source, le diff minimal de la route, la sauvegarde du realm et `nginx -t`.
-   - Étape 3 : manitou pose les rôles.
+   - Étape 3 : l'exploitant pose les rôles.
 
 ## Dette notée (ne pas toucher maintenant)
 

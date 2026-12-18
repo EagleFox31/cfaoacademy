@@ -51,13 +51,13 @@ Chemins relatifs à `cfao-comptes-rendus/` (worktree `../cfaoacademy-crcopie`), 
    - Preuves :
      - `nginx -t` dans les 2 modes ;
      - sans cookie : 401, même avec un faux Bearer.
-5. **Recette 8088** (verrou plus message à manitou), Playwright avec un formateur migré :
+5. **Recette 8088** (verrou plus message à l'exploitant), Playwright avec un formateur migré :
    - un ancien brouillon réapparaît ;
    - une photo s'affiche ;
    - la déconnexion ramène à Keycloak ;
    - session révoquée : bandeau, brouillon intact puis resynchronisé ;
    - l'équipe technique voit tous les comptes rendus.
-6. **Prod** (go de manitou)
+6. **Prod** (go de l'exploitant)
    - Sauvegardes : `pg_dump`, archive de `/donnees`, `.env.bak`.
    - Avant : `verifier_identites` avec les ids de kcadm. Un écart bloque la bascule.
    - Bascule : nouveaux tags, puis `CR_DEPLOYMENT_MODE=integrated`.

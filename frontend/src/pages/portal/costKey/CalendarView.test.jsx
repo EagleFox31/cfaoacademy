@@ -111,7 +111,7 @@ describe('briques du calendrier', () => {
       { line: 'a', start: '2027-03-01', end: '2027-03-05', kind: 'academy', country: null, brand: 'TOYOTA', text: 'TS07' },
       { line: 'b', start: '2027-03-08', end: '2027-03-12', kind: 'client', country: 'sn', country_label: 'Sénégal', brand: null, text: 'Y' },
       { line: 'x', start: '2027-04-05', end: '2027-04-09', kind: 'subsidiary', country: null, brand: null,
-        text: 'SUZUKI Swift - Douala Cédric', trainer_name: 'Cédric NOM' },
+        text: 'SUZUKI Swift - Douala Paul', trainer_name: 'Paul NOM' },
     ]
     const defs = calendarFacetDefs({ t: T, locale: 'fr', year: 2027, lines, bands, today: '2027-03-06' })
     expect(defs.map(d => d.id)).toEqual(['country', 'status', 'kind', 'month', 'brand', 'trainer'])
@@ -119,7 +119,7 @@ describe('briques du calendrier', () => {
     const pick = filters => applyFacets(bands, defs, filters)
     expect(pick({ trainer: ['Lucien GAGNE'] })).toHaveLength(2)
     expect(pick({ trainer: ['Idris'] })).toEqual([bands[2]]) // pas de nom complet : le prénom de la grille
-    expect(pick({ trainer: ['Cédric NOM'] })).toEqual([bands[3]]) // annulée : le formateur nommé dans la bande
+    expect(pick({ trainer: ['Paul NOM'] })).toEqual([bands[3]]) // annulée : le formateur nommé dans la bande
     // Marque stricte : une ligne à deux marques ne prête aucune marque à une bande muette.
     expect(pick({ brand: ['BYD'] })).toEqual([])
     expect(pick({ brand: [NO_VALUE] })).toEqual([bands[0]])

@@ -36,7 +36,7 @@ Modèle léger `GridBand` (copie brute de la grille) + rapprochement CALCULÉ à
 ## Risques
 - Codes hors catalogue (« YAMAHA CFR CAM », « Formations Interne CFR », « Senegal - BILAL ») → `unmatched` dans le rapport.
 - Alias pays : « Congo » = République du Congo (pas RDC) ; « Burkina Fasoo » (faute) à ajouter dans seed_referential.py.
-- Formateurs : « Mouhamed/Mohammed COLY », « BOMBA COULIBALY / Coulibaly BOMBA » → TrainerAlias, sinon nom brut.
+- Formateurs : « Prénom/Prenom NOM », « NOM PRÉNOM / Prénom NOM » → TrainerAlias, sinon nom brut.
 - Clé gelée : la date affichée suit la grille vivante (hors calcul financier) : à dire à l'utilisateur.
 - Fichier 2026 : vérifier sa présence sur A: et ses onglets (« Calendrier-Motors »).
-- Conteneur front partagé : verrou + manitou avant suite complète ou rebuild.
+- Conteneur front partagé : verrou + exploitant avant suite complète ou rebuild.

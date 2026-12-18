@@ -37,7 +37,7 @@ class GardeFou(unittest.TestCase):
     def test_comptes_hors_domaine_ou_non_declares_refuses(self):
         declares = cr.lire_declaration()
         with self.assertRaises(cr.Refus):
-            cr.verifier_compte("jennifer.akaa@cfao.com", declares)
+            cr.verifier_compte("superadmin@cfao.com", declares)
         with self.assertRaises(cr.Refus):
             cr.verifier_compte("inconnu@cfao.test", declares)
         cr.verifier_compte("preuve.coordinateur@cfao.test", declares)
