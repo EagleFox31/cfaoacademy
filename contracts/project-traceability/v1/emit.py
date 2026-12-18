@@ -10,6 +10,13 @@ HERE = Path(__file__).parent
 def emit(payload):
     event = dict(payload)
     event["version"] = 1
+    if "features" in event:
+        event["features"] = sorted(event["features"])
+    if "criteria" in event:
+        event["criteria"] = sorted(event["criteria"], key=lambda c: (c["feature"], c["id"]))
+        keys = [(c["feature"], c["id"]) for c in event["criteria"]]
+        if len(keys) != len(set(keys)) or any(f not in event["features"] for f, _ in keys):
+            raise ValueError("Duplicate or unrelated criterion")
     event.pop("id", None)
     canonical = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     event["id"] = hashlib.sha256(canonical.encode()).hexdigest()
