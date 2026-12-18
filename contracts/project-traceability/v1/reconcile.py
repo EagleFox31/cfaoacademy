@@ -1,26 +1,30 @@
-"""Plan issue reconciliation without writes; caller supplies paginated issue snapshots."""
+"""Plan issue reconciliation without writes; support many-to-many links."""
 import re
+from collections import defaultdict
 
 MARKER = re.compile(r"<!-- traceability:([A-Za-z0-9_.-]+) -->")
 
 def plan(catalog, issues):
-    existing = {}
+    existing = defaultdict(set)
+    seen = set()
     for issue in issues:
         if issue.get("pull_request"):
             continue
-        keys = MARKER.findall(issue.get("body") or "")
-        if len(keys) > 1:
-            raise ValueError("Multiple markers in one issue")
-        for key in keys:
-            if key in existing:
-                raise ValueError(f"Duplicate issue marker: {key}")
-            existing[key] = issue
+        number = issue["number"]
+        if number in seen:
+            raise ValueError("Duplicate issue record")
+        seen.add(number)
+        body = issue.get("body") or ""
+        text = (issue.get("title") or "") + "\n" + body
+        for feature in catalog["features"]:
+            key = feature["id"]
+            if re.search(r"(?<![\w-])" + re.escape(key) + r"(?![\w.-])", text):
+                existing[key].add(number)
     result = []
     for feature in catalog["features"]:
         key = feature["id"]
-        if key in existing:
-            result.append({"action": "retain", "feature": key,
-                           "number": existing[key]["number"]})
+        if existing[key]:
+            result.extend({"action": "retain", "feature": key, "number": n} for n in sorted(existing[key]))
         else:
             result.append({"action": "review_missing", "feature": key,
                            "title": key, "body": feature["description"] +
