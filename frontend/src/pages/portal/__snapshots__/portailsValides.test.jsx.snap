@@ -25,11 +25,6 @@ exports[`portails validés : sections et libellés figés > DPS (en) 1`] = `
       "titre": "Technician competencies by level",
     },
     {
-      "ancre": "pif",
-      "surtitre": "Training plans",
-      "titre": "Multi-year training plans for your technicians",
-    },
-    {
       "ancre": "assistance",
       "surtitre": "Academy support",
       "titre": "Assistance",
@@ -63,11 +58,6 @@ exports[`portails validés : sections et libellés figés > DPS (fr) 1`] = `
       "titre": "Compétences des techniciens par niveau",
     },
     {
-      "ancre": "pif",
-      "surtitre": "Plans de formation",
-      "titre": "Plans de formations pluriannuels de vos techniciens",
-    },
-    {
       "ancre": "assistance",
       "surtitre": "Assistance Academy",
       "titre": "Assistance",
@@ -99,11 +89,6 @@ exports[`portails validés : sections et libellés figés > DPS (pt) 1`] = `
       "ancre": "niveaux",
       "surtitre": "Competências",
       "titre": "Compétences des techniciens par niveau",
-    },
-    {
-      "ancre": "pif",
-      "surtitre": "Planos de formação",
-      "titre": "Planos de formação plurianuais dos seus técnicos",
     },
     {
       "ancre": "assistance",
@@ -153,44 +138,6 @@ exports[`portails validés : sections et libellés figés > RH filiale (en) 1`] 
 `;
 
 exports[`portails validés : sections et libellés figés > RH filiale (fr) 1`] = `
-{
-  "accueil": "Bonjour Aminata, au sein de votre filiale motors Côte d'Ivoire",
-  "sections": [
-    {
-      "ancre": "portail-hero",
-      "surtitre": "RH Filiale",
-      "titre": null,
-    },
-    {
-      "ancre": "recrutement",
-      "surtitre": "Campagnes et résultats",
-      "titre": "Recrutement",
-    },
-    {
-      "ancre": "competences",
-      "surtitre": "Mesure des compétences techniciens",
-      "titre": "Résultats de vos techniciens par niveau",
-    },
-    {
-      "ancre": "pif",
-      "surtitre": "Plans de formation",
-      "titre": "Plans de formations pluriannuels de vos techniciens",
-    },
-    {
-      "ancre": "besoins",
-      "surtitre": "Besoins en formation",
-      "titre": "Identification annuelle des besoins en formation",
-    },
-    {
-      "ancre": "personnes",
-      "surtitre": "Vos collaborateurs",
-      "titre": "Techniciens et candidats",
-    },
-  ],
-}
-`;
-
-exports[`portails validés : sections et libellés figés > RH filiale (fr) 2`] = `
 {
   "accueil": "Bonjour Aminata, au sein de votre filiale motors Côte d'Ivoire",
   "sections": [
@@ -371,28 +318,8 @@ exports[`portails validés : sections et libellés figés > directeur du centre 
     },
     {
       "ancre": "offres",
-      "surtitre": null,
-      "titre": "Our technical training offers in light vehicles.",
-    },
-    {
-      "ancre": "formations-equipment",
-      "surtitre": null,
-      "titre": "Our technical training offers in trucks, machinery, buses & forklifts.",
-    },
-    {
-      "ancre": "formations-carrosserie",
-      "surtitre": null,
-      "titre": "Body shop repair — all vehicles.",
-    },
-    {
-      "ancre": "formations-sav-motors",
-      "surtitre": null,
-      "titre": "Our Motors aftersales organisation training.",
-    },
-    {
-      "ancre": "formations-sav-equipment",
-      "surtitre": null,
-      "titre": "Our Equipment aftersales organisation training.",
+      "surtitre": "Training catalogue",
+      "titre": "Training offering",
     },
     {
       "ancre": "calendrier",
@@ -439,28 +366,8 @@ exports[`portails validés : sections et libellés figés > directeur du centre 
     },
     {
       "ancre": "offres",
-      "surtitre": null,
-      "titre": "Nos offres de formations techniques en Véhicules Légers.",
-    },
-    {
-      "ancre": "formations-equipment",
-      "surtitre": null,
-      "titre": "Nos offres de formations techniques en Engins, Camions, Bus et Chariots.",
-    },
-    {
-      "ancre": "formations-carrosserie",
-      "surtitre": null,
-      "titre": "Nos offres de formations en Réparation de Carrosserie tous véhicules.",
-    },
-    {
-      "ancre": "formations-sav-motors",
-      "surtitre": null,
-      "titre": "Nos Offres de Formations en Organisation SAV Motors.",
-    },
-    {
-      "ancre": "formations-sav-equipment",
-      "surtitre": null,
-      "titre": "Nos Offres de Formations en Organisation SAV Equipment.",
+      "surtitre": "Catalogue de formation",
+      "titre": "Offres de formation",
     },
     {
       "ancre": "calendrier",
@@ -507,96 +414,8 @@ exports[`portails validés : sections et libellés figés > directeur du centre 
     },
     {
       "ancre": "offres",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação técnica em Veículos Ligeiros.",
-    },
-    {
-      "ancre": "formations-equipment",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação técnica em Engins, Camiões, Autocarros e Empilhadores.",
-    },
-    {
-      "ancre": "formations-carrosserie",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação em Reparação de Carroçaria — todos os veículos.",
-    },
-    {
-      "ancre": "formations-sav-motors",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação em Organização SAV Motors.",
-    },
-    {
-      "ancre": "formations-sav-equipment",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação em Organização SAV Equipment.",
-    },
-    {
-      "ancre": "calendrier",
-      "surtitre": "Planeamento",
-      "titre": "Calendário anual de formação",
-    },
-    {
-      "ancre": "rapports",
-      "surtitre": "Balanço das formações",
-      "titre": "Relatórios de formação",
-    },
-    {
-      "ancre": "roi",
-      "surtitre": "Desempenho",
-      "titre": "Retorno do investimento da Academy",
-    },
-    {
-      "ancre": "plateforme",
-      "surtitre": "Ferramentas digitais",
-      "titre": "Estado de avanço da plataforma",
-    },
-  ],
-}
-`;
-
-exports[`portails validés : sections et libellés figés > directeur du centre de formation (pt) 2`] = `
-{
-  "accueil": "Bom dia Test,",
-  "sections": [
-    {
-      "ancre": "portail-hero",
-      "surtitre": "Dir. Centro de formação",
-      "titre": null,
-    },
-    {
-      "ancre": "besoins",
-      "surtitre": "Levantamento das necessidades",
-      "titre": "Identificação anual das necessidades de formação",
-    },
-    {
-      "ancre": "devis",
-      "surtitre": "Repartição dos custos",
-      "titre": "Orçamentos das filiais",
-    },
-    {
-      "ancre": "offres",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação técnica em Veículos Ligeiros.",
-    },
-    {
-      "ancre": "formations-equipment",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação técnica em Engins, Camiões, Autocarros e Empilhadores.",
-    },
-    {
-      "ancre": "formations-carrosserie",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação em Reparação de Carroçaria — todos os veículos.",
-    },
-    {
-      "ancre": "formations-sav-motors",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação em Organização SAV Motors.",
-    },
-    {
-      "ancre": "formations-sav-equipment",
-      "surtitre": null,
-      "titre": "As nossas ofertas de formação em Organização SAV Equipment.",
+      "surtitre": "Catálogo de formação",
+      "titre": "Oferta de formação",
     },
     {
       "ancre": "calendrier",
