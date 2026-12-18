@@ -324,3 +324,9 @@ Journal en ajout seulement : chaque session ajoute une entrée datée à la fin.
 ## 2026-11-10 16:12 — Passerelle : resolution dynamique de l API
 
 - 502 apres reconstruction de l API corrige : nginx resout `api` a chaque requete (`resolver 127.0.0.11`). Verifie : api recree seul, sante 200 sans toucher la passerelle. Lecon ajoutee dans `docs/engineering/lessons-learned.md`.
+
+## 2026-12-15 22:16 — Etude de greffe sur cfaoacademy (reportee)
+
+- Avis rendu : greffe faisable sur le modele cfao-needs (depot separe, image, reseau externe, route `/pj-donnees/` sur la passerelle plateforme, lien portail `VITE_PJ_URL`). Correspond a l application 15 de `PLATFORM_APPS.md`.
+- A adapter le jour venu : `MAIL_HUB_URL` par defaut `mail-api:8000` alors que la plateforme expose `mail-api:5180` ; declarer cfao-projets consommateur de `mail-outbound` dans `contracts/registry.json` ; profils du par. 15 dans Cerbos ; ecarts (webhook push, roadmap, rappel jeudi).
+- Decision utilisateur : pas maintenant. Prealable : `api/profils-locaux.json` (adresses reelles, depot public) toujours en attente.
