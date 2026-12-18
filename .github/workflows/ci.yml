@@ -327,3 +327,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  traceability-inventory:
+    name: Inventaire de qualification
+    needs: [core, needs, needs-web, operations, mail, frontend, cr-web, rapports]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: traceability-junit-*
+          path: traceability-reports
+      - name: Consolidate reports and job outcomes
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p traceability-reports
+          python contracts/project-traceability/v1/inventory.py traceability-reports > inventory.json
+          python -c 'import json,os; p="inventory.json"; d=json.load(open(p)); d.update(repository=os.environ["GITHUB_REPOSITORY"],revision=os.environ["GITHUB_SHA"],run_id=os.environ["GITHUB_RUN_ID"],run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],jobs={k:v["result"] for k,v in json.loads(os.environ["JOB_RESULTS"]).items()}); open(p,"w").write(json.dumps(d,indent=2))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traceability-inventory
+          path: inventory.json
+          retention-days: 7
