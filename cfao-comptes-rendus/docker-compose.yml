@@ -37,7 +37,8 @@ services:
   # compose racine, port 3592 publié sur l'hôte), jamais un Cerbos de module.
   #   docker compose up -d cerbos        (à la racine, avant ce compose)
 
-  api:
+  # Nom propre au module sur cfao-maillage ; alias `api` sur le réseau du module (passerelle).
+  cr-api:
     build: ./api
     restart: unless-stopped
     logging: *journaux
@@ -57,7 +58,10 @@ services:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
     # PDP commun joint par son nom de service sur cfao-maillage.
-    networks: [default, cfao-maillage]
+    networks:
+      default:
+        aliases: [api]
+      cfao-maillage: {}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
@@ -94,7 +98,7 @@ services:
       # CR_BIND : 127.0.0.1 par defaut ; ne l'elargir que derriere un proxy TLS (voir README).
       - "${CR_BIND:-127.0.0.1}:${CR_PORT:-8090}:80"
     depends_on:
-      api: { condition: service_healthy }
+      cr-api: { condition: service_healthy }
 
 volumes:
   cr-db:
@@ -103,5 +107,4 @@ volumes:
 networks:
   # PDP Cerbos de recette joint par nom (cerbos) sur ce maillage, sans port hôte.
   cfao-maillage:
-    external: true
     name: cfao-maillage

@@ -272,6 +272,7 @@ APPELANTS = {
     "keycloak",          # mails de Keycloak par le hub (mail-api)
     "needs-relay",       # pousse la copie des besoins à planning-api
     "planning-migrate",  # premier rattrapage de la copie des besoins depuis needs-api
+    "planning-import",   # recalcul des résumés annuels après import : copie des besoins depuis needs-api
     "cerbos",            # PDP commun en prod (cerbos/compose.prod.yml), joint par toutes les API
 }
 
