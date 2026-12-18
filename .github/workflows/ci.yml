@@ -111,7 +111,14 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-core/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-core
+          path: cfao-core/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   needs:
     name: cfao-needs (app 16 · Django · pytest)
@@ -129,7 +136,14 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-needs/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-needs
+          path: cfao-needs/api/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   needs-web:
     name: cfao-needs (app 16 · Vite · test + build)
@@ -194,7 +208,14 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-academy-mail/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-mail
+          path: cfao-academy-mail/api/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   frontend:
     name: frontend (Vite · build)
@@ -250,7 +271,14 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-crosextra-carlito
       - run: pip install -r requirements-dev.txt
       # Le rendu LibreOffice est saute sans LibreOffice ; le reste s'execute.
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-rapports
+          path: cfao-comptes-rendus/api/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   secrets:
     name: Secret scanning
