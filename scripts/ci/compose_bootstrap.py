@@ -39,6 +39,9 @@ ALLOWLIST = {
     # cfao-operations n'a aucun pilote Postgres : ops-db est rempli hors bande
     # par scripts/ingestion/init_ops_schema.sql.
     r"operations": "aucun acces base dans le code (ingestion hors bande)",
+    # pytest-django cree et migre sa propre base de test (test_<nom>) ;
+    # la base de dev n'est pas lue.
+    r"tests": "pytest-django migre sa base de test",
 }
 
 

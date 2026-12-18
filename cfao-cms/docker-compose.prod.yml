@@ -56,7 +56,7 @@ services:
   cms-api:
     mem_limit: 384m
     restart: unless-stopped
-    image: antifragile237/cfao-cms-api:${CMS_VERSION:?}
+    image: antifragile237/cfao-cms-api:${CMS_VERSION:?CMS_VERSION manquant}
     environment:
       <<: *cms_env
       # Envoi des videos (environ 100 Mo) : delai plus long que les 30 s par defaut.
