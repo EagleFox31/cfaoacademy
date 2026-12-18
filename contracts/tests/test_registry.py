@@ -87,6 +87,11 @@ def test_breaking_change_requires_major():
     assert _evolution(_spec("1.0.0"), _spec("1.1.0"), lambda: []) == []
 
 
+def test_breaking_change_in_0_y_requires_minor():
+    assert _evolution(_spec("0.1.0"), _spec("0.2.0"), lambda: ["enum added"]) == []
+    assert _evolution(_spec("0.1.0"), _spec("0.1.1"), lambda: ["enum added"])[0].startswith("c : rupture sans hausse de MINOR")
+
+
 def test_missing_tool_fails_only_when_required():
     assert _evolution(_spec("1.0.0"), _spec("1.1.0"), lambda: None, True)
     assert _evolution(_spec("1.0.0"), _spec("1.1.0"), lambda: None, False) == []

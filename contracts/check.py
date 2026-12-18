@@ -91,8 +91,11 @@ def evolution_errors(cid: str, previous: dict | None, spec: dict, version_of, br
             return [message]
         print(f"avertissement {message}", file=sys.stderr)
         return []
-    if found and head[0] == before[0]:
-        return [f"{cid} : rupture sans hausse de MAJOR ({old} -> {new})", *(f"  {line}" for line in found)]
+    # semver §4 : en 0.y.z, la hausse de MINOR suffit à signaler une rupture.
+    palier = 2 if before[0] == 0 else 1
+    if found and head[:palier] == before[:palier]:
+        niveau = "MINOR (version 0.y)" if palier == 2 else "MAJOR"
+        return [f"{cid} : rupture sans hausse de {niveau} ({old} -> {new})", *(f"  {line}" for line in found)]
     return []
 
 

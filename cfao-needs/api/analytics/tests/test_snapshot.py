@@ -18,6 +18,14 @@ KEY = "snapshot-test-key"
 URL = "/api/v1/needs/analytics/snapshot"
 
 
+@pytest.fixture(autouse=True)
+def _blank_state(db):
+    # Sous Postgres, les migrations 0005 et 0006 laissent un état (version 2) et des lignes
+    # d'outbox : chaque test part d'un état vierge, comme sous SQLite.
+    NeedsOutbox.objects.all().delete()
+    NeedsState.objects.all().delete()
+
+
 @pytest.fixture
 def client(settings):
     settings.ANALYTICS_INBOUND_KEY = KEY

@@ -273,6 +273,7 @@ jobs:
       KC_IMPORT_LOCATIONS: /opt/cfao-realm/*.yaml,/fixtures/*.yaml
       CFAO_PORTAL_REDIRECT_URIS: '[]'
       CFAO_NEEDS_REDIRECT_URIS: '["http://localhost:18088/callback","http://localhost:18088/"]'
+      CFAO_PORTAIL_WEB_REDIRECT_URIS: '["http://localhost:18088/*"]'
       # Passerelle et modules factices.
       EDGE_VERSION: smoke
       EDGE_LISTEN: 127.0.0.1:18088
