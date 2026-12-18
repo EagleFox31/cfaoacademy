@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HEADING = re.compile(r"^## (\d{2}) · (.+?)(?: — .*|$)")
-STORY = re.compile(r"^\s*-\s+`(\d{2}-\d+(?:\.\d+)?)`\s+(.+)$")
+STORY = re.compile(r"^\s*-\s+`((?:\d{2}|T)-\d+(?:\.\d+)?)`\s+(.+)$")
 
 def extract(text, prefix="ACADEMY"):
     apps, features, seen = [], [], set()
@@ -16,11 +16,14 @@ def extract(text, prefix="ACADEMY"):
         if heading:
             app = heading[1]
             apps.append({"id": app, "title": heading[2]})
+        if line.startswith('## Stories transverses'):
+            app = 'T'
+            apps.append({'id': app, 'title': 'Transverse'})
         story = STORY.match(line)
         if not story:
             continue
         key, description = story.groups()
-        if key in seen or key[:2] != app:
+        if key in seen or key.split('-')[0] != app:
             raise ValueError(f"Duplicate or misplaced story: {key}")
         seen.add(key)
         features.append({"id": f"{prefix}-{key}", "application": app,
