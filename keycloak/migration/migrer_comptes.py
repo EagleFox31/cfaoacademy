@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import secrets
+import string
 import sys
 from pathlib import Path
 
@@ -64,7 +65,16 @@ def comptes_needs(export: dict) -> list[dict]:
     return comptes
 
 
-def comptes_cr(profils: list[dict], generer=lambda: secrets.token_urlsafe(12)):
+def mot_de_passe_temporaire() -> str:
+    """Tirage aleatoire conforme a la passwordPolicy du realm (12+, majuscule, chiffre, special).
+
+    token_urlsafe seul ne garantit aucune de ces classes : le compte serait refuse a l'import.
+    """
+    return (secrets.token_urlsafe(12) + secrets.choice(string.ascii_uppercase)
+            + secrets.choice(string.digits) + secrets.choice("-_.!"))
+
+
+def comptes_cr(profils: list[dict], generer=mot_de_passe_temporaire):
     """Les comptes locaux CR au format d'import Keycloak, et leurs mots de passe temporaires."""
     comptes, mots_de_passe, problemes = [], {}, []
     for p in profils:

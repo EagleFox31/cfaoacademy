@@ -93,3 +93,11 @@ def test_le_fichier_des_mots_de_passe_n_est_pas_lisible_par_autrui(tmp_path):
     assert chemin.read_text(encoding="utf-8") == "j.do\ttmp\n"
     if hasattr(__import__("os"), "geteuid"):
         assert chemin.stat().st_mode & 0o077 == 0
+
+
+def test_mot_de_passe_temporaire_respecte_la_politique_du_realm():
+    for _ in range(500):
+        mdp = m.mot_de_passe_temporaire()
+        assert len(mdp) >= 12
+        assert any(c.isupper() for c in mdp) and any(c.isdigit() for c in mdp)
+        assert any(not c.isalnum() for c in mdp)
