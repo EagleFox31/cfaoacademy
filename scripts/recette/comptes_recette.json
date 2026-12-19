@@ -1,0 +1,12 @@
+{
+  "_lisez_moi": "Comptes de test de la recette 8088 (realm cfao), un par rôle de portail. Aucun secret ici : les mots de passe sont tirés par comptes_recette.py et rangés hors dépôt.",
+  "comptes": [
+    {"identifiant": "preuve.coordinateur@cfao.test", "role": "training_coordinator", "filiale": "groupe"},
+    {"identifiant": "preuve.directeur@cfao.test", "role": "center_director", "filiale": "groupe"},
+    {"identifiant": "preuve.dps@cfao.test", "role": "dps", "filiale": "groupe.afrique_centrale.cameroun"},
+    {"identifiant": "preuve.dop@cfao.test", "role": "dop", "filiale": "groupe.afrique_centrale.cameroun"},
+    {"identifiant": "preuve.formateur@cfao.test", "role": "trainer", "filiale": "groupe"},
+    {"identifiant": "preuve.rh@cfao.test", "role": "branch_hr", "filiale": "groupe.afrique_centrale.cameroun"},
+    {"identifiant": "preuve.superadmin@cfao.test", "role": "superadmin", "filiale": "groupe"}
+  ]
+}

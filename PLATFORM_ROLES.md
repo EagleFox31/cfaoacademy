@@ -57,8 +57,11 @@ Les départements ne sont pas standardisés — ils varient selon la filiale :
 |------|------|-------------|
 | **Formateur** | `trainer` | Formateur **certifié constructeur** — accrédité par la marque (ex. Toyota Master Trainer). Intervient en présentiel ou distanciel au centre Academy. Différent du KI/PIC : expert Academy ou externe, pas technicien terrain ; scope flottant multi-filiales selon les sessions. Le KI/PIC est le **formateur suppléant** interne. |
 | **Assistante du centre** | `center_assistant` | Support administratif et logistique du centre de formation Academy. Gère les inscriptions, planning salles, convocations. |
+| **Coordinateur formation** | `training_coordinator` | Coordonne le plan de formation : relit et consolide les besoins (module needs), prépare le planning des sessions. Rôle interne CFAO (derived roles `internal_staff`, revue needs). |
+| **Lecteur clé de répartition** | `planning_viewer` | Consulte la clé de répartition (cfao-planning) dans son périmètre, sans aucun autre module ni portail : arrive directement sur `/portail/cle-repartition` après connexion (derived roles `planning_reader`, `planning_scoped_reader`). |
 | **Directeur du centre de formation** | `center_director` | Dirige le centre de formation CFAO Academy. Supervise formateurs, assistante, planning pédagogique. |
 | **Éditeur de contenu** | `content_editor` | Rédige, édite et publie les articles du site vitrine via Wagtail (actualités, événements, certifications, nouveautés). Workflow brouillon → relecture → publication. Scope = groupe (contenu global). Réservé à l'équipe Academy et aux référents communication filiale désignés. Cumul courant : `content_editor` + `learner` ou `center_assistant`. |
+| **Publieur de contenu** | `content_publisher` | Publie et dépublie les articles du site vitrine via Wagtail (en plus de rédiger). Un même compte peut cumuler `content_editor` et `content_publisher`. Droits décidés par Cerbos (`cms_admin`, `cms_article`, `cms_media`) ; connexion à l'admin par Keycloak, sans mot de passe local. |
 
 ### 2.3 Rôles RH & Admin
 
@@ -70,6 +73,9 @@ Les départements ne sont pas standardisés — ils varient selon la filiale :
 | **RH Groupe** | `group_hr` | RH centrale. Accès aux données formation/certification de tous les collaborateurs du groupe. Scope = groupe. |
 | **Super Admin** | `superadmin` | Accès total sans restriction. Réservé équipe technique CFAO Academy. |
 | **Équipe build** | `build_team` | Compte technique projet plateforme. App **15** : backlog delivery, statut tests, preview digest Git. Pas d'accès admin org (app 12) ni données formation terrain. Scope = groupe / projet. |
+| **Exploitant** | `platform_ops` | Équipe d'exploitation. App **17** (supervision) en **lecture seule** : état des modules, versions, ports, dépendances, dernières connexions. Aucune donnée formation, aucune action sur les modules. Scope = plateforme. Guide : `docs/exploitation/supervision.md`. |
+| **Admin référentiel CR** | `admin_referentiel` | Comptes rendus : import et mise à jour du référentiel, lecture de toutes les sessions de formation. |
+| **Lecteur CR** | `lecteur_cr` | Comptes rendus : lecture des sessions de formation, sans écriture. |
 
 ### 2.4 Rôles externes / candidats
 
@@ -273,6 +279,7 @@ Un compte cumulatif voit dans le portail **toutes les apps** auxquelles au moins
 | Partenaire B2B | ✓ | — | — | — | — |
 | Éditeur contenu | — | — | — | — | — |
 | Équipe build (`build_team`) | — | — | — | — | ✓ (app 15) |
+| Exploitant (`platform_ops`) | — | — | — | — | ✓ (app 17, lecture seule) |
 
 > `content_editor` n'apparaît pas dans cette matrice car ses permissions concernent le CMS Wagtail (app 13), non les données de formation. Dans Wagtail : RW articles + médias dans le workflow éditorial.
 

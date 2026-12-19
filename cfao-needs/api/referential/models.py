@@ -86,9 +86,19 @@ class CatalogFamily(UUIDModel, TimeStampedModel):
         CARROSSERIE = "CARROSSERIE", "Formation en Réparation Carrosserie Tous véhicules"
         PROCESS = "PROCESS", "Formation en Organisation SAV Process et Parts"
 
+    # Activité = regroupement des familles tous pôles confondus (filtre « Activité » du
+    # portail). Ensemble fermé, traduit ; vide = la famille est sa propre activité.
+    class Activity(models.TextChoices):
+        TECHNIQUES = "techniques", "Techniques"
+        PROCESS_SAV = "process-sav", "Process SAV"
+        PROCESS_PARTS = "process-parts", "Process Parts"
+        CARROSSERIE = "carrosserie", "Carrosserie"
+        CONDUITE = "conduite", "Conduite"
+
     key = models.SlugField(max_length=64, unique=True)
     label = models.CharField(max_length=128)
     pole = models.CharField(max_length=16, choices=Pole.choices)
+    activity = models.CharField(max_length=32, choices=Activity.choices, blank=True, default="")
     # La section est une DONNÉE, pas un préfixe de clé à parser : « process-* »
     # marche aujourd'hui et casse au premier libellé qui sort du moule.
     section = models.CharField(

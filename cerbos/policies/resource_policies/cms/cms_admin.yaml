@@ -1,0 +1,10 @@
+# Ressource « cms_admin » : l'entrée de l'admin du CMS (module cfao-cms, ADR 0003).
+# Default-deny. Rôles seuls (roles + derivedRoles dans une même règle = OU).
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: default
+  resource: cms_admin
+  rules:
+    - actions: ["access"]
+      effect: EFFECT_ALLOW
+      roles: ["content_editor", "content_publisher"]
