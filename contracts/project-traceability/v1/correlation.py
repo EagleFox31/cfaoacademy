@@ -24,11 +24,14 @@ def correlate(catalog, issues, pulls, commits):
         for record in records:
             text = "\n".join(record.get(k) or "" for k in ("title", "body", "message"))
             keys = refs(text)
+            # Legacy references are only candidates: a title prefix is not an approval.
+            legacy = re.match(r"^(?:feat/|fix/)?((?:\d{2}|T)-\d+(?:\.\d+)?)(?=[:\s/-])", record.get("title") or record.get("message") or "", re.I)
+            candidates = sorted({"ACADEMY-" + legacy.group(1).upper()} & known) if legacy else []
             linked = sorted({int(n) for n in ISSUE.findall(text)})
             for n in linked:
                 keys.update(index.get(n, set()))
             rows.append({"kind": kind, "id": record["sha"] if kind == "commit" else record["number"],
-                         "features": sorted(keys), "linked_issues": linked})
+                         "features": sorted(keys), "legacy_candidates": candidates, "linked_issues": linked})
     return rows
 
 def missing_plan(catalog, rows):
