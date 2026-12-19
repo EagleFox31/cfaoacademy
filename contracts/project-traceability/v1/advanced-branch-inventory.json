@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "source_ref": "feature/15-1-cerbos-pdp-unique",
+  "status": "candidate",
+  "features": [
+    {
+      "module": "frontend",
+      "source": "frontend/CHANGELOG.md",
+      "title": "Aperçu des portails en lecture seule et 19 profils",
+      "candidate_story_ids": [
+        "ACADEMY-11-1",
+        "ACADEMY-12-5"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "frontend",
+      "source": "frontend/CHANGELOG.md",
+      "title": "Profil Expert Technique",
+      "candidate_story_ids": [
+        "ACADEMY-03-1"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "frontend",
+      "source": "frontend/CHANGELOG.md",
+      "title": "Suivi des propositions et étapes",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "frontend",
+      "source": "frontend/CHANGELOG.md",
+      "title": "Calendrier annuel et filtres",
+      "candidate_story_ids": [
+        "ACADEMY-05-5"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "frontend",
+      "source": "frontend/CHANGELOG.md",
+      "title": "Devis éditables façon tableur",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-needs",
+      "source": "cfao-needs/CHANGELOG.md",
+      "title": "Import des fiches validées et synchronisation des classeurs",
+      "candidate_story_ids": [
+        "ACADEMY-16-16"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-needs",
+      "source": "cfao-needs/CHANGELOG.md",
+      "title": "Attribution des places par site et contrat analytics 1.7.0",
+      "candidate_story_ids": [
+        "ACADEMY-16-22",
+        "ACADEMY-16-23"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-needs",
+      "source": "cfao-needs/CHANGELOG.md",
+      "title": "Durcissement production et audience OIDC",
+      "candidate_story_ids": [
+        "ACADEMY-T-1"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-planning",
+      "source": "cfao-planning/CHANGELOG.md",
+      "title": "Calendrier annuel et import des bandes",
+      "candidate_story_ids": [
+        "ACADEMY-05-5"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-planning",
+      "source": "cfao-planning/CHANGELOG.md",
+      "title": "Charge et espacement des formations",
+      "candidate_story_ids": [
+        "ACADEMY-04-6"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-planning",
+      "source": "cfao-planning/CHANGELOG.md",
+      "title": "Devis par filiale et places sans date",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-planning",
+      "source": "cfao-planning/CHANGELOG.md",
+      "title": "Rapprochement Needs et grille prévisionnelle",
+      "candidate_story_ids": [
+        "ACADEMY-16-23"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-supervision",
+      "source": "cfao-supervision/README.md",
+      "title": "État des modules et incidents",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-supervision",
+      "source": "cfao-supervision/README.md",
+      "title": "Versions installées et nouveautés",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-supervision",
+      "source": "cfao-supervision/README.md",
+      "title": "Ports et dépendances",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-supervision",
+      "source": "cfao-supervision/README.md",
+      "title": "Dernières connexions par module",
+      "candidate_story_ids": [],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-core",
+      "source": "cfao-core/CHANGELOG.md",
+      "title": "Paramètres production et audience OIDC",
+      "candidate_story_ids": [
+        "ACADEMY-T-1"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-core",
+      "source": "cfao-core/CHANGELOG.md",
+      "title": "Rôle platform_ops",
+      "candidate_story_ids": [
+        "ACADEMY-12-3"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "module": "cfao-comptes-rendus",
+      "source": "cfao-comptes-rendus/CHANGELOG.md",
+      "title": "Correction du parcours de connexion",
+      "candidate_story_ids": [
+        "ACADEMY-04-5.2"
+      ],
+      "qualification": "unknown",
+      "availability": "unknown"
+    }
+  ]
+}

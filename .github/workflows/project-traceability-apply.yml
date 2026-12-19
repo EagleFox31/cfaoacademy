@@ -1,0 +1,27 @@
+name: Project traceability apply
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Authorize creation of missing backlog issues
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: traceability-live-plan
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: inputs.apply && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reconcile and create next batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python contracts/project-traceability/v1/apply_issues.py --repository "$GITHUB_REPOSITORY" --auto --limit 10 --apply
