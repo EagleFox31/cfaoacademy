@@ -1,0 +1,26 @@
+name: Project traceability live plan
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+concurrency:
+  group: traceability-live-plan
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read repository issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python contracts/project-traceability/v1/live_plan.py --repository "$GITHUB_REPOSITORY" > issue-plan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traceability-issue-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: issue-plan.json
+          retention-days: 7
