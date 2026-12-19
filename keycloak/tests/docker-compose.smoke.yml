@@ -7,9 +7,14 @@ name: cfao-realm-smoke
 
 services:
   keycloak:
-    image: quay.io/keycloak/keycloak:26.5.5
+    # Image CFAO (étage builder) : le realm appelle l'authentificateur du SPI
+    # (cfao-password-or-email-form), absent d'un Keycloak nu.
+    build: {context: .., target: builder}
     command: start-dev
     environment:
+      # start-dev sur H2 en mémoire, servi à la racine comme avant.
+      KC_DB: dev-mem
+      KC_HTTP_RELATIVE_PATH: /
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HEALTH_ENABLED: "true"

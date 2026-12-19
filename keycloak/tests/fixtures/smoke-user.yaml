@@ -18,8 +18,11 @@ users:
         - "groupe.afrique_ouest"
         - "groupe.afrique_ouest.cote_divoire"
         - "groupe.afrique_ouest.cote_divoire.abidjan_plateau"
+    # « demo » déjà haché (comme config/dev/) : la politique du realm ne vaut que pour un mot de passe saisi.
     credentials:
-      - { type: password, value: "Smoke-Demo-2026!", temporary: false }
+      - type: password
+        secretData: '{"value":"d39KC4J/8ZLsWlYhWa4FegmzeZGKlJJri7HJKQ1d84JIVZz37oMloeqzx7+mGXbAVjxLepIWKDbkIA7AGhEzyg==","salt":"dHZVEZ+9cyPyDMsw/iLWMA==","additionalParameters":{}}'
+        credentialData: '{"hashIterations":210000,"algorithm":"pbkdf2-sha512","additionalParameters":{}}'
   # Connexion par code mail (smoke_login_mail.py) : comptes sans mot de passe.
   - username: mail.limite
     enabled: true
