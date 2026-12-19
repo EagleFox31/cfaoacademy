@@ -108,6 +108,8 @@ roles:
     - { name: superadmin,        description: Super Admin }
     - { name: build_team,        description: Équipe build (app 15) }
     - { name: platform_ops,      description: Exploitant de la plateforme (supervision technique) }
+    - { name: admin_referentiel, description: Administrateur du référentiel des comptes rendus (import) }
+    - { name: lecteur_cr,        description: Lecteur des comptes rendus (sessions de formation) }
     - { name: candidate,         description: Candidat }
     - { name: b2b_partner,       description: Partenaire B2B }
 

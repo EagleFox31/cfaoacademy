@@ -28,6 +28,8 @@ ROLE_CATALOG = [
     {"code": "superadmin", "description": "Super Admin"},
     {"code": "build_team", "description": "Équipe build (app 15)"},
     {"code": "platform_ops", "description": "Exploitant de la plateforme (supervision technique)"},
+    {"code": "admin_referentiel", "description": "Administrateur du référentiel des comptes rendus (import)"},
+    {"code": "lecteur_cr", "description": "Lecteur des comptes rendus (sessions de formation)"},
     {"code": "candidate", "description": "Candidat"},
     {"code": "b2b_partner", "description": "Partenaire B2B"},
 ]

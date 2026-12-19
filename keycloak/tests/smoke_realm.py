@@ -28,7 +28,7 @@ RACINE = Path(__file__).resolve().parents[2]
 KC_URL = os.environ.get("KC_URL", "").rstrip("/")
 REALM = f"{KC_URL}/realms/cfao"
 OIDC = f"{REALM}/protocol/openid-connect"
-UTILISATEUR, MOT_DE_PASSE = "kouame.assi", "demo"
+UTILISATEUR, MOT_DE_PASSE = "kouame.assi", "Smoke-Demo-2026!"  # politique du realm : 12, majuscule, chiffre, spécial
 # Constat 13 : le portail n'envoie son jeton qu'à core, planning et supervision.
 API_PORTAIL = ("cfao-core-api", "cfao-planning-api", "cfao-supervision-api")
 HORS_PORTAIL = ("cfao-needs-api", "cfao-cr-api", "cfao-operations-api")

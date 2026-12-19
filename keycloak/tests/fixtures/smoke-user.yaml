@@ -19,7 +19,7 @@ users:
         - "groupe.afrique_ouest.cote_divoire"
         - "groupe.afrique_ouest.cote_divoire.abidjan_plateau"
     credentials:
-      - { type: password, value: demo, temporary: false }
+      - { type: password, value: "Smoke-Demo-2026!", temporary: false }
   # Connexion par code mail (smoke_login_mail.py) : comptes sans mot de passe.
   - username: mail.limite
     enabled: true

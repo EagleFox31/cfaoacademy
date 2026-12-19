@@ -74,6 +74,8 @@ Les départements ne sont pas standardisés — ils varient selon la filiale :
 | **Super Admin** | `superadmin` | Accès total sans restriction. Réservé équipe technique CFAO Academy. |
 | **Équipe build** | `build_team` | Compte technique projet plateforme. App **15** : backlog delivery, statut tests, preview digest Git. Pas d'accès admin org (app 12) ni données formation terrain. Scope = groupe / projet. |
 | **Exploitant** | `platform_ops` | Équipe d'exploitation. App **17** (supervision) en **lecture seule** : état des modules, versions, ports, dépendances, dernières connexions. Aucune donnée formation, aucune action sur les modules. Scope = plateforme. Guide : `docs/exploitation/supervision.md`. |
+| **Admin référentiel CR** | `admin_referentiel` | Comptes rendus : import et mise à jour du référentiel, lecture de toutes les sessions de formation. |
+| **Lecteur CR** | `lecteur_cr` | Comptes rendus : lecture des sessions de formation, sans écriture. |
 
 ### 2.4 Rôles externes / candidats
 
