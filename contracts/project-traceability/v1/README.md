@@ -30,3 +30,16 @@ Adopt : [AppFactory Project Automation](https://github.com/EagleFox31/appfactory
 La configuration propose le titre `CFAO Academy Development` sur le compte propriétaire. Vérifier le titre et l'existence du tableau avant activation (le bootstrap peut créer un tableau s'il manque). Aucune mutation Project tant que `CFAO_PROJECT_AUTOMATION_ENABLED` n'est pas exactement `true`. Après fusion et vérification du titre, activer cette variable, puis lancer manuellement CFAO Project automation sur la branche par défaut avec reconcile=true ; observer la présence des items, puis relancer et vérifier l'absence de doublons. Les événements du propriétaire uniquement sont couverts initialement, conformément au périmètre broker qualifié. La création d'issues via GITHUB_TOKEN ne déclenche pas les workflows issues ; le job sync-project appelle donc le runtime partagé une fois après chaque lot réussi. En cas d'échec partiel, relancer le plan et utiliser la réconciliation manuelle.
 
 Ce raccordement ne ferme pas d'issues, n'active pas le writer de réconciliation après fusion et ne modifie pas CFAO Projets en production. Qualification live et extension aux événements contributeurs/bots restent à effectuer. Les workflows utilisent la branche par défaut de confiance et la permission d'écriture des issues reste confinée au job apply.
+
+## Observation provenant de CFAO Projets (PR #34)
+
+Après réunion des deux branches, exécuter localement ou via un canal d'exploitation protégé :
+
+```bash
+cd cfao-projets/api
+python manage.py observer_traceabilite --depot 123 > /private/observation.json
+cd ../..
+python contracts/project-traceability/v1/observation.py --repository EagleFox31/cfaoacademy --snapshot /private/observation.json
+```
+
+Remplacer 123 par l'identifiant réel du dépôt entier suivi. Le collecteur réutilise le client GitHub du module, le consommateur réutilise le catalogue et `correlation.py`. Les données de pagination sont complètes au sens absence de troncature, pas un snapshot transactionnel GitHub. Les commits stockés sont partiels. Les observations issues/PR/commits sont conservées comme faits techniques ; seule une PR ouverte liée explicitement à une issue au marqueur canonique peut indiquer « En cours de réalisation » en mode observation. Une PR fusionnée ne démontre ni qualification, ni livraison, ni disponibilité. Les cas ambigus restent à confirmer. La sortie ne contient pas les corps des issues. Pas encore de journal durable, écriture de maturité métier, API publique ni automatisation de la projection.
