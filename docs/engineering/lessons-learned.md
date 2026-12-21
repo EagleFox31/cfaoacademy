@@ -42,6 +42,12 @@ Une correction n'est complète que si elle s'accompagne d'une **prévention** pr
 
 ## Entrées
 
+### 2026-12-21 — Scan des secrets interrompu par un commit racine (PR #34)
+- **Cause** : gitleaks-action v2.3.7 construit `premier_commit^..dernier_commit` depuis les commits de PR. Un import subtree conserve un commit racine sans parent ; le scanner s'interrompt avant de qualifier l'historique.
+- **Prévention** : conserver Gitleaks 8.16.1 en exécution directe épinglée, scanner base réelle..HEAD, inclure racines et diffs de fusion, repli sur tout l'historique accessible si la base manque. Tester un import à historiques non apparentés et une modification introduite uniquement par fusion. Aucun contournement des détections.
+- **Catégorie** : sécurité CI, import d'historique.
+
+
 ### 2026-12-21 — Réintégration du contrat de traçabilité sur main (PR #35)
 - **Contexte** : la branche de traçabilité avait divergé pendant 237 nouveaux commits sur main ; chevauchements CI, directives agents et mémoire des erreurs.
 - **Prévention** : fusion à trois voies, conservation des jobs et directives de main, rapports JUnit distincts pour PostgreSQL et SQLite, vérification de la syntaxe et des jobs préexistants. Aucun remplacement global de main.
@@ -53,9 +59,6 @@ Une correction n'est complète que si elle s'accompagne d'une **prévention** pr
 - **Correctif / prévention** : isoler les erreurs par rapport, conserver les résultats valides, distinguer parsed, empty, no_tests et invalid sans produire de preuve pour les trois derniers. Tests de consolidation mixte et de rapport absent.
 - **Leçon** : un succès d'exécution n'est pas une preuve fonctionnelle ; l'absence ou l'invalidité de preuve doit rester visible, sans annuler les preuves indépendantes.
 - **Catégorie** : CI/CD, qualification
-
-
-<!-- Plus récentes en haut. On n'efface ni ne réécrit une entrée : on corrige par une nouvelle entrée qui la référence. -->
 
 
 <!-- Plus récentes en haut. On n'efface ni ne réécrit une entrée : on corrige par une nouvelle entrée qui la référence. -->
