@@ -12,6 +12,7 @@ import logging
 import os
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone as tz
+from urllib.parse import urlsplit
 
 import requests
 from django.conf import settings
@@ -67,7 +68,7 @@ def _get(depot, chemin, params=None):
     return reponse
 
 
-def _pages(depot, chemin, params):
+def _pages(depot, chemin, params, *, complete=False):
     """Suit l'en-tete `Link` (rel=next), au plus PAGES_MAX pages."""
     url, pages = chemin, 0
     while url and pages < PAGES_MAX:
@@ -75,6 +76,13 @@ def _pages(depot, chemin, params):
         yield from reponse.json()
         url = reponse.links.get("next", {}).get("url")
         pages += 1
+        if url:
+            origine = urlsplit(settings.GITHUB_API_URL)
+            suivant = urlsplit(url)
+            if (suivant.scheme, suivant.netloc) != (origine.scheme, origine.netloc) or suivant.username or suivant.password:
+                raise ErreurGitHub("Lien de pagination GitHub hors origine")
+    if complete and url:
+        raise ErreurGitHub("Observation incomplete : limite de pagination atteinte")
 
 
 def infos_depot(depot):

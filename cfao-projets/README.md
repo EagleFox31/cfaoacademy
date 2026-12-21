@@ -98,3 +98,7 @@ Les réponses sont en JSON ; les erreurs portent `{ "erreur": "..." }`.
 Le module se lance depuis le monorepo : le compose de développement utilise le bundle Cerbos commun à la racine (schémas projets isolés). Aucun second jeu de politiques n'est maintenu. Le compose de production conserve l'image autonome déjà publiée pour compatibilité ; un futur déploiement de l'image commune nécessite une validation explicite et un nouveau tag.
 
 Les deux composes préparent la base via le job ponctuel `pj-migrate` (migrations et compte technique uniquement s'il manque), avant l'API et la synchronisation. Aucun compte de démonstration n'est créé par ce job. Les workflows imbriqués de l'ancien dépôt ne sont pas exécutés par GitHub dans le monorepo ; la CI racine fait désormais foi.
+
+### Observation de traçabilité (A1, lecture seule)
+
+Depuis le module, `python manage.py observer_traceabilite --depot <id>` produit le snapshot v1 du dépôt entier suivi : issues (ouvertes et fermées), PR, commits déjà synchronisés. Le transport GitHub existant est réutilisé et une pagination tronquée fait échouer la collecte. Les commits restent une couverture partielle ; le snapshot n'est pas une preuve de qualification. La commande est réservée à un opérateur du serveur, le JSON contient les titres et corps utiles à la corrélation : ne pas le publier ni le joindre à des artefacts publics. Le consommateur est dans le contrat A1 (PR #35). Aucune planification ni écriture métier n'est activée à ce stade.
