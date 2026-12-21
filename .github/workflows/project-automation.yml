@@ -1,0 +1,39 @@
+name: CFAO Project automation
+on:
+  issues:
+    types: [opened, reopened, edited, closed]
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, closed]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Optional issue to resync; leave blank to reconcile open backlog
+        required: false
+        type: string
+      reconcile:
+        description: Explicitly authorize Project synchronization
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+jobs:
+  sync-project:
+    # Owner-only until delegated contributor/bot events are qualified.
+    if: ${{ vars.CFAO_PROJECT_AUTOMATION_ENABLED == 'true' && github.actor == github.repository_owner && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name != 'workflow_dispatch' || inputs.reconcile) }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      id-token: write
+    uses: EagleFox31/appfactory-project-automation/.github/workflows/reusable-project-automation.yml@0a855b140187fbfa1e22e5beb8f9b088e8bf413d
+    with:
+      authentication: broker-user
+      broker_url: https://appfactory-project-token-broker.lawrynnjennifer.workers.dev/v1/github/user-token
+      broker_audience: appfactory-project-automation
+      appfactory_ref: 0a855b140187fbfa1e22e5beb8f9b088e8bf413d
+      runs_on: ${{ vars.PROJECT_RUNS_ON || '"ubuntu-latest"' }}
+      config_path: .github/project-config.json
+      issue_number: ${{ inputs.issue_number }}

@@ -22,3 +22,11 @@ Mode observation d'abord, puis contrôle obligatoire après qualification. Aucun
 
 ## RAIDER
 Réutiliser le collecteur CFAO Projets, les conventions Project Registry et les événements GitHub natifs. Étudier CloudEvents pour l'interopérabilité sans imposer de dépendance. Tests fournisseur/consommateur, replay, non-régression et convergence exigés avant activation.
+
+## Synchronisation GitHub Projects (C02)
+
+Adopt : [AppFactory Project Automation](https://github.com/EagleFox31/appfactory-project-automation), runtime immuable `0a855b140187fbfa1e22e5beb8f9b088e8bf413d` documenté dans son README. Le workflow consommateur utilise le broker OIDC existant, sans PAT ni nouveau service. Le tableau technique suit le cycle AppFactory ; Done n'est jamais une preuve de disponibilité métier (C04–C06). Les issues du backlog conservent leurs identifiants traceability.
+
+La configuration propose le titre `CFAO Academy Development` sur le compte propriétaire. Vérifier le titre et l'existence du tableau avant activation (le bootstrap peut créer un tableau s'il manque). Aucune mutation Project tant que `CFAO_PROJECT_AUTOMATION_ENABLED` n'est pas exactement `true`. Après fusion et vérification du titre, activer cette variable, puis lancer manuellement CFAO Project automation sur la branche par défaut avec reconcile=true ; observer la présence des items, puis relancer et vérifier l'absence de doublons. Les événements du propriétaire uniquement sont couverts initialement, conformément au périmètre broker qualifié. La création d'issues via GITHUB_TOKEN ne déclenche pas les workflows issues ; le job sync-project appelle donc le runtime partagé une fois après chaque lot réussi. En cas d'échec partiel, relancer le plan et utiliser la réconciliation manuelle.
+
+Ce raccordement ne ferme pas d'issues, n'active pas le writer de réconciliation après fusion et ne modifie pas CFAO Projets en production. Qualification live et extension aux événements contributeurs/bots restent à effectuer. Les workflows utilisent la branche par défaut de confiance et la permission d'écriture des issues reste confinée au job apply.
