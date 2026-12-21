@@ -3,7 +3,10 @@ import xml.etree.ElementTree as ET
 
 def outcomes(xml):
     result = {}
-    for case in ET.fromstring(xml).iter("testcase"):
+    root = ET.fromstring(xml)
+    if root.tag not in {"testsuite", "testsuites"}:
+        raise ValueError("Not a JUnit report")
+    for case in root.iter("testcase"):
         key = case.get("classname", "") + "::" + case.get("name", "")
         state = "failed" if case.find("failure") is not None or case.find("error") is not None else "pending" if case.find("skipped") is not None else "passed"
         if key in result:

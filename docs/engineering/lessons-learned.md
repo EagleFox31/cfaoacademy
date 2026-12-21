@@ -24,6 +24,14 @@ Une correction n'est complète que si elle s'accompagne d'une **prévention** pr
 
 ## Entrées
 
+### 2026-12-21 — Inventaire de qualification interrompu par un JUnit vide (PR #35)
+- **Symptôme** : CI #123, job Inventaire de qualification, ParseError à la lecture d'un XML vide. Les huit jobs applicatifs étaient verts, mais aucun inventaire consolidé n'était publié.
+- **Cause** : l'agrégateur supposait que chaque fichier XML téléchargé était un rapport JUnit non vide et valide. Le module operations autorise également une exécution sans tests ; l'origine exacte du fichier vide reste à confirmer.
+- **Correctif / prévention** : isoler les erreurs par rapport, conserver les résultats valides, distinguer parsed, empty, no_tests et invalid sans produire de preuve pour les trois derniers. Tests de consolidation mixte et de rapport absent.
+- **Leçon** : un succès d'exécution n'est pas une preuve fonctionnelle ; l'absence ou l'invalidité de preuve doit rester visible, sans annuler les preuves indépendantes.
+- **Catégorie** : CI/CD, qualification
+
+
 <!-- Plus récentes en haut. On n'efface ni ne réécrit une entrée : on corrige par une nouvelle entrée qui la référence. -->
 
 ### 2026-10-29 — Tables d'arbitrage needs adoptées par Django (cfao-needs) — suite de « tables inexistantes » ci-dessous
