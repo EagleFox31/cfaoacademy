@@ -603,19 +603,21 @@ jobs:
   secrets:
     name: Secret scanning
     runs-on: ubuntu-latest
-    # gitleaks-action liste les commits de la PR pour les scanner : sans
-    # `pull-requests: read`, l'appel API renvoie 403 et le job echoue AVANT tout
-    # scan. Le workflow ne declarait que `contents: read` — ce job ne pouvait donc
-    # jamais reussir sur un evenement `pull_request`.
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           lfs: true
-      - uses: gitleaks/gitleaks-action@v2.3.7
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: false
+      # Meme version du moteur que l'action precedente. Installation Go
+      # epinglee et verifiee par la base publique de sommes.
+      - run: go install github.com/zricethezav/gitleaks/v8@v8.16.1
+      - name: Scan all introduced commits, including imported roots
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+          SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python scripts/ci/secret_scan.py
