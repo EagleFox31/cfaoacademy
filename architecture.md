@@ -45,7 +45,7 @@ Stack : **Keycloak** (authentification) · **Cerbos** (autorisation) · **Django
 
 Deux services métier seulement, un PDP Cerbos partagé, un Keycloak. Le client tape les deux services derrière un reverse proxy ; chacun valide le même JWT Keycloak et délègue la décision d'accès à Cerbos.
 
-> **Décision front (à ne pas remettre en question par réflexe).** Le portail est un **SPA React/Vite en client-side rendering — pas de Next.js, pas de SSR.** Le SEO est porté par **Wagtail** (rendu server-side du site public) ; le portail étant authentifié, son contenu n'est ni indexé ni crawlé, donc le CSR suffit et reste le plus simple (fichiers statiques + BFF). Next.js n'aurait de sens que pour un frontend React **unique** couvrant aussi le public (headless Wagtail + SSR) — architecture écartée. La stack front est donc : **Wagtail server-side pour le public + SPA React/Vite pour le portail**, deux frontends distincts.
+> **Décision front (à ne pas remettre en question par réflexe).** Le portail est un **SPA React/Vite en client-side rendering — pas de Next.js, pas de SSR.** Le contenu public (blog) est servi par l'**API de lecture seule du module `cms`** (Wagtail headless, [ADR 0003](docs/adr/0003-module-cms-wagtail-headless.md)) ; Wagtail ne rend aucune page publique ; le portail étant authentifié, son contenu n'est ni indexé ni crawlé, donc le CSR suffit et reste le plus simple (fichiers statiques + BFF). Next.js n'aurait de sens que pour un frontend React **unique** couvrant aussi le public avec SSR — architecture écartée. La stack front est donc : **SPA React/Vite pour le portail et le site public, alimentée par l'API publique du `cms`**.
 
 ---
 
@@ -57,7 +57,7 @@ Deux services métier seulement, un PDP Cerbos partagé, un Keycloak. Le client 
 | | `recruitment` | 09 | Candidats, pipeline RH, décision, bascule → learner — **assigne** des évaluations ; ne possède pas les QCM |
 | | `lms` | 01 · 02 · 03 | Catalogue public, parcours, modules, **QCM / évaluations** (moteur partagé apprenants + candidats), compétences, certifications, espace KI/PIC |
 | | `analytics` | 07 · 10 | Read models, dashboards, reporting (lecture seule) |
-| | `cms` (Wagtail) | 01 (blog) | Blog vitrine : articles événements, formations passées, certifications, nouveautés |
+| | `cms` (Wagtail, module à part `cfao-cms`) | 01 (blog) | Articles vitrine : événements, formations passées, certifications, nouveautés. **API publique en lecture seule**, aucun rendu de page publique (ADR 0003) |
 | | `notifications` | 14 | Emails & notifications in-app, pilotés par les événements métier |
 | | `delivery` | 15 | Pilotage projet (roadmap, backlog, gate migration, statut tests) ; **ingestion Git** (webhooks push) ; **digest hebdomadaire** email |
 | **cfao-operations** (Node) | `sessions` | 08 | Sessions, inscriptions, présences, résultats |
@@ -70,9 +70,9 @@ Deux services métier seulement, un PDP Cerbos partagé, un Keycloak. Le client 
 
 > `analytics` reste un module Django pour l'instant. Si le besoin de perf/async se fait sentir, on l'extrait en service FastAPI séparé — sans rien changer aux autres modules.
 
-> Le module `cms` s'appuie sur **Wagtail en mode intégré (rendu server-side)** : Wagtail sert lui-même les pages publiques (vitrine + blog), ce qui donne le SEO et la prévisualisation des brouillons nativement — sans imposer un SSR React. Le **portail authentifié** (apps 02–12, **15**) reste la SPA React derrière le BFF : ce sont donc **deux frontends distincts** aux besoins opposés (public = ouvert/SEO, portail = authentifié). Le gateway route le public (`/`, `/blog`) vers Wagtail **sans auth**, et `/app` + `/api` vers le BFF. Wagtail rend aussi les pages catalogue à partir de l'API interne du module `lms` (le `lms` **possède** la donnée, Wagtail la **présente**). L'API headless de Wagtail n'est exposée que si le portail doit un jour embarquer du contenu CMS — optionnel.
+> Le module `cms` est un **module à part (`cfao-cms`)** : Wagtail y sert l'**admin** (`/cms-admin`, derrière SSO Keycloak) et une **API publique en lecture seule** ; il **ne rend aucune page publique**. Le site public et le portail sont des vues React qui lisent cette API. Voir [ADR 0003](docs/adr/0003-module-cms-wagtail-headless.md). Le `lms` **possède** la donnée du catalogue ; le `cms` ne la reproduit pas.
 
-> Le workflow éditorial (brouillon → relecture → publication) est géré par Wagtail nativement ; Cerbos ne gate que l'accès au CMS via un rôle **`content_editor`** (scope filiale ou groupe). Les éditeurs s'authentifient à l'admin Wagtail via Keycloak ; les lecteurs du blog public ne s'authentifient pas.
+> Le workflow éditorial (brouillon → relecture → publication) est géré par Wagtail ; **Cerbos est l'unique autorité** d'accès, avec les rôles **`content_editor`** (rédige) et **`content_publisher`** (publie ; un même compte peut cumuler les deux). Les éditeurs s'authentifient à l'admin via Keycloak ; la lecture de l'API publique ne demande aucune authentification.
 
 > Le module `notifications` est **piloté par les événements** : il s'abonne au flux métier des deux services et envoie en **asynchrone** (worker) — les émetteurs ignorent la logique d'envoi. Fournisseur d'email transactionnel **abstrait** derrière une interface (SES / SendGrid / Azure Communication Services), templates localisés, préférences opt-in/opt-out, et scheduler pour les notifications temporelles (rappels, certifs expirantes). C'est le cas qui justifiera un vrai broker quand le volume montera.
 
@@ -154,9 +154,9 @@ cfao-core/
 │   ├── views.py                # dashboards + reporting (utilise le query plan Cerbos)
 │   └── urls.py
 │
-├── cms/                         # app 01 (blog vitrine) — Wagtail
+├── cms/                         # app 01 (articles vitrine) — Wagtail headless, module à part (ADR 0003)
 │   ├── models.py               # ArticlePage, BlogIndexPage (StreamField)
-│   ├── api.py                  # endpoints headless (Wagtail REST API) si SPA
+│   ├── api.py                  # API publique en lecture seule (format normalize())
 │   └── # workflow éditorial + admin fournis par Wagtail
 │
 ├── notifications/               # app 14 — emails & notifs in-app (event-driven)
@@ -310,13 +310,12 @@ cerbos/
 >
 > Templates : `delivery/weekly_dev_reminder`, `delivery/weekly_digest_moa`. Canal : `notifications.channels.send_email`.
 
-**cms / blog** (Wagtail, rendu server-side)
+**cms / articles** (Wagtail headless, module `cfao-cms`, lecture seule en public)
 
 | Méthode | Endpoint | Rôle |
 |---------|----------|------|
-| pages | `/`, `/blog`, `/blog/{slug}` — rendues par Wagtail | public (non authentifié) |
-| admin | `/cms-admin` — rédaction, relecture, publication | `content_editor` |
-| GET | `/api/v2/pages` — API headless (optionnel, si le portail embarque du contenu) | selon besoin |
+| GET | `/api/v1/cms/articles`, `/api/v1/cms/articles/{slug}` — API publique en lecture seule, langue `fr`/`en`/`pt`, repli `fr` signalé par `fallback: true` | public (non authentifié) |
+| admin | `/cms-admin` — rédaction, relecture, publication | `content_editor` · `content_publisher` |
 
 **operations** (`/api/v1/ops`, service Node)
 

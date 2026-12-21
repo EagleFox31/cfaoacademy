@@ -33,9 +33,9 @@ test:
 # Binaire local s'il existe, sinon l'image officielle.
 policy-test:
 	@if command -v $(CERBOS) >/dev/null 2>&1; then \
-		$(CERBOS) compile --tests=cerbos/tests cerbos/policies; \
+		$(CERBOS) compile --tests=../cerbos/tests ../cerbos/policies; \
 	else \
-		MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR)/cerbos:/work" $(CERBOS_IMAGE) \
+		MSYS_NO_PATHCONV=1 docker run --rm -v "$(abspath ../cerbos):/work" $(CERBOS_IMAGE) \
 			compile --tests=/work/tests /work/policies; \
 	fi
 

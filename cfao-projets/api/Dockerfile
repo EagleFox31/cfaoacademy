@@ -35,6 +35,5 @@ ENV PATH=/opt/venv/bin:$PATH \
 USER service
 EXPOSE 5175
 
-# Migrations puis compte technique (mode local) avant de servir. Le service
-# `synchro` du compose reutilise cette image avec sa propre commande.
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py compte_technique && exec gunicorn config.wsgi:application --bind 0.0.0.0:5175 --workers 2 --threads 4 --timeout 60 --access-logfile -"]
+# Le job compose pj-migrate prepare la base avant le demarrage de Gunicorn.
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:5175", "--workers", "2", "--threads", "4", "--timeout", "60", "--access-logfile", "-"]

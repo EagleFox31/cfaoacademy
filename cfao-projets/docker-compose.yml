@@ -1,5 +1,5 @@
 # Gestionnaire de projets, module detachable : cette pile se lance seule,
-# sans rien emprunter au reste de la plateforme.
+# avec le bundle Cerbos commun versionne a la racine.
 #   cp .env.example .env && docker compose up --build -d
 # Interface et API : http://localhost:8094 (PJ_PORT). Seule la passerelle
 # est publiee (127.0.0.1 par defaut, PJ_BIND) ; l'API, la base et Cerbos restent
@@ -42,8 +42,8 @@ services:
     environment:
       CERBOS_NO_TELEMETRY: "1"
     volumes:
-      - ./cerbos/policies:/policies:ro
-      - ./cerbos/config.yaml:/config/config.yaml:ro
+      - ../cerbos/policies:/policies:ro
+      - ../cerbos/config.yaml:/config/config.yaml:ro
     healthcheck:
       test: ["CMD", "/cerbos", "healthcheck", "--config=/config/config.yaml"]
       interval: 15s
@@ -56,7 +56,7 @@ services:
     logging: *journaux
     mem_limit: 1g
     env_file: .env
-    environment:
+    environment: &pj-api-env
       DATABASE_URL: postgres://${POSTGRES_USER:-projets}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-projets}
       CERBOS_HTTP: http://cerbos:3592
       # Le module fixe son propre nom de cookie (meme hote = meme site que le portail).
@@ -64,11 +64,12 @@ services:
       # Pages autorisees a ecrire : la passerelle, sur son port publie.
       ORIGINES_AUTORISEES: ${ORIGINES_AUTORISEES:-http://localhost:${PJ_PORT:-8094},http://127.0.0.1:${PJ_PORT:-8094}}
       PJ_URL_PUBLIQUE: ${PJ_URL_PUBLIQUE:-http://localhost:${PJ_PORT:-8094}}
-    volumes:
+    volumes: &pj-api-volumes
       # Profils locaux et, en mode local, empreintes des mots de passe.
       - pj-donnees:/donnees
     depends_on:
       db: { condition: service_healthy }
+      pj-migrate: { condition: service_completed_successfully }
       cerbos: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:5175/apercu/sante"]
@@ -79,6 +80,18 @@ services:
 
   # Lecture periodique des depots GitHub (commits, auteurs, diff). Sans jeton,
   # seuls les depots publics sont lus ; le webhook reste optionnel.
+  # Job ponctuel : meme image, memes donnees, sans ecraser le compte existant.
+  pj-migrate:
+    build: ./api
+    restart: "no"
+    logging: *journaux
+    env_file: .env
+    environment: *pj-api-env
+    volumes: *pj-api-volumes
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py compte_technique"]
+    depends_on:
+      db: { condition: service_healthy }
+
   synchro:
     build: ./api
     restart: unless-stopped
@@ -92,6 +105,7 @@ services:
     command: ["sh", "-c", "python manage.py synchroniser_github --boucle --intervalle ${SYNCHRO_INTERVALLE:-900}"]
     depends_on:
       api: { condition: service_healthy }
+      pj-migrate: { condition: service_completed_successfully }
 
   gateway:
     build:

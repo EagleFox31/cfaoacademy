@@ -31,7 +31,7 @@ git diff --stat <commit de la version précédente> origin/main -- cfao-comptes-
 |---|---|
 | `web/` ou `gateway/` | `gateway` |
 | `api/` | `api` |
-| `cerbos/` | `cerbos` |
+| `../cerbos/` (bundle commun de la plateforme) | `cerbos` |
 | autre (scripts, compose, docs) | aucune |
 
 ## 2a. Reconstruction complète (cas normal)
@@ -42,7 +42,8 @@ Contexte : dossier `cfao-comptes-rendus/`. `V` est le nouveau tag, par exemple `
 V=v0.4.0
 docker build -t antifragile237/cfao-comptes-rendus-gateway:$V -f gateway/Dockerfile .
 docker build -t antifragile237/cfao-comptes-rendus-api:$V api
-docker build -t antifragile237/cfao-comptes-rendus-cerbos:$V cerbos
+# Bundle Cerbos commun (socle, needs, comptes rendus) : un seul jeu de policies.
+docker build -t antifragile237/cfao-comptes-rendus-cerbos:$V ../cerbos
 ```
 
 Il faut que Docker accède à Docker Hub (images de base `python`, `node`, `nginx`, `cerbos`).
@@ -101,6 +102,7 @@ for i in gateway api cerbos; do docker manifest inspect antifragile237/cfao-comp
 
 | Version | Date | Source | Contenu |
 |---|---|---|---|
+| v0.5.0 | 19/11/2026 | `feature/15-1-cerbos-pdp-unique` 6fb27c5 | Les 3 images reconstruites. `gateway` sert sous `/cr/` (la racine redirige en 308), onglets rechargés seuls après une mise à jour. `api` : job `migrate` dans le compose. `cerbos` = bundle commun `../cerbos` (même digest que `cfao-cerbos:v0.1.0`). |
 | v0.4.1 | 29/10/2026 | `feature/04-5-v0.4.0` ffecc97 | `gateway` reconstruite depuis `git archive` (messages d'erreur de connexion en blanc), digest `sha256:ffd55742…6cdc`. `api` et `cerbos` re-taguées depuis la v0.4.0. |
 | v0.4.0 | 29/10/2026 | `feature/04-5-v0.4.0` (main + 04-5) | Les 3 images reconstruites (`api` en `--no-cache` pour LibreOffice et les polices). Journal des erreurs (migration `0003`, règle Cerbos), compte technique sans identifiant par défaut, annonce de mise à jour par rôle. |
 | v0.3.0 | 27/10/2026 | `main` 34a9666 | `gateway` refaite par modification de la v0.2.0 (front : choix des éléments à retrouver dans les prochains comptes rendus). `api` et `cerbos` identiques à la v0.2.0. |

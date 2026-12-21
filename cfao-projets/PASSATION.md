@@ -339,3 +339,8 @@ Journal en ajout seulement : chaque session ajoute une entrée datée à la fin.
 - Ancien depot `EagleFox31/cfao-projets` : a archiver (pas supprimer) apres fusion, avec un renvoi dans son README.
 - Inchange : `api/profils-locaux.json` (adresses reelles) suit le module, deja public auparavant ; decision toujours en attente.
 - Greffe fonctionnelle (route passerelle, lien portail, `mail-api:5180`, registre des contrats) toujours reportee.
+
+### 2026-12-21 — Reconciliation PR #34 avec main
+- Le bundle Cerbos unique de main refuse les dossiers de policies locaux : migration des policies, schemas et tests vers cerbos/ a la racine, sans changer les decisions d'autorisation. Schema projets namespacé.
+- Le controle de bootstrap de main impose un job ponctuel : pj-migrate adopte le comportement de demarrage existant, API et synchro attendent sa reussite. Compatibilite de l'image prod anterieure preservee via commande API explicite.
+- CI racine : tests API, interface, bundle central. Aucun deploiement.

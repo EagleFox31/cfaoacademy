@@ -1,0 +1,102 @@
+# cfao-cms (admin Wagtail + API publique en lecture seule) : production, derriere cfao-edge.
+# Image Docker Hub, aucun code source sur le serveur :
+#   docker compose --env-file .env -f docker-compose.prod.yml up -d
+# Prerequis : le PDP commun (reseau cfao-maillage) et le Keycloak commun (reseau identite).
+# cms-migrate cree ou complete la base a chaque `up` (AGENTS.md §7), sans rien ecraser.
+# S'il echoue, l'API ne demarre pas : `docker compose logs cms-migrate`.
+# Seule entree : cms-web sur 127.0.0.1 ; edge est le seul a l'appeler.
+
+name: cfao-cms
+
+x-env: &cms_env
+  DJANGO_SETTINGS_MODULE: config.settings.prod
+  CMS_SECRET_KEY: ${CMS_SECRET_KEY:?CMS_SECRET_KEY est obligatoire}
+  # Mot de passe en hexadecimal (openssl rand -hex 32) : il entre tel quel dans l'URL.
+  DATABASE_URL: postgres://cms:${CMS_DB_PASSWORD:?CMS_DB_PASSWORD est obligatoire}@cms-db:5432/cms
+  CMS_ALLOWED_HOSTS: ${CMS_ALLOWED_HOSTS:?CMS_ALLOWED_HOSTS manquant (hotes publics + cms-api)}
+  CMS_CSRF_TRUSTED_ORIGINS: ${CMS_CSRF_TRUSTED_ORIGINS:?CMS_CSRF_TRUSTED_ORIGINS manquant}
+  CMS_ADMIN_BASE_URL: ${CMS_SITE_PUBLIC_URL:?CMS_SITE_PUBLIC_URL manquant}
+  CMS_SITE_PUBLIC_URL: ${CMS_SITE_PUBLIC_URL:?}
+  CMS_APERCU_FRONT_URL: ${CMS_APERCU_FRONT_URL:-}
+  CMS_OIDC_ISSUER: ${CMS_OIDC_ISSUER:?CMS_OIDC_ISSUER manquant (ex. https://<hote>/auth/realms/cfao)}
+  CMS_OIDC_INTERNAL_BASE: ${CMS_OIDC_INTERNAL_BASE:-http://keycloak:8080/auth/realms/cfao}
+  CMS_OIDC_CLIENT_ID: ${CMS_OIDC_CLIENT_ID:-cfao-cms}
+  CERBOS_HTTP: ${CERBOS_HTTP:-http://cerbos:3592}
+  CMS_STORAGE: filesystem
+  CMS_MEDIA_ROOT: /donnees/medias
+
+services:
+  cms-db:
+    mem_limit: 256m
+    restart: unless-stopped
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cms
+      POSTGRES_USER: cms
+      POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:?}
+    volumes:
+      - cms-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cms -d cms"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+
+  # Job ponctuel sur l'image de l'API : le code qui migre est celui qui sert.
+  cms-migrate:
+    mem_limit: 256m
+    restart: "no"
+    image: antifragile237/cfao-cms-api:${CMS_VERSION:?CMS_VERSION manquant}
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    environment: *cms_env
+    depends_on:
+      cms-db:
+        condition: service_healthy
+
+  cms-api:
+    mem_limit: 384m
+    restart: unless-stopped
+    image: antifragile237/cfao-cms-api:${CMS_VERSION:?}
+    environment:
+      <<: *cms_env
+      # Envoi des videos (environ 100 Mo) : delai plus long que les 30 s par defaut.
+      GUNICORN_CMD_ARGS: --timeout 120
+    volumes:
+      - cms-medias:/donnees/medias
+    # cfao-maillage : le PDP ; identite : jetons et cles du Keycloak commun.
+    networks: [default, cfao-maillage, identite]
+    depends_on:
+      cms-migrate:
+        condition: service_completed_successfully
+
+  cms-web:
+    mem_limit: 32m
+    restart: unless-stopped
+    image: nginx:1.27-alpine
+    volumes:
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./web/proxy-entetes.inc:/etc/nginx/conf.d/proxy-entetes.inc:ro
+      - cms-medias:/medias:ro
+    # Local seulement : cfao-edge est la seule entree.
+    ports:
+      - "${CMS_BIND:-127.0.0.1}:${CMS_PORT:-8100}:8080"
+    depends_on:
+      cms-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  cms-db-data:
+  cms-medias:
+
+networks:
+  # Clé et nom identiques dans chaque compose (edge/tests/test_edge_config.py).
+  cfao-maillage:
+    name: cfao-maillage
+  identite:
+    name: ${IDENTITY_NETWORK:-cfao-identity_default}
+    external: true

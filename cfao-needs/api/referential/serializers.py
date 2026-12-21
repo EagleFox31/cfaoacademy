@@ -14,7 +14,8 @@ class CatalogFamilySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CatalogFamily
-        fields = ["id", "key", "label", "pole", "has_brands", "status", "is_open", "sort_order"]
+        fields = ["id", "key", "label", "pole", "activity", "has_brands", "status", "is_open",
+                  "sort_order"]
 
 
 class OrgUnitSerializer(serializers.ModelSerializer):

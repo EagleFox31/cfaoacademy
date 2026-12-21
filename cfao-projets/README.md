@@ -68,7 +68,7 @@ l'API sur 5175).
 
 ## Autorisations
 
-Cerbos (`cerbos/policies`, défaut : tout refuser). Résumé :
+Cerbos (`../cerbos/policies/resource_policies/projets`, défaut : tout refuser). Résumé :
 
 | Action | Qui |
 | --- | --- |
@@ -78,7 +78,7 @@ Cerbos (`cerbos/policies`, défaut : tout refuser). Résumé :
 | Proposer une modification | tout membre, et tout profil du même périmètre |
 | Journal des erreurs | `superadmin`, `build_team` |
 
-`make policy-test` rejoue les cas de `cerbos/tests`.
+`make policy-test` compile le bundle commun et rejoue tous ses tests, dont `../cerbos/tests/projets`.
 
 ## Contrat HTTP
 
@@ -92,3 +92,9 @@ Les réponses sont en JSON ; les erreurs portent `{ "erreur": "..." }`.
 - `docs/engineering/lessons-learned.md` : mémoire des erreurs et near miss.
 - `CLAUDE.md` : conventions courtes du dépôt (stack, préfixes, contraintes).
 - `PASSATION.md` : journal de passation (ajout seulement).
+
+## Adoption dans CFAO Academy
+
+Le module se lance depuis le monorepo : le compose de développement utilise le bundle Cerbos commun à la racine (schémas projets isolés). Aucun second jeu de politiques n'est maintenu. Le compose de production conserve l'image autonome déjà publiée pour compatibilité ; un futur déploiement de l'image commune nécessite une validation explicite et un nouveau tag.
+
+Les deux composes préparent la base via le job ponctuel `pj-migrate` (migrations et compte technique uniquement s'il manque), avant l'API et la synchronisation. Aucun compte de démonstration n'est créé par ce job. Les workflows imbriqués de l'ancien dépôt ne sont pas exécutés par GitHub dans le monorepo ; la CI racine fait désormais foi.
