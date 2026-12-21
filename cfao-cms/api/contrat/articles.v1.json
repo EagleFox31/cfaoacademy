@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cfao-academy/contrat/cms/articles.v1.json",
+  "title": "API publique cfao-cms v1 (lecture seule)",
+  "description": "GET /api/v1/cms/articles?lang=fr|en|pt, GET /api/v1/cms/articles/{slug}?lang=..., GET /api/v1/cms/apercu?jeton=... . Format compatible avec normalize() de frontend/src/data/articles/index.js. Public : Cache-Control public, max-age=60. Apercu et erreurs : Cache-Control no-store. Le HTML de corps[].html vient d'un editeur restreint (h2, h3, gras, italique, listes, liens) ; le front le nettoie quand meme avant affichage.",
+  "$defs": {
+    "url": { "type": "string", "minLength": 1 },
+    "article": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "lang", "fallback", "cat", "date", "brand", "tone", "titre", "resume", "readtime",
+                   "views", "contenu", "corps", "cover", "photos", "videos", "fichiers", "seo"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[-a-zA-Z0-9_]+$", "description": "slug de la version francaise, identique dans toutes les langues" },
+        "lang": { "enum": ["fr", "en", "pt"] },
+        "fallback": { "type": "boolean", "description": "true : la traduction demandee n'est pas publiee, le francais est renvoye" },
+        "apercu": { "const": true, "description": "present seulement sur /apercu" },
+        "cat": { "enum": ["Evènements", "Formation", "Certification", "Nouveauté"] },
+        "date": { "type": ["string", "null"], "format": "date" },
+        "brand": { "type": ["string", "null"] },
+        "tone": { "enum": ["t1", "t2", "t3", "t4"] },
+        "titre": { "type": "string", "minLength": 1 },
+        "resume": { "type": "string" },
+        "readtime": { "type": "string", "pattern": "^[0-9]+ min$" },
+        "views": { "type": "integer", "minimum": 0 },
+        "contenu": { "type": "string", "description": "texte brut, paragraphes separes par \\n\\n" },
+        "corps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "object", "additionalProperties": false, "required": ["type", "html"],
+                "properties": { "type": { "const": "paragraphe" }, "html": { "type": "string" } } },
+              { "type": "object", "additionalProperties": false, "required": ["type", "url", "alt"],
+                "properties": { "type": { "const": "image" }, "url": { "$ref": "#/$defs/url" }, "alt": { "type": "string" } } },
+              { "type": "object", "additionalProperties": false, "required": ["type", "url"],
+                "properties": { "type": { "const": "video" }, "url": { "$ref": "#/$defs/url" } } },
+              { "type": "object", "additionalProperties": false, "required": ["type", "titre", "url"],
+                "properties": { "type": { "const": "fichier" }, "titre": { "type": "string" }, "url": { "$ref": "#/$defs/url" } } }
+            ]
+          }
+        },
+        "cover": { "type": ["string", "null"] },
+        "photos": { "$ref": "#/$defs/liste_urls" },
+        "videos": { "$ref": "#/$defs/liste_urls" },
+        "fichiers": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["titre", "url"],
+                     "properties": { "titre": { "type": "string" }, "url": { "$ref": "#/$defs/url" } } }
+        },
+        "seo": {
+          "type": "object", "additionalProperties": false, "required": ["titre", "description", "image", "url"],
+          "properties": {
+            "titre": { "type": "string" }, "description": { "type": "string" },
+            "image": { "type": ["string", "null"] }, "url": { "$ref": "#/$defs/url" }
+          }
+        }
+      }
+    },
+    "liste_urls": {
+      "type": "object", "additionalProperties": false, "required": ["count", "urls"],
+      "properties": { "count": { "type": "integer", "minimum": 0 }, "urls": { "type": "array", "items": { "$ref": "#/$defs/url" } } }
+    },
+    "liste": {
+      "type": "object", "additionalProperties": false, "required": ["lang", "count", "articles"],
+      "properties": {
+        "lang": { "enum": ["fr", "en", "pt"] },
+        "count": { "type": "integer", "minimum": 0 },
+        "articles": { "type": "array", "items": { "$ref": "#/$defs/article" } }
+      }
+    },
+    "erreur": {
+      "type": "object", "required": ["erreur"],
+      "properties": { "erreur": { "type": "string" }, "langues": { "type": "array" } }
+    }
+  }
+}

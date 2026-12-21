@@ -51,3 +51,15 @@ class ProjectAutomationTests(unittest.TestCase):
         self.assertTrue(config["project"]["importOpenIssues"])
         self.assertNotIn("statusTransitions", config)
         self.assertNotIn("fields", config)
+
+    def test_database_specific_reports_are_preserved(self):
+        jobs = self.read("ci.yml")["jobs"]
+        for name in ("needs", "planning"):
+            runs = [step.get("run", "") for step in jobs[name]["steps"]]
+            self.assertIn("pytest -q --junitxml=traceability-junit.xml", runs)
+            self.assertTrue(any("--ds=config.settings.test_pg" in run and
+                                "--junitxml=traceability-junit-pg.xml" in run for run in runs))
+            uploads = [step["with"]["path"] for step in jobs[name]["steps"]
+                       if step.get("uses") == "actions/upload-artifact@v4"]
+            self.assertTrue(any("traceability-junit-pg.xml" in paths for paths in uploads))
+        self.assertTrue({"needs", "planning", "supervision"} <= set(jobs["traceability-inventory"]["needs"]))

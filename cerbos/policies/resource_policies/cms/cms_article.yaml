@@ -1,0 +1,15 @@
+# Ressource « cms_article » : articles du CMS. Le workflow brouillon -> relecture -> publication
+# reste dans Wagtail ; Cerbos décide qui peut faire quoi (un compte peut cumuler les deux rôles).
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  version: default
+  resource: cms_article
+  rules:
+    # Rédiger et soumettre à la relecture.
+    - actions: ["read", "create", "update", "submit"]
+      effect: EFFECT_ALLOW
+      roles: ["content_editor", "content_publisher"]
+    # Rendre public, retirer, supprimer.
+    - actions: ["publish", "unpublish", "delete"]
+      effect: EFFECT_ALLOW
+      roles: ["content_publisher"]

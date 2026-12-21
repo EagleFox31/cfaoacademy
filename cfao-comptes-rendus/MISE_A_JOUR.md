@@ -36,8 +36,11 @@ fenêtre demande d'enregistrer le travail en cours.
 
 ```sh
 ID=maj-$(date +%Y%m%d-%H%M)
-echo "{\"id\": \"$ID\", \"etat\": \"compte\"}" | dc exec -T gateway sh -c 'cat > /usr/share/nginx/html/maintenance.json'
+echo "{\"id\": \"$ID\", \"etat\": \"compte\"}" | dc exec -T gateway sh -c 'cat > /usr/share/nginx/html/cr/maintenance.json'
 ```
+
+Depuis la v0.5.0, l'interface est servie sous `/cr/` : le fichier est dans `html/cr/`.
+Passerelle encore en v0.4.1 ou avant : `html/maintenance.json`.
 
 Garder la même valeur `ID` jusqu'à l'étape 6.
 
@@ -119,11 +122,20 @@ cat > /tmp/fin.json <<EOF
   {"texte": "L'équipe technique voit tous les comptes rendus.", "pour": ["superadmin"]}
  ]}
 EOF
-dc exec -T gateway sh -c 'cat > /usr/share/nginx/html/maintenance.json' < /tmp/fin.json
+dc exec -T gateway sh -c 'cat > /usr/share/nginx/html/cr/maintenance.json' < /tmp/fin.json
 ```
 
 La fenêtre « Mise à jour terminée » reste ouverte tant qu'il y a des nouveautés à lire ;
-chaque utilisateur clique sur « Compris ». Le fichier repart à
+chaque utilisateur clique sur « Compris ». Personne n'a à recharger la page :
+
+- depuis la v0.4.3, à l'état `terminee`, chaque onglet qui a vu le compte à rebours
+  enregistre et se recharge seul, une fois, sur la nouvelle version ;
+- un onglet resté sur une version précédente (v0.4.2 ou avant, sans ce code) continue de
+  fonctionner : ses appels suivent les redirections, et s'il demande un morceau de
+  l'ancienne interface (export Excel), la passerelle lui renvoie de quoi se recharger
+  sur la nouvelle version.
+
+Le fichier repart à
 `{"id": null, "etat": "aucune"}` au prochain redémarrage de la passerelle.
 
 ## Revenir à la version précédente
@@ -152,6 +164,7 @@ Le script `deploy` n'est pas utilisable dans ce cas, car il commence par un tél
 
 | Version | Date | Changement |
 |---|---|---|
+| v0.5.0 | 19/11/2026 | Interface servie sous `/cr/` (la racine redirige), onglets rechargés seuls après une mise à jour, règles Cerbos communes à la plateforme. L'API ne migre plus à son démarrage. |
 | v0.4.1 | 29/10/2026 | Messages d'erreur de connexion lisibles (texte blanc) ; `ORIGINES_AUTORISEES` documentée, obligatoire depuis la v0.4.0. |
 | v0.4.0 | 29/10/2026 | Graphiques de l'aperçu, anneau de satisfaction, annonce de mise à jour par rôle, journal des erreurs et compte technique (`CR_COMPTE_TECHNIQUE*` à ajouter au `.env`). |
 | v0.3.0 | 27/10/2026 | Choix des éléments à retrouver dans les prochains comptes rendus. |
