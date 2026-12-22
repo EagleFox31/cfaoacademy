@@ -1,0 +1,15 @@
+{
+  "project": {
+    "owner": "EagleFox31",
+    "title": "CFAO Academy Development",
+    "bootstrap": true,
+    "template": "appfactory-product",
+    "linkRepository": true,
+    "importOpenIssues": true,
+    "createBoardView": true
+  },
+  "bootstrap": {
+    "boardViewName": "AppFactory Board"
+  },
+  "metadataCommentKey": "appfactory-project"
+}

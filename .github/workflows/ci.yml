@@ -367,7 +367,14 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-core/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-core
+          path: cfao-core/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   needs:
     name: cfao-needs (app 16 · Django · pytest)
@@ -394,9 +401,18 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-needs/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
       # Trigger de version, outbox et NOTIFY : Postgres seulement.
-      - run: pytest analytics -q --ds=config.settings.test_pg
+      - run: pytest analytics -q --ds=config.settings.test_pg --junitxml=traceability-junit-pg.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-needs
+          path: |
+            cfao-needs/api/traceability-junit.xml
+            cfao-needs/api/traceability-junit-pg.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   planning:
     name: cfao-planning (app 05 · Django · pytest)
@@ -423,11 +439,20 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-planning/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
       # Écritures concurrentes : SQLite ne verrouille pas les lignes, seul Postgres le prouve.
-      - run: pytest planning/tests/test_cost_key_cells_pg.py -q --ds=config.settings.test_pg
+      - run: pytest planning/tests/test_cost_key_cells_pg.py -q --ds=config.settings.test_pg --junitxml=traceability-junit-pg.xml
         env:
           PLANNING_TEST_PG_HOST: localhost
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-planning
+          path: |
+            cfao-planning/api/traceability-junit.xml
+            cfao-planning/api/traceability-junit-pg.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   supervision:
     name: cfao-supervision (Django · pytest)
@@ -444,7 +469,14 @@ jobs:
           cache-dependency-path: cfao-supervision/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       # Tests en SQLite mémoire ; Docker est simulé, y compris la liste blanche du proxy du socket.
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-supervision
+          path: cfao-supervision/api/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   needs-web:
     name: cfao-needs (app 16 · Vite · test + build)
@@ -462,7 +494,14 @@ jobs:
           cache: npm
           cache-dependency-path: cfao-needs/web/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-needs-web
+          path: cfao-needs/web/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
       - run: npm run build
 
   operations:
@@ -482,7 +521,14 @@ jobs:
           cache-dependency-path: cfao-operations/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-operations
+          path: cfao-operations/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
       - run: npm run build
 
   mail:
@@ -509,7 +555,14 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-academy-mail/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-mail
+          path: cfao-academy-mail/api/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   frontend:
     name: frontend (Vite · build)
@@ -527,7 +580,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-frontend
+          path: frontend/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
       - run: npm run build
 
   cr-web:
@@ -544,7 +604,14 @@ jobs:
           cache: npm
           cache-dependency-path: cfao-comptes-rendus/web/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-cr-web
+          path: cfao-comptes-rendus/web/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
       - run: npm run build
 
   rapports:
@@ -565,7 +632,14 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-crosextra-carlito
       - run: pip install -r requirements-dev.txt
       # Le rendu LibreOffice est saute sans LibreOffice ; le reste s'execute.
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-rapports
+          path: cfao-comptes-rendus/api/traceability-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   projets:
     name: cfao-projets (app 15 · Django · pytest)
@@ -581,7 +655,13 @@ jobs:
           cache: pip
           cache-dependency-path: cfao-projets/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-projets
+          path: cfao-projets/api/traceability-junit.xml
+          retention-days: 7
 
   projets-web:
     name: cfao-projets (app 15 · Vite · test + build)
@@ -597,7 +677,13 @@ jobs:
           cache: npm
           cache-dependency-path: cfao-projets/web/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=traceability-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-junit-projets-web
+          path: cfao-projets/web/traceability-junit.xml
+          retention-days: 7
       - run: npm run build
 
   secrets:
@@ -621,3 +707,30 @@ jobs:
         env:
           SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python scripts/ci/secret_scan.py
+
+  traceability-inventory:
+    name: Inventaire de qualification
+    needs: [core, needs, planning, supervision, needs-web, operations, mail, frontend, cr-web, rapports, projets, projets-web]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: traceability-junit-*
+          path: traceability-reports
+      - name: Consolidate reports and job outcomes
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p traceability-reports
+          python contracts/project-traceability/v1/inventory.py traceability-reports > inventory.json
+          python -c 'import json,os; p="inventory.json"; d=json.load(open(p)); d.update(repository=os.environ["GITHUB_REPOSITORY"],revision=os.environ["GITHUB_SHA"],run_id=os.environ["GITHUB_RUN_ID"],run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],jobs={k:v["result"] for k,v in json.loads(os.environ["JOB_RESULTS"]).items()}); open(p,"w").write(json.dumps(d,indent=2))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traceability-inventory
+          path: inventory.json
+          retention-days: 7

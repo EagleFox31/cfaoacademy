@@ -181,6 +181,7 @@ class Depot(models.Model):
     # depot est suivi en entier, aucune pour un sous-dossier de monorepo (on ne
     # sait pas a quel module une issue appartient sans etiquette).
     issues_etiquette = models.CharField(max_length=50, blank=True)
+    traceabilite_active = models.BooleanField(default=False)
     derniere_synchro = models.DateTimeField(null=True, blank=True)
     derniere_erreur = models.CharField(max_length=500, blank=True)
     ajoute_le = models.DateTimeField(auto_now_add=True)
@@ -206,6 +207,16 @@ class Depot(models.Model):
 
     def __str__(self):
         return self.plein_nom
+
+
+class ObservationTraceabilite(models.Model):
+    """Derniere observation interne valide : jamais exposee par les API publiques."""
+    depot = models.OneToOneField(Depot, on_delete=models.CASCADE, related_name="observation_traceabilite")
+    snapshot = models.JSONField(default=dict, blank=True)
+    digest = models.CharField(max_length=64, blank=True)
+    derniere_tentative = models.DateTimeField(null=True, blank=True)
+    dernier_succes = models.DateTimeField(null=True, blank=True)
+    derniere_erreur = models.CharField(max_length=80, blank=True)
 
 
 class Commit(models.Model):

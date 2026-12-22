@@ -11,7 +11,7 @@ import time
 
 from django.core.management.base import BaseCommand
 
-from projets import erreurs, github
+from projets import erreurs, github, traceability_observation
 from projets.models import Depot
 
 journal = logging.getLogger(__name__)
@@ -48,5 +48,11 @@ class Command(BaseCommand):
             except Exception as exc:  # noqa: BLE001 — un depot ne bloque pas les autres
                 erreurs.noter("synchro", f"synchroniser {depot.plein_nom}", repr(exc))
                 journal.exception("synchronisation %s", depot.plein_nom)
+            if depot.traceabilite_active:
+                try:
+                    etat = traceability_observation.rafraichir(depot)
+                    self.stdout.write(f"{depot.plein_nom} : traceabilite {etat}")
+                except Exception:  # isolation du collecteur secondaire
+                    journal.error("observation traceabilite impossible pour depot %s", depot.pk)
         if total:
             github.rattacher_personnes()

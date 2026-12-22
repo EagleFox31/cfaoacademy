@@ -1,0 +1,38 @@
+name: Project traceability checks
+on:
+  pull_request:
+    paths:
+      - 'contracts/project-traceability/**'
+      - 'backlog.md'
+      - '.github/workflows/project-traceability-check.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/project-traceability-apply.yml'
+      - '.github/workflows/project-automation.yml'
+      - '.github/project-config.json'
+  push:
+    paths:
+      - 'contracts/project-traceability/**'
+      - 'backlog.md'
+      - '.github/workflows/project-traceability-check.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/project-traceability-apply.yml'
+      - '.github/workflows/project-automation.yml'
+      - '.github/project-config.json'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install jsonschema==4.23.0 PyYAML==6.0.2
+      - run: python -m unittest discover -s contracts/project-traceability/v1 -p 'test_*.py'
+      - run: python contracts/project-traceability/v1/catalog.py > catalog.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traceability-catalog
+          path: catalog.json
+          retention-days: 7

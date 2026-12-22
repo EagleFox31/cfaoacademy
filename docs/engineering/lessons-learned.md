@@ -48,6 +48,19 @@ Une correction n'est complète que si elle s'accompagne d'une **prévention** pr
 - **Catégorie** : sécurité CI, import d'historique.
 
 
+### 2026-12-21 — Réintégration du contrat de traçabilité sur main (PR #35)
+- **Contexte** : la branche de traçabilité avait divergé pendant 237 nouveaux commits sur main ; chevauchements CI, directives agents et mémoire des erreurs.
+- **Prévention** : fusion à trois voies, conservation des jobs et directives de main, rapports JUnit distincts pour PostgreSQL et SQLite, vérification de la syntaxe et des jobs préexistants. Aucun remplacement global de main.
+- **Leçon** : mettre à jour une branche avant qualification finale et ne jamais sacrifier un test de base de données lors d'une réconciliation de CI.
+
+### 2026-12-21 — Inventaire de qualification interrompu par un JUnit vide (PR #35)
+- **Symptôme** : CI #123, job Inventaire de qualification, ParseError à la lecture d'un XML vide. Les huit jobs applicatifs étaient verts, mais aucun inventaire consolidé n'était publié.
+- **Cause** : l'agrégateur supposait que chaque fichier XML téléchargé était un rapport JUnit non vide et valide. Le module operations autorise également une exécution sans tests ; l'origine exacte du fichier vide reste à confirmer.
+- **Correctif / prévention** : isoler les erreurs par rapport, conserver les résultats valides, distinguer parsed, empty, no_tests et invalid sans produire de preuve pour les trois derniers. Tests de consolidation mixte et de rapport absent.
+- **Leçon** : un succès d'exécution n'est pas une preuve fonctionnelle ; l'absence ou l'invalidité de preuve doit rester visible, sans annuler les preuves indépendantes.
+- **Catégorie** : CI/CD, qualification
+
+
 <!-- Plus récentes en haut. On n'efface ni ne réécrit une entrée : on corrige par une nouvelle entrée qui la référence. -->
 
 ### 2026-11-19 — Build continu de la recette arrêté comme « orphelin » (conteneur front partagé)

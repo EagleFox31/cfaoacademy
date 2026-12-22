@@ -1,6 +1,12 @@
 """Read-only bridge to the A1 traceability contract (snapshot v1)."""
+import hashlib
+import json
+from datetime import timedelta
+
+from django.db import transaction
 from django.utils import timezone
 from . import github
+from .models import Depot, ObservationTraceabilite
 
 
 def _record(row):
@@ -28,3 +34,51 @@ def observer(depot):
             "coverage": {"issues": "complete", "pulls": "complete", "commits": "partial"},
             "issues": sorted(issues, key=lambda x: x["number"]),
             "pulls": sorted(pulls, key=lambda x: x["number"]), "commits": commits}
+
+
+INTERVALLE = timedelta(hours=1)
+
+
+def rafraichir(depot):
+    """Une tentative par heure, sans effacer la preuve precedente en cas d'echec."""
+    debut = timezone.now()
+    with transaction.atomic():
+        courant = Depot.objects.select_for_update().get(pk=depot.pk)
+        if not courant.traceabilite_active or courant.chemin:
+            return "desactive"
+        observation, _ = ObservationTraceabilite.objects.get_or_create(depot=courant)
+        if observation.derniere_tentative and debut - observation.derniere_tentative < INTERVALLE:
+            return "recent"
+        observation.derniere_tentative = debut
+        observation.save(update_fields=["derniere_tentative"])
+
+    try:
+        snapshot = observer(courant)
+        payload = {k: v for k, v in snapshot.items() if k != "observed_at"}
+        digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                                           separators=(",", ":")).encode("utf-8")).hexdigest()
+        erreur = ""
+    except (github.ErreurGitHub, ValueError, KeyError, TypeError) as exc:
+        erreur = type(exc).__name__  # Ne pas stocker de texte issu de GitHub.
+        snapshot = None
+
+    with transaction.atomic():
+        courant_final = Depot.objects.select_for_update().filter(pk=depot.pk).first()
+        if (not courant_final or not courant_final.traceabilite_active or courant_final.chemin
+                or courant_final.plein_nom != courant.plein_nom
+                or courant_final.jeton_variable != courant.jeton_variable):
+            return "desactive"
+        observation = ObservationTraceabilite.objects.filter(depot=courant_final).first()
+        if not observation or observation.derniere_tentative != debut:
+            return "depasse"
+        observation.derniere_erreur = erreur
+        champs = ["derniere_erreur"]
+        if snapshot is not None:
+            observation.dernier_succes = timezone.now()
+            champs.append("dernier_succes")
+            if digest != observation.digest:
+                observation.snapshot = snapshot
+                observation.digest = digest
+                champs += ["snapshot", "digest"]
+        observation.save(update_fields=champs)
+    return "erreur" if erreur else "observe"

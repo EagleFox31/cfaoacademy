@@ -1,0 +1,49 @@
+name: Project traceability apply
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Authorize creation of missing backlog issues
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: read
+concurrency:
+  group: traceability-live-plan
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: inputs.apply && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reconcile and create next batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python contracts/project-traceability/v1/apply_issues.py --repository "$GITHUB_REPOSITORY" --auto --limit 10 --apply
+
+  # Issues created with GITHUB_TOKEN do not trigger another workflow.
+  # Reconcile once for the whole successful batch, not once per issue.
+  sync-project:
+    needs: apply
+    if: ${{ vars.CFAO_PROJECT_AUTOMATION_ENABLED == 'true' && github.actor == github.repository_owner && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      id-token: write
+    uses: EagleFox31/appfactory-project-automation/.github/workflows/reusable-project-automation.yml@0a855b140187fbfa1e22e5beb8f9b088e8bf413d
+    with:
+      authentication: broker-user
+      broker_url: https://appfactory-project-token-broker.lawrynnjennifer.workers.dev/v1/github/user-token
+      broker_audience: appfactory-project-automation
+      appfactory_ref: 0a855b140187fbfa1e22e5beb8f9b088e8bf413d
+      runs_on: ${{ vars.PROJECT_RUNS_ON || '"ubuntu-latest"' }}
+      config_path: .github/project-config.json

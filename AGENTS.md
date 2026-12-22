@@ -105,3 +105,9 @@
 > - **Agnostique** : même patron pour tous les modules, quelle que soit la stack. Un job ponctuel `migrate` dans le compose, sur l'image de l'API, dont l'API et les workers dépendent (`service_completed_successfully`). Jamais dans l'entrypoint de l'API, pour éviter les migrations concurrentes entre répliques et workers.
 > - Les données de démo ne passent jamais par ce chemin en prod.
 > - **Preuve** : smoke sur une base vide (l'API répond), second démarrage = zéro écriture, rejeu sur une copie d'une base existante.
+
+---
+
+## 8. Traçabilité fonctionnelle (mode observation)
+
+Appliquer [les conventions de réalisation](contracts/project-traceability/v1/conventions.md). Résoudre les identifiants depuis le backlog, rattacher les PR aux issues, ne jamais saisir de maturité technique à la main. Les preuves doivent référencer la révision réellement testée ou livrée. Aucun statut Disponible sans preuve fonctionnelle. Les rattachements incertains restent à confirmer.

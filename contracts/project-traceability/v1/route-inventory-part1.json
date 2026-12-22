@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "module": "cfao-academy-mail",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-academy-mail/api/config/urls.py",
+      "sha": "c52b3141ca9bc942b0424644e14f1b34ff9e8206",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 19,
+          "text": "path(\"api/v1/mail/healthz\", healthz),"
+        },
+        {
+          "line": 20,
+          "text": "path(\"api/v1/mail/contract\", mail_contract),"
+        },
+        {
+          "line": 21,
+          "text": "path(\"api/v1/mail/\", include(\"outbound.urls\")),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-academy-mail",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-academy-mail/api/outbound/urls.py",
+      "sha": "aa69e6ae8bf05024f17e70d7b4afd876ab78972a",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 6,
+          "text": "path(\"messages/enqueue\", enqueue_message, name=\"mail-enqueue\"),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-comptes-rendus",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-comptes-rendus/api/comptes_rendus/urls.py",
+      "sha": "ac1ee6edeb13087524614de89dbd51c16f8e8026",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 7,
+          "text": "path(\"apercu/sante\", views.Sante.as_view()),"
+        },
+        {
+          "line": 8,
+          "text": "path(\"apercu/page\", views.Page.as_view()),"
+        },
+        {
+          "line": 9,
+          "text": "path(\"apercu/photo\", views.PhotoEnvoi.as_view()),"
+        },
+        {
+          "line": 10,
+          "text": "path(\"apercu/document\", views.Document.as_view()),"
+        },
+        {
+          "line": 11,
+          "text": "path(\"apercu/rapport\", views.RapportComplet.as_view()),"
+        },
+        {
+          "line": 12,
+          "text": "path(\"apercu/rapports\", views.RapportLancer.as_view()),"
+        },
+        {
+          "line": 13,
+          "text": "path(\"apercu/rapports/<str:ident>\", views.RapportEtat.as_view()),"
+        },
+        {
+          "line": 14,
+          "text": "path(\"apercu/rapports/<str:ident>/fichier\", views.RapportFichier.as_view()),"
+        },
+        {
+          "line": 15,
+          "text": "path(\"apercu/redaction\", views.Redaction.as_view()),"
+        },
+        {
+          "line": 16,
+          "text": "path(\"cr-donnees/connexion\", views.Connexion.as_view()),"
+        },
+        {
+          "line": 17,
+          "text": "path(\"cr-donnees/session\", views.Session.as_view()),"
+        },
+        {
+          "line": 18,
+          "text": "path(\"cr-donnees/deconnexion\", views.Deconnexion.as_view()),"
+        },
+        {
+          "line": 19,
+          "text": "path(\"cr-donnees/erreurs\", views.Erreurs.as_view()),"
+        },
+        {
+          "line": 20,
+          "text": "path(\"cr-donnees/brouillons\", views.BrouillonsListe.as_view()),"
+        },
+        {
+          "line": 21,
+          "text": "path(\"cr-donnees/brouillons/<str:ident>\", views.BrouillonDetail.as_view()),"
+        },
+        {
+          "line": 22,
+          "text": "re_path(r\"^cr-donnees/photos/(?P<ident>[0-9a-f]{1,32})\\.jpg$\", views.PhotoServie.as_view()),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-comptes-rendus",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-comptes-rendus/api/config/urls.py",
+      "sha": "617a0ee01bb39e66b7b4af88799a7079139201b9",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 4,
+          "text": "path(\"\", include(\"comptes_rendus.urls\")),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/analytics/urls.py",
+      "sha": "ab36d3f2c592a5681db4609722fb8c4a394d44d4",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 6,
+          "text": "path(\"analytics/group-stats\", GroupStatsView.as_view(), name=\"analytics-group-stats\"),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/audit/urls.py",
+      "sha": "a77359b9149c13abb1466b84dede0499afc81106",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 6,
+          "text": "router.register(r\"audit\", AuditViewSet, basename=\"audit\")"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/config/urls.py",
+      "sha": "6ebef19b79da06c17a47804a6e0b68215902217b",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 11,
+          "text": "path(\"api/v1/core/healthz\", healthz),"
+        },
+        {
+          "line": 12,
+          "text": "path(\"api/v1/core/\", include(\"identity.urls\")),"
+        },
+        {
+          "line": 13,
+          "text": "path(\"api/v1/core/\", include(\"audit.urls\")),"
+        },
+        {
+          "line": 14,
+          "text": "path(\"api/v1/core/\", include(\"lms.urls\")),"
+        },
+        {
+          "line": 15,
+          "text": "path(\"api/v1/core/\", include(\"analytics.urls\")),"
+        },
+        {
+          "line": 16,
+          "text": "path(\"api/v1/core/\", include(\"manager.urls\")),"
+        },
+        {
+          "line": 17,
+          "text": "path(\"api/v1/core/\", include(\"suggestions.urls\")),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/identity/urls.py",
+      "sha": "b722f60baf0ac229c5f39fb34766239f637cd0bd",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 7,
+          "text": "router.register(r\"org/units\", OrgUnitViewSet, basename=\"org-unit\")"
+        },
+        {
+          "line": 8,
+          "text": "router.register(r\"users\", UserViewSet, basename=\"user\")"
+        },
+        {
+          "line": 9,
+          "text": "router.register(r\"assignments\", AssignmentViewSet, basename=\"assignment\")"
+        },
+        {
+          "line": 12,
+          "text": "path(\"me\", MeView.as_view(), name=\"me\"),"
+        },
+        {
+          "line": 13,
+          "text": "path(\"roles\", SystemRolesView.as_view(), name=\"system-roles\"),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/lms/urls.py",
+      "sha": "952b180060c21be72a765843f6e6825c27cd73a6",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 6,
+          "text": "router.register(r\"lms/courses\", CourseViewSet, basename=\"course\")"
+        },
+        {
+          "line": 7,
+          "text": "router.register(r\"lms/modules\", ModuleViewSet, basename=\"module\")"
+        },
+        {
+          "line": 8,
+          "text": "router.register(r\"lms/enrollments\", EnrollmentViewSet, basename=\"enrollment\")"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/manager/urls.py",
+      "sha": "d4e178d9f01abd3ccd3eda6be714398bcb3b65b4",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 6,
+          "text": "path(\"manager/scope\", ManagerScopeView.as_view(), name=\"manager-scope\"),"
+        }
+      ]
+    },
+    {
+      "module": "cfao-core",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-core/suggestions/urls.py",
+      "sha": "0cbb63fa098d35309e2f2ac858b8e2e22d14b4bb",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 6,
+          "text": "router.register(r\"portal-suggestions\", PortalSuggestionViewSet, basename=\"portal_suggestion\")"
+        }
+      ]
+    },
+    {
+      "module": "cfao-needs",
+      "ref": "feature/15-1-cerbos-pdp-unique",
+      "path": "cfao-needs/api/analytics/urls.py",
+      "sha": "0c79940d77000ed24e87a5e0f2f6307d45b424e7",
+      "verified": true,
+      "declarations": [
+        {
+          "line": 19,
+          "text": "path(\"analytics/contract\", analytics_contract, name=\"analytics-contract\"),"
+        },
+        {
+          "line": 20,
+          "text": "path(\"analytics/scheduled-trainings\",  scheduled_trainings,  name=\"analytics-scheduled-trainings\"),"
+        },
+        {
+          "line": 21,
+          "text": "path(\"analytics/allocations-per-branch\", allocations_per_branch, name=\"analytics-allocations-per-branch\"),"
+        },
+        {
+          "line": 22,
+          "text": "path(\"analytics/total-technicians\", total_technicians, name=\"analytics-total-technicians\"),"
+        },
+        {
+          "line": 23,
+          "text": "path(\"analytics/needs-by-branch-brand\", needs_by_branch_brand,"
+        },
+        {
+          "line": 25,
+          "text": "path(\"analytics/snapshot\", needs_snapshot, name=\"analytics-snapshot\"),"
+        },
+        {
+          "line": 26,
+          "text": "path(\"analytics/unchosen-modules\", unchosen_modules, name=\"analytics-unchosen-modules\"),"
+        },
+        {
+          "line": 27,
+          "text": "path(\"analytics/catalog-levels\", catalog_levels, name=\"analytics-catalog-levels\"),"
+        },
+        {
+          "line": 28,
+          "text": "path(\"analytics/catalog-level\", catalog_level_update, name=\"analytics-catalog-level\"),"
+        }
+      ]
+    }
+  ]
+}
