@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import FicheDetail from '../components/FicheDetail'
 import PageModule, { Jauge, Statut, dico } from '../components/PageModule'
 import ActiviteSemaine from '../components/projet/ActiviteSemaine'
+import Traceabilite from '../components/projet/Traceabilite'
 import Equipe from '../components/projet/Equipe'
 import Parametres from '../components/projet/Parametres'
 import { CarteProposition } from '../components/projet/Propositions'
@@ -15,6 +16,7 @@ const ONGLETS = [
   ['taches', 'Avancement et tâches'],
   ['equipe', 'Équipe'],
   ['activite', 'Activité GitHub'],
+  ['traceabilite', 'Suivi des fonctionnalités'],
   ['propositions', 'Propositions'],
   ['parametres', 'Paramètres'],
 ]
@@ -91,6 +93,7 @@ export default function Projet() {
       </div>
 
       {onglet === 'taches' && <Taches projet={projet} referentiel={referentiel} onChange={rafraichir} />}
+      {onglet === 'traceabilite' && <Traceabilite key={projet.id} projetId={projet.id} />}
       {onglet === 'equipe' && <Equipe projet={projet} referentiel={referentiel} onChange={rafraichir} />}
       {onglet === 'activite' && (
         <section className="pj-panneau">
