@@ -7,6 +7,7 @@
   "required": [
     "version",
     "module",
+    "environment",
     "observed_at",
     "stale",
     "runtime",
@@ -78,6 +79,13 @@
           }
         }
       }
+    },
+    "environment": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
     }
   }
 }

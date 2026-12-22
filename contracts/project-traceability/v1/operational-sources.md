@@ -95,8 +95,8 @@ Aucun accès aux connexions ni au tableau complet. Les deux services doivent
 avoir la même clé, générée hors dépôt. L'activation est facultative :
 configurer SUPERVISION_TRACEABILITY_URL, SUPERVISION_TRACEABILITY_KEY,
 SUPERVISION_TRACEABILITY_ENVIRONMENT et SUPERVISION_TRACEABILITY_TARGETS
-dans Projets, et SUPERVISION_TRACEABILITY_KEY et SUPERVISION_TRACEABILITY_MODULES
-dans Supervision. En réseau Docker, superposer docker-compose.traceabilite.yml
+dans Projets, et SUPERVISION_TRACEABILITY_KEY, SUPERVISION_TRACEABILITY_MODULES et
+SUPERVISION_TRACEABILITY_ENVIRONMENT dans Supervision. En réseau Docker, superposer docker-compose.traceabilite.yml
 au compose Projets de l'environnement, sur le maillage déjà existant. Le
 worker seul rejoint le réseau partagé ; URL http://supervision-api:8000
 sur le réseau de confiance ou HTTPS. Aucun suivi de redirection.
@@ -120,3 +120,15 @@ appelants optionnels du maillage. Le rôle synthétique
 limité à la politique de lecture de révision, après authentification du PEP.
 La CI refuse ce rôle hors de cette politique et refuse un worker homonyme
 sur le maillage dans un autre fichier. Aucun droit métier n'est ajouté au realm.
+
+L'environnement est désormais déclaré par le fournisseur dans le document.
+Le client rejette une réponse dont l'environnement est absent ou différent
+de celui configuré. Une valeur vide côté Supervision interdit l'accès machine;
+les utilisateurs humains autorisés continuent à consulter l'observation.
+Ce contrôle identifie la configuration du fournisseur, pas une attestation
+cryptographique de la machine. Ne pas partager les clés entre environnements.
+
+Le smoke automatisé `Project traceability integration` démarre deux images
+API et le PDP Cerbos réel dans un réseau Compose isolé, avec une base Postgres
+jetable. Les observations OCI sont synthétiques : le test qualifie le transport,
+l'autorisation et l'interprétation, pas l'état réel du serveur.
