@@ -26,6 +26,7 @@ VIDES_ACCEPTES = {
     "NEEDS_CATALOG_WRITE_INBOUND_KEY": "handshake : clé vide = écriture du catalogue refusée",
     "NEEDS_CATALOG_WRITE_KEY": "handshake : clé vide = écriture du catalogue refusée",
     "CFAO_IDENTITY_MAIL_KEY": "hub mail : url et clé vont ensemble, sinon Keycloak refuse de démarrer",
+    "SUPERVISION_TRACEABILITY_KEY": "observation des revisions : cle vide ou trop courte refuse le client machine",
     "CR_SESSIONS_KEY": "sessions des comptes rendus : clé vide = lecture des sessions CR coupée",
 }
 

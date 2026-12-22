@@ -67,7 +67,10 @@ services:
     mem_limit: 256m
     restart: unless-stopped
     build: ./api
-    environment: *api_env
+    environment:
+      <<: *api_env
+      SUPERVISION_TRACEABILITY_KEY: ${SUPERVISION_TRACEABILITY_KEY:-}
+      SUPERVISION_TRACEABILITY_MODULES: ${SUPERVISION_TRACEABILITY_MODULES:-}
     networks: [default, cfao-maillage]
     extra_hosts:
       - "host.docker.internal:host-gateway"

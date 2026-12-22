@@ -81,3 +81,34 @@ inconnu. La réponse n'expose pas d'identifiants Docker, de connexions ou
 de secrets. Disponibilité fonctionnelle toujours unverified. Le raccord
 interservice authentifié et la configuration des environnements restent
 à qualifier avant consommation dans Projets.
+
+
+## Raccordement Supervision → Projets
+
+Contrat enregistré supervision-revision-observation v1 (JSON Schema). Le
+worker Projets lit uniquement le document de révision via une clé
+X-Traceability-Key dédiée (32 caractères minimum) et une liste blanche de
+projets compose côté Supervision. Le PEP distingue cette authentification de
+l'authentification Keycloak, utilise supervision_revision_observation:read
+pour le service et conserve supervision_board:read pour les personnes.
+Aucun accès aux connexions ni au tableau complet. Les deux services doivent
+avoir la même clé, générée hors dépôt. L'activation est facultative :
+configurer SUPERVISION_TRACEABILITY_URL, SUPERVISION_TRACEABILITY_KEY,
+SUPERVISION_TRACEABILITY_ENVIRONMENT et SUPERVISION_TRACEABILITY_TARGETS
+dans Projets, et SUPERVISION_TRACEABILITY_KEY et SUPERVISION_TRACEABILITY_MODULES
+dans Supervision. En réseau Docker, superposer docker-compose.traceabilite.yml
+au compose Projets de l'environnement, sur le maillage déjà existant. Le
+worker seul rejoint le réseau partagé ; URL http://supervision-api:8000
+sur le réseau de confiance ou HTTPS. Aucun suivi de redirection.
+
+Les cibles sont explicitement associées au dépôt entier, au module compose
+et aux services applicatifs attendus ; ne jamais comparer les images des
+bases ou de tiers au SHA du dépôt. Toutes les répliques sélectionnées doivent
+être observées récemment et avoir un SHA complet. Comparaison à la révision
+du catalogue : correspond, autre révision (y compris rollback), mixte,
+inconnu, périmé, indisponible. La collecte ne modifie pas la maturité métier :
+un label OCI n'est pas une attestation et une révision en cours d'exécution
+ne prouve pas la disponibilité des fonctionnalités. Le champ
+availability reste unverified. La validation fonctionnelle et la preuve
+d'environnement restent un chantier distinct. Le mapping des sous-critères
+a été étendu de quatre à sept.

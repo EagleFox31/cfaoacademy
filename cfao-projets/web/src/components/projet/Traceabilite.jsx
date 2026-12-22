@@ -30,6 +30,7 @@ function Depot({ depot, projetId }) {
   const [recherche, setRecherche] = useState('')
   const p = depot.projection || {}
   const features = p.features || []
+  const installation = p.deploiement || {}
   const criteria = p.qualification?.criteria || []
   const visibles = features.filter(f => (!filtre || filtre === f.maturity) &&
     (f.id + ' ' + f.description).toLowerCase().includes(recherche.toLowerCase()))
@@ -39,6 +40,14 @@ function Depot({ depot, projetId }) {
     <p className="pj-note">Dernière vérification : {dateHeure(depot.actualise_le)}. Les commits observés sont partiels.</p>
     {!depot.a_jour && <p role="status" className="pj-note">Données non actualisées : les états affichés ne sont pas confirmés aujourd’hui.</p>}
     <p className="pj-note">{p.qualification?.etat === 'observe' ? `${criteria.length} critère(s) de test cartographié(s) pour cette révision. Ce résultat ne qualifie pas toute la fonctionnalité.` : 'Aucun rapport de qualification vérifiable pour cette révision.'}</p>
+    {installation.modules?.length > 0 && <section aria-label="Versions observées">
+      <h3>Versions observées · {installation.environnement}</h3>
+      <p className="pj-note">État lors de la dernière collecte, pas une mesure en temps réel. La présence d’une révision ne prouve pas la disponibilité fonctionnelle.</p>
+      <ul>{installation.modules.map(m => <li key={m.module}>{m.module} : {({
+        correspond:'Révision du catalogue observée', different:'Autre révision observée', mixte:'Plusieurs révisions observées',
+        obsolete:'Observation périmée', inconnu:'Révision inconnue', indisponible:'Supervision indisponible'
+      }[m.etat] || 'État inconnu')}{m.observed_at && <> · {dateHeure(m.observed_at)}</>}</li>)}</ul>
+    </section>}
     {!features.length ? <div className="pj-vide">Aucune observation exploitable pour le moment.</div> : <>
       <div className="pj-formulaire-actions">
         <label className="pj-champ"><span>Rechercher une fonctionnalité</span><input value={recherche} onChange={e => setRecherche(e.target.value)} /></label>

@@ -39,6 +39,35 @@
         "projets.tests.test_personnes_git::test_declarer_rattache_commits_par_login_et_adresses_secondaires",
         "projets.tests.test_personnes_git::test_nouveau_commit_attribue_par_adresse_secondaire"
       ]
+    },
+    {
+      "feature": "ACADEMY-15-2",
+      "id": "persistance-et-reprise",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_traceability_persistence::test_periodic_observation_opt_in_idempotent_and_failure"
+      ]
+    },
+    {
+      "feature": "ACADEMY-15-4",
+      "id": "perimetre-depot",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_github::test_un_sous_dossier_filtre_les_commits_et_leurs_stats",
+        "projets.tests.test_traceability_observation::test_incomplete_or_out_of_scope_never_emits_snapshot"
+      ]
+    },
+    {
+      "feature": "ACADEMY-15-6",
+      "id": "rattachement-idempotent",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_personnes_git::test_declarer_est_idempotent",
+        "projets.tests.test_github::test_les_auteurs_reconnus_deviennent_contributeurs_une_seule_fois"
+      ]
     }
   ]
 }

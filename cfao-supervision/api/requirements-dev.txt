@@ -1,2 +1,4 @@
 -r requirements.txt
 responses==0.25.3
+
+jsonschema==4.23.0

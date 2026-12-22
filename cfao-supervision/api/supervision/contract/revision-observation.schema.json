@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-version": "1.0.0",
+  "title": "Supervision revision observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "module",
+    "observed_at",
+    "stale",
+    "runtime",
+    "availability"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "stale": {
+      "type": "boolean"
+    },
+    "availability": {
+      "const": "unverified"
+    },
+    "runtime": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service",
+          "replica",
+          "revision",
+          "source",
+          "state",
+          "observed_at"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "minLength": 1
+          },
+          "replica": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "source": {
+            "const": "oci_label"
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}

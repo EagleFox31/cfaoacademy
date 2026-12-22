@@ -1,0 +1,25 @@
+name: SupervisionTraceabilityService
+principals:
+  service:
+    id: service-projets-traceability
+    roles: ["service_projets_traceability"]
+resources:
+  revision:
+    kind: supervision_revision_observation
+    id: cfao-needs
+  board:
+    kind: supervision_board
+    id: board
+  connections:
+    kind: supervision_connections
+    id: connections
+tests:
+  - name: service reads revisions only
+    input:
+      principals: ["service"]
+      resources: ["revision", "board", "connections"]
+      actions: ["read", "update", "delete"]
+    expected:
+      - { principal: service, resource: revision, actions: { read: EFFECT_ALLOW, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: service, resource: board, actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }
+      - { principal: service, resource: connections, actions: { read: EFFECT_DENY, update: EFFECT_DENY, delete: EFFECT_DENY } }

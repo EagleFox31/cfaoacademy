@@ -206,3 +206,8 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "INFO"},
 }
+
+SUPERVISION_TRACEABILITY_URL = env("SUPERVISION_TRACEABILITY_URL", default="")
+SUPERVISION_TRACEABILITY_KEY = env("SUPERVISION_TRACEABILITY_KEY", default="")
+SUPERVISION_TRACEABILITY_ENVIRONMENT = env("SUPERVISION_TRACEABILITY_ENVIRONMENT", default="")
+SUPERVISION_TRACEABILITY_TARGETS = env("SUPERVISION_TRACEABILITY_TARGETS", default="{}")

@@ -19,6 +19,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.authz import cerbos
+from core.auth.oidc import KeycloakJWTAuthentication
+from .traceability_auth import TraceabilityAuthentication, RevisionPermission
 from core.authz.permissions import CerbosPermission
 
 from . import contracts
@@ -238,6 +240,9 @@ class ModuleDetailView(BoardView):
 
 class RevisionObservationView(BoardView):
     """Observation de revision a partir des labels OCI, jamais preuve fonctionnelle."""
+    authentication_classes = [TraceabilityAuthentication, KeycloakJWTAuthentication]
+    permission_classes = [IsAuthenticated, RevisionPermission]
+
     def get(self, request, project):
         if project not in settings.SUPERVISION_PROJECTS:
             raise Http404

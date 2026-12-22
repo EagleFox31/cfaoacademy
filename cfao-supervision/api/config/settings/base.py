@@ -136,3 +136,7 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "INFO"},
 }
+
+# Dedicated read-only integration; disabled if no key or module allowlist.
+SUPERVISION_TRACEABILITY_KEY = env("SUPERVISION_TRACEABILITY_KEY", default="")
+SUPERVISION_TRACEABILITY_MODULES = env.list("SUPERVISION_TRACEABILITY_MODULES", default=[])
