@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "criteria": [
+    {
+      "feature": "ACADEMY-15-2",
+      "id": "observation-automatique",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_traceability_projection::test_pipeline_projection_and_authorized_read"
+      ]
+    },
+    {
+      "feature": "ACADEMY-15-4",
+      "id": "lecture-commits-github",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_github::test_synchroniser_lit_les_commits_et_les_rattache",
+        "projets.tests.test_github::test_un_depot_mal_forme_est_refuse"
+      ]
+    },
+    {
+      "feature": "ACADEMY-15-5",
+      "id": "signature-webhook-push",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_github::test_le_webhook_push_exige_une_signature_valide",
+        "projets.tests.test_github::test_sans_secret_configure_le_webhook_est_ferme"
+      ]
+    },
+    {
+      "feature": "ACADEMY-15-6",
+      "id": "rattachement-auteurs-git",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_personnes_git::test_declarer_rattache_commits_par_login_et_adresses_secondaires",
+        "projets.tests.test_personnes_git::test_nouveau_commit_attribue_par_adresse_secondaire"
+      ]
+    }
+  ]
+}

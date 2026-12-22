@@ -104,3 +104,25 @@ def test_projet_surveille_jamais_vu_est_en_panne(world, ops, settings):
     settings.SUPERVISION_PROJECTS = ["cfao-needs", "cfao-edge", "cfao-absent"]
     modules = {m["project"]: m for m in ops.get(f"{BASE}/overview").json()["modules"]}
     assert modules["cfao-absent"]["status"] == "down"
+
+
+def test_revision_observation_is_scoped_and_not_availability(world, ops, trainer, settings):
+    from supervision.models import Container, CollectRun
+    from django.utils import timezone as djtz
+    c = Container.objects.get(module__project="cfao-needs", service="needs-api")
+    c.revision = "a"*40
+    c.save(update_fields=["revision"])
+    CollectRun.objects.update_or_create(source="docker", defaults={"last_success_at": djtz.now(), "ok": True})
+    url = f"{BASE}/modules/cfao-needs/revision-observation"
+    assert trainer.get(url).status_code == 403
+    data = ops.get(url).json()
+    assert data["availability"] == "unverified" and not data["stale"]
+    assert next(x for x in data["runtime"] if x["service"] == "needs-api")["revision"] == "a"*40
+    assert not any(secret in json.dumps(data) for secret in PRIVATE)
+    c.revision = "abc"
+    c.save(update_fields=["revision"])
+    assert next(x for x in ops.get(url).json()["runtime"] if x["service"] == "needs-api")["revision"] is None
+    CollectRun.objects.filter(source="docker").update(ok=False)
+    assert ops.get(url).json()["stale"]
+    settings.SUPERVISION_PROJECTS = []
+    assert ops.get(url).status_code == 404

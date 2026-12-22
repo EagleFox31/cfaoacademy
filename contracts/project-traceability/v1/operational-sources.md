@@ -51,3 +51,33 @@ utilise le droit Cerbos projet:read et ne reçoit pas les corps des issues,
 PR ou messages des commits. Les états démontrés restent limités à En cours de
 réalisation et État à confirmer ; la qualification et la livraison ne sont
 pas déduites. L'activation reste une opération d'exploitation explicite.
+
+
+## Historique et qualification partielle
+
+Les transitions de maturité observées sont stockées avec le SHA du catalogue,
+dans la transaction de projection. Pas de doublon à la relecture, pas de
+date historique reconstruite : la première collecte réussie établit la
+référence. Désactiver la collecte purge aussi les transitions du dépôt.
+L'onglet permet de lire l'historique par fonctionnalité, paginé et protégé
+par Cerbos projet:read.
+
+La CI produit qualification.json dans traceability-inventory, à partir
+des sous-critères explicites de qualification-map.json et des tests JUnit
+du rapport exact. La première cartographie concerne quatre sous-critères (15-2 observation automatique,
+15-4 lecture GitHub, 15-5 signature du webhook, 15-6 rattachement des auteurs).
+Les autres ne sont pas supposés couverts.
+Le collecteur lit uniquement l'artefact du run push de CI à la révision
+du catalogue, sur la branche par défaut, et vérifie dépôt/SHA/run/tentative.
+Une preuve absente ou expirée n'est pas un succès. Aucun résultat de PR
+n'est utilisé comme preuve de qualification sur main. Il n'y a aucune
+promotion de maturité sur la seule base de ce rapport partiel.
+
+Supervision fournit désormais une observation de révision par conteneur
+via GET /api/v1/supervision/modules/{project}/revision-observation sous
+le droit existant supervision_board:read. Le SHA complet est issu du label
+OCI et n'est pas une attestation ; un SHA court, absent ou invalide reste
+inconnu. La réponse n'expose pas d'identifiants Docker, de connexions ou
+de secrets. Disponibilité fonctionnelle toujours unverified. Le raccord
+interservice authentifié et la configuration des environnements restent
+à qualifier avant consommation dans Projets.
