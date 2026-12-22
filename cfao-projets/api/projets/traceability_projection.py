@@ -1,11 +1,12 @@
 """Build the read model from the versioned backlog, never from a guessed mapping."""
 import base64
 import re
+import zipfile
 
 from traceability_v1.catalog import extract
 from traceability_v1.observation import project
 
-from . import github
+from . import github, traceability_qualification
 
 
 def calculer(depot, snapshot, digest):
@@ -27,10 +28,14 @@ def calculer(depot, snapshot, digest):
     catalogue = extract(texte)
     result = project(catalogue, snapshot, depot.plein_nom)
     descriptions = {x["id"]: x for x in catalogue["features"]}
+    try:
+        qualification = traceability_qualification.lire(depot, revision, set(descriptions))
+    except (github.ErreurGitHub, ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile, RuntimeError, OSError):
+        qualification = {"etat": "indisponible", "criteria": []}
     return {
         "version": 1, "repository": result["repository"], "revision_catalogue": revision,
         "digest_observation": digest, "coverage": result["coverage"],
-        "applications": catalogue["applications"],
+        "applications": catalogue["applications"], "qualification": qualification,
         "features": [{**row, "description": descriptions[row["id"]]["description"],
                       "application": descriptions[row["id"]]["application"]} for row in result["features"]],
     }

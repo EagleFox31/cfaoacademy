@@ -223,6 +223,21 @@ class ObservationTraceabilite(models.Model):
     derniere_erreur = models.CharField(max_length=80, blank=True)
 
 
+class TransitionTraceabilite(models.Model):
+    """Historique des changements observes, sans corps de messages ni statut invente."""
+    observation = models.ForeignKey(ObservationTraceabilite, on_delete=models.CASCADE, related_name="transitions")
+    fonctionnalite = models.CharField(max_length=80)
+    avant = models.CharField(max_length=40, blank=True)
+    apres = models.CharField(max_length=40)
+    observe_le = models.DateTimeField()
+    revision = models.CharField(max_length=40)
+
+    class Meta:
+        ordering = ("-observe_le", "-id")
+        constraints = [models.UniqueConstraint(
+            fields=("observation", "fonctionnalite", "observe_le"), name="traceabilite_transition_unique")]
+
+
 class Commit(models.Model):
     depot = models.ForeignKey(Depot, on_delete=models.CASCADE, related_name="commits")
     sha = models.CharField(max_length=40)

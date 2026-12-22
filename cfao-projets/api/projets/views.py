@@ -24,7 +24,7 @@ from core.authz import cerbos
 
 from . import courrier, erreurs, formulaires, github, propositions
 from .models import (ROLES_MEMBRE, STATUTS_PROJET, STATUTS_TACHE, TYPES_PROPOSITION, Depot,
-                     Erreur, Membre, ObservationTraceabilite, Personne, Projet, Proposition, Tache)
+                     Erreur, Membre, ObservationTraceabilite, Personne, Projet, Proposition, Tache, TransitionTraceabilite)
 
 journal = logging.getLogger(__name__)
 
@@ -523,6 +523,33 @@ class ProjetTraceabilite(APIView):
                               "actualise_le": date.isoformat() if date else None,
                               "a_jour": a_jour, "projection": projection if projection.get("repository") == depot.plein_nom else {}})
         return Response({"depots": resultats})
+
+
+class ProjetHistoriqueTraceabilite(APIView):
+    def get(self, request, ident, did):
+        projet = _projet_ou_404(ident)
+        if not projet:
+            return _erreur("introuvable", 404)
+        _autoriser(request, PROJET, projet.id, "read", _attributs(projet, request))
+        depot = projet.depots.filter(pk=did, traceabilite_active=True, catalogue_academy=True, chemin="").first()
+        if not depot:
+            return _erreur("introuvable", 404)
+        lignes = TransitionTraceabilite.objects.filter(observation__depot=depot)
+        fonctionnalite = request.query_params.get("fonctionnalite")
+        if fonctionnalite:
+            lignes = lignes.filter(fonctionnalite=fonctionnalite)
+        try:
+            avant = int(request.query_params.get("avant", "0"))
+            if avant < 0:
+                raise ValueError
+        except ValueError:
+            return _erreur("curseur invalide", 400)
+        if avant:
+            lignes = lignes.filter(id__lt=avant)
+        lot = list(lignes.order_by("-id")[:51])
+        return Response({"transitions": [{"fonctionnalite": l.fonctionnalite, "avant": l.avant,
+                    "apres": l.apres, "observe_le": l.observe_le.isoformat(), "revision": l.revision}
+                    for l in lot[:50]], "suite": lot[49].id if len(lot) > 50 else None})
 
 
 class DepotDetail(APIView):

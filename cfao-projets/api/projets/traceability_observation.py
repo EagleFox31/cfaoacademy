@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
-from . import github, traceability_projection
+from . import github, traceability_history, traceability_projection
 from .models import Depot, ObservationTraceabilite
 
 
@@ -93,6 +93,7 @@ def rafraichir(depot):
             champs.append("projection_erreur")
             if projection is not None:
                 observation.projection_succes = timezone.now()
+                traceability_history.enregistrer(observation, projection, observation.projection_succes)
                 champs.append("projection_succes")
                 if observation.projection != projection:
                     observation.projection = projection

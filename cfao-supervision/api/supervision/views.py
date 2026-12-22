@@ -9,6 +9,7 @@ pare-feu, vue `refused`, ressource `supervision_connections`).
 from __future__ import annotations
 
 from datetime import datetime
+import re
 
 from django.conf import settings
 from django.http import Http404
@@ -233,6 +234,27 @@ class ModuleDetailView(BoardView):
         if _can(request, "supervision_connections"):
             body["connections"] = [_access_row(*row) for row in _accesses(module)[:20]]
         return Response(body)
+
+
+class RevisionObservationView(BoardView):
+    """Observation de revision a partir des labels OCI, jamais preuve fonctionnelle."""
+    def get(self, request, project):
+        if project not in settings.SUPERVISION_PROJECTS:
+            raise Http404
+        module = _get_module(project)
+        if module.hidden:
+            raise Http404
+        collecte = _collect_state()
+        runtime = []
+        for c in _counted(module):
+            revision = c.revision if re.fullmatch(r"[a-f0-9]{40}", c.revision or "") else None
+            runtime.append({"service": c.service, "replica": c.number, "revision": revision,
+                            "source": "oci_label", "state": _container_status(c),
+                            "observed_at": _iso(c.last_seen_at)})
+        return Response({"version": 1, "module": project, "observed_at": collecte["collected_at"],
+                         "stale": collecte["stale"] or not collecte["sources"].get("docker", {}).get("ok", False),
+                         "runtime": sorted(runtime, key=lambda x: (x["service"], x["replica"])),
+                         "availability": "unverified"})
 
 
 class ModuleHistoryView(BoardView):

@@ -729,8 +729,11 @@ jobs:
           mkdir -p traceability-reports
           python contracts/project-traceability/v1/inventory.py traceability-reports > inventory.json
           python -c 'import json,os; p="inventory.json"; d=json.load(open(p)); d.update(repository=os.environ["GITHUB_REPOSITORY"],revision=os.environ["GITHUB_SHA"],run_id=os.environ["GITHUB_RUN_ID"],run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],jobs={k:v["result"] for k,v in json.loads(os.environ["JOB_RESULTS"]).items()}); open(p,"w").write(json.dumps(d,indent=2))'
+          python contracts/project-traceability/v1/qualify_inventory.py inventory.json > qualification.json
       - uses: actions/upload-artifact@v4
         with:
           name: traceability-inventory
-          path: inventory.json
+          path: |
+            inventory.json
+            qualification.json
           retention-days: 7

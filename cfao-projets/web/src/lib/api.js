@@ -91,6 +91,7 @@ export const projets = {
   ajouterDepot: (id, corps) => api.post(`${BASE}/projets/${id}/depots`, corps),
   retirerDepot: (id, did) => api.delete(`${BASE}/projets/${id}/depots/${did}`),
   synchroniser: (id, did) => api.post(`${BASE}/projets/${id}/depots/${did}/synchroniser`, undefined, { delai: 60000 }),
+  historiqueTraceabilite: (id, did, fonctionnalite, avant) => api.get(`${BASE}/projets/${id}/traceabilite/${did}/historique`, { fonctionnalite, avant }),
   traceabilite: (id) => api.get(`${BASE}/projets/${id}/traceabilite`),
   activite: (id, semaine) => api.get(`${BASE}/projets/${id}/activite`, { semaine }),
   activiteSemaine: (semaine) => api.get(`${BASE}/activite/semaine`, { semaine }),

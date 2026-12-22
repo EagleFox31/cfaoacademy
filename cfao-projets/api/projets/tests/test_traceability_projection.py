@@ -25,6 +25,8 @@ def test_pipeline_projection_and_authorized_read(projet, client, anonyme, pdp, m
         if path.endswith("/commits"):
             assert params["sha"] == "trunk"
             return SimpleNamespace(json=lambda: [{"sha": "a"*40}])
+        if path.endswith("/workflows/ci.yml/runs"):
+            return SimpleNamespace(json=lambda: {"workflow_runs": []})
         assert path.endswith("/contents/backlog.md") and params["ref"] == "a"*40
         return SimpleNamespace(json=lambda: {"type": "file", "encoding": "base64", "size": len(backlog),
                                               "content": base64.b64encode(backlog.encode()).decode()})
@@ -37,11 +39,27 @@ def test_pipeline_projection_and_authorized_read(projet, client, anonyme, pdp, m
     r = client().get(url)
     assert r.status_code == 200 and r.json()["depots"][0]["a_jour"]
     assert "internal text" not in str(r.json())
+    history = url + f"/{depot.pk}/historique"
+    initial = client().get(history).json()["transitions"]
+    assert len(initial) == 2 and all(not x["avant"] for x in initial)
+    assert anonyme.get(history).status_code == 401
     assert pdp.demandes[-1]["action"] == "read"
     assert pdp.demandes[-1]["kind"] == "projet"
     pdp.refuser("projet:read")
     assert client().get(url).status_code == 403
+    assert client().get(history).status_code == 403
     pdp.reponse = True
+
+    ObservationTraceabilite.objects.filter(pk=row.pk).update(derniere_tentative=timezone.now()-timedelta(hours=2))
+    assert obs.rafraichir(depot) == "observe"
+    assert client().get(history).json()["transitions"] == initial
+    snapshot["pulls"][0]["state"] = "closed"
+    ObservationTraceabilite.objects.filter(pk=row.pk).update(derniere_tentative=timezone.now()-timedelta(hours=2))
+    assert obs.rafraichir(depot) == "observe"
+    changes = client().get(history, {"fonctionnalite": "ACADEMY-15-1"}).json()["transitions"]
+    assert len(changes) == 2 and changes[0]["apres"] == "etat_a_confirmer"
+    assert changes[0]["avant"] == "en_cours_de_realisation"
+    row.refresh_from_db()
 
     def fail(*args):
         raise github.ErreurGitHub("non disponible")
@@ -53,3 +71,4 @@ def test_pipeline_projection_and_authorized_read(projet, client, anonyme, pdp, m
     assert not client().get(url).json()["depots"][0]["a_jour"]
     call_command("configurer_traceabilite", depot=depot.pk, desactiver=True)
     assert client().get(url).json() == {"depots": []}
+    assert client().get(history).status_code == 404
