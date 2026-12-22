@@ -22,6 +22,7 @@ urlpatterns = [
     path("pj-donnees/projets/<int:ident>/depots", views.Depots.as_view()),
     path("pj-donnees/projets/<int:ident>/depots/<int:did>", views.DepotDetail.as_view()),
     path("pj-donnees/projets/<int:ident>/depots/<int:did>/synchroniser", views.DepotSynchroniser.as_view()),
+    path("pj-donnees/projets/<int:ident>/traceabilite", views.ProjetTraceabilite.as_view()),
     path("pj-donnees/projets/<int:ident>/activite", views.ProjetActivite.as_view()),
     path("pj-donnees/projets/<int:ident>/propositions", views.ProjetPropositions.as_view()),
     path("pj-donnees/activite/semaine", views.ActiviteSemaine.as_view()),

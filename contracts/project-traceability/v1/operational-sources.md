@@ -33,3 +33,21 @@ commits reste partielle et celle des issues/PR est refusée si la pagination
 dépasse la limite. Une observation stockée ne prouve ni qualification ni
 mise en production. Vérifier la fraîcheur et l'état de la dernière tentative
 avant toute utilisation opérationnelle.
+
+
+## Projection automatique et consultation
+
+`python manage.py configurer_traceabilite --depot ID --activer --catalogue-academy`
+active explicitement le catalogue Academy d'un dépôt entier. À chaque collecte,
+le backlog est lu via GitHub à un SHA de la branche par défaut découverte ;
+aucun code distant n'est exécuté. Le moteur Python partagé `traceability_v1`
+est inclus dans l'image API existante, les commandes du contrat sont des
+points d'entrée compatibles. La dernière projection valide est conservée,
+avec le digest de l'observation et le SHA du catalogue ; aucun recalcul à la
+lecture HTTP. Une erreur de lecture du catalogue ne détruit pas le snapshot.
+Une projection âgée de plus de deux heures, en erreur ou différente du
+dernier digest est affichée comme à revalider. L'onglet Suivi des fonctionnalités
+utilise le droit Cerbos projet:read et ne reçoit pas les corps des issues,
+PR ou messages des commits. Les états démontrés restent limités à En cours de
+réalisation et État à confirmer ; la qualification et la livraison ne sont
+pas déduites. L'activation reste une opération d'exploitation explicite.

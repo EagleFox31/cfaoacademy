@@ -182,6 +182,7 @@ class Depot(models.Model):
     # sait pas a quel module une issue appartient sans etiquette).
     issues_etiquette = models.CharField(max_length=50, blank=True)
     traceabilite_active = models.BooleanField(default=False)
+    catalogue_academy = models.BooleanField(default=False)
     derniere_synchro = models.DateTimeField(null=True, blank=True)
     derniere_erreur = models.CharField(max_length=500, blank=True)
     ajoute_le = models.DateTimeField(auto_now_add=True)
@@ -213,6 +214,9 @@ class ObservationTraceabilite(models.Model):
     """Derniere observation interne valide : jamais exposee par les API publiques."""
     depot = models.OneToOneField(Depot, on_delete=models.CASCADE, related_name="observation_traceabilite")
     snapshot = models.JSONField(default=dict, blank=True)
+    projection = models.JSONField(default=dict, blank=True)
+    projection_erreur = models.CharField(max_length=80, blank=True)
+    projection_succes = models.DateTimeField(null=True, blank=True)
     digest = models.CharField(max_length=64, blank=True)
     derniere_tentative = models.DateTimeField(null=True, blank=True)
     dernier_succes = models.DateTimeField(null=True, blank=True)

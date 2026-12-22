@@ -7,6 +7,7 @@ les erreurs au format `{"erreur": "..."}`.
 """
 import json
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -23,7 +24,7 @@ from core.authz import cerbos
 
 from . import courrier, erreurs, formulaires, github, propositions
 from .models import (ROLES_MEMBRE, STATUTS_PROJET, STATUTS_TACHE, TYPES_PROPOSITION, Depot,
-                     Erreur, Membre, Personne, Projet, Proposition, Tache)
+                     Erreur, Membre, ObservationTraceabilite, Personne, Projet, Proposition, Tache)
 
 journal = logging.getLogger(__name__)
 
@@ -498,6 +499,30 @@ class Depots(APIView):
             depot.issues_etiquette = champs["issues_etiquette"]
             depot.save(update_fields=["issues_etiquette"])
         return Response(ser_depot(depot), status=201 if cree else 200)
+
+
+class ProjetTraceabilite(APIView):
+    def get(self, request, ident):
+        projet = _projet_ou_404(ident)
+        if not projet:
+            return _erreur("introuvable", 404)
+        _autoriser(request, PROJET, projet.id, "read", _attributs(projet, request))
+        depots = projet.depots.filter(traceabilite_active=True, catalogue_academy=True, chemin="")
+        resultats = []
+        observations = {o.depot_id: o for o in ObservationTraceabilite.objects.filter(depot__in=depots)}
+        for depot in depots:
+            obs = observations.get(depot.id)
+            projection = obs.projection if obs else {}
+            date = obs.projection_succes if obs else None
+            a_jour = bool(date and timezone.now() - date <= timedelta(hours=2)
+                          and not obs.derniere_erreur and not obs.projection_erreur
+                          and projection.get("digest_observation") == obs.digest
+                          and projection.get("repository") == depot.plein_nom)
+            # Les corps GitHub et les erreurs internes ne font pas partie de la reponse.
+            resultats.append({"depot_id": depot.id, "repository": depot.plein_nom,
+                              "actualise_le": date.isoformat() if date else None,
+                              "a_jour": a_jour, "projection": projection if projection.get("repository") == depot.plein_nom else {}})
+        return Response({"depots": resultats})
 
 
 class DepotDetail(APIView):

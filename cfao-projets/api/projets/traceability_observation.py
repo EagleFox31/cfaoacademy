@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
-from . import github
+from . import github, traceability_projection
 from .models import Depot, ObservationTraceabilite
 
 
@@ -62,11 +62,19 @@ def rafraichir(depot):
         erreur = type(exc).__name__  # Ne pas stocker de texte issu de GitHub.
         snapshot = None
 
+    projection, projection_erreur = None, ""
+    if snapshot is not None and courant.catalogue_academy:
+        try:
+            projection = traceability_projection.calculer(courant, snapshot, digest)
+        except (github.ErreurGitHub, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+            projection_erreur = type(exc).__name__
+
     with transaction.atomic():
         courant_final = Depot.objects.select_for_update().filter(pk=depot.pk).first()
         if (not courant_final or not courant_final.traceabilite_active or courant_final.chemin
                 or courant_final.plein_nom != courant.plein_nom
-                or courant_final.jeton_variable != courant.jeton_variable):
+                or courant_final.jeton_variable != courant.jeton_variable
+                or courant_final.catalogue_academy != courant.catalogue_academy):
             return "desactive"
         observation = ObservationTraceabilite.objects.filter(depot=courant_final).first()
         if not observation or observation.derniere_tentative != debut:
@@ -80,5 +88,14 @@ def rafraichir(depot):
                 observation.snapshot = snapshot
                 observation.digest = digest
                 champs += ["snapshot", "digest"]
+        if courant.catalogue_academy and snapshot is not None:
+            observation.projection_erreur = projection_erreur
+            champs.append("projection_erreur")
+            if projection is not None:
+                observation.projection_succes = timezone.now()
+                champs.append("projection_succes")
+                if observation.projection != projection:
+                    observation.projection = projection
+                    champs.append("projection")
         observation.save(update_fields=champs)
     return "erreur" if erreur else "observe"
