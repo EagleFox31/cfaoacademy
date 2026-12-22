@@ -112,3 +112,11 @@ ne prouve pas la disponibilité des fonctionnalités. Le champ
 availability reste unverified. La validation fonctionnelle et la preuve
 d'environnement restent un chantier distinct. Le mapping des sous-critères
 a été étendu de quatre à sept.
+
+Les contrôles d'architecture recensent exclusivement le couple fichier
+`cfao-projets/docker-compose.traceabilite.yml` / service `synchro` parmi les
+appelants optionnels du maillage. Le rôle synthétique
+`service_projets_traceability` n'est jamais délivré par Keycloak : il est
+limité à la politique de lecture de révision, après authentification du PEP.
+La CI refuse ce rôle hors de cette politique et refuse un worker homonyme
+sur le maillage dans un autre fichier. Aucun droit métier n'est ajouté au realm.

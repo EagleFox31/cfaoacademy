@@ -45,23 +45,35 @@ def _roles_realm(realm):
     return {r["name"] for r in realm["roles"]["realm"]}
 
 
-def _roles_policies():
+# Identité synthétique d'un PEP (clé dédiée), jamais émise par Keycloak.
+# La dérogation est limitée à cette politique ; une réutilisation ailleurs
+# demeure un écart et doit échouer.
+ROLES_PEP = {
+    "resource_policies/supervision/supervision_revision_observation.yaml": {"service_projets_traceability"},
+}
+
+
+def _roles_policies(policies=POLICIES):
     trouves = set()
+    roles_fichier = set()
 
     def parcourir(noeud):
         if isinstance(noeud, dict):
             for cle, valeur in noeud.items():
                 if cle in ("roles", "parentRoles") and isinstance(valeur, list):
-                    trouves.update(v for v in valeur if isinstance(v, str))
+                    roles_fichier.update(v for v in valeur if isinstance(v, str))
                 else:
                     parcourir(valeur)
         elif isinstance(noeud, list):
             for v in noeud:
                 parcourir(v)
 
-    for fichier in POLICIES.rglob("*.yaml"):
+    for fichier in policies.rglob("*.yaml"):
+        roles_fichier.clear()
         for doc in yaml.safe_load_all(fichier.read_text(encoding="utf-8")):
             parcourir(doc)
+        exception = ROLES_PEP.get(fichier.relative_to(policies).as_posix(), set())
+        trouves.update(roles_fichier - exception)
     return trouves - {"*"}
 
 
@@ -80,6 +92,25 @@ def test_roles_identiques_au_catalogue_core(realm):
 def test_tout_role_des_policies_existe_dans_le_realm(realm):
     manquants = _roles_policies() - _roles_realm(realm)
     assert not manquants, f"rôles attendus par Cerbos, absents du realm : {sorted(manquants)}"
+
+
+def test_identite_machine_traceabilite_hors_realm(realm, tmp_path):
+    role = "service_projets_traceability"
+    assert role not in _roles_realm(realm)
+    chemin = next(iter(ROLES_PEP))
+    policy = yaml.safe_load((POLICIES / chemin).read_text(encoding="utf-8"))
+    assert policy["resourcePolicy"]["resource"] == "supervision_revision_observation"
+    assert policy["resourcePolicy"]["rules"] == [
+        {"actions": ["read"], "effect": "EFFECT_ALLOW", "roles": [role]}
+    ]
+    # Le même rôle placé dans un autre fichier n'est pas exempté.
+    (tmp_path / "autre.yaml").write_text(yaml.safe_dump(policy), encoding="utf-8")
+    assert role in _roles_policies(tmp_path)
+    fichier = tmp_path / chemin
+    fichier.parent.mkdir(parents=True)
+    fichier.write_text(yaml.safe_dump(policy), encoding="utf-8")
+    (tmp_path / "autre.yaml").unlink()
+    assert role not in _roles_policies(tmp_path)
 
 
 def test_session_huit_heures_et_inactivite_trente_minutes(realm):
