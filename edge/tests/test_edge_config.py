@@ -277,6 +277,12 @@ APPELANTS = {
 }
 
 
+# Exception liée à un fichier précis : ne pas autoriser tout service nommé synchro.
+APPELANTS_OPTIONNELS = {
+    ("cfao-projets/docker-compose.traceabilite.yml", "synchro"),  # observation Supervision, clé dédiée
+}
+
+
 RESEAUX_ADMIS = {(MAILLAGE, frozenset(r.items())) for r in ({"name": MAILLAGE}, {"name": MAILLAGE, "external": True})}
 
 
@@ -306,7 +312,8 @@ def _ecarts_maillage(composes):
             reseaux = service.get("networks") or []
             if MAILLAGE not in reseaux:
                 continue
-            if not _est_une_api(nom) and nom not in APPELANTS:
+            if (not _est_une_api(nom) and nom not in APPELANTS
+                    and (fichier, nom) not in APPELANTS_OPTIONNELS):
                 ecarts.append(f"{fichier} : {nom} n'est pas une API, il reste hors du maillage")
             options = reseaux[MAILLAGE] if isinstance(reseaux, dict) else None
             # `api` est un nom local à chaque module (cms, comptes-rendus) : aucun module ne l'appelle
@@ -337,10 +344,21 @@ def test_maillage_inter_modules():
     {"a/c.yml": _compose(cle="maillage")},
     {"a/c.yml": _compose(service="a-db")},
     {"a/c.yml": _compose(service="keycloak-db")},
+    {"a/c.yml": _compose(service="synchro")},
+    {"cfao-projets/docker-compose.yml": _compose(service="synchro")},
     {"a/c.yml": _compose(), "b/c.yml": _compose()},
-], ids=["autre-nom", "autre-nom-externe", "autre-cle", "base-sur-le-reseau", "base-de-keycloak", "nom-en-double"])
+], ids=["autre-nom", "autre-nom-externe", "autre-cle", "base-sur-le-reseau", "base-de-keycloak", "worker-homonyme", "worker-sans-option", "nom-en-double"])
 def test_maillage_refuse_les_ecarts(composes):
     assert _ecarts_maillage(composes)
+
+
+def test_maillage_accepte_uniquement_le_worker_traceabilite_optionnel():
+    chemin = "cfao-projets/docker-compose.traceabilite.yml"
+    assert _ecarts_maillage({chemin: _texte(RACINE / chemin)}) == []
+    compose = yaml.safe_load(_texte(RACINE / chemin))
+    assert set(compose["services"]) == {"synchro"}
+    assert set(compose["services"]["synchro"]["networks"]) == {"default", MAILLAGE}
+    assert "ports" not in compose["services"]["synchro"]
 
 
 def test_maillage_accepte_dev_et_prod_d_un_meme_module():

@@ -13,6 +13,8 @@ def fake_pdp(monkeypatch):
 
     def check(principal, kind, resource_id, attr, action):
         calls.append((principal["id"], kind, action))
+        if kind == "supervision_revision_observation":
+            return action == "read" and "service_projets_traceability" in principal["roles"]
         return kind.startswith("supervision_") and action == "read" and bool(ALLOWED & set(principal["roles"]))
 
     monkeypatch.setattr("core.authz.cerbos.check", check)

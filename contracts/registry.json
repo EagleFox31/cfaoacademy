@@ -11,7 +11,9 @@
     },
     "cfao-needs": {
       "dockerfile": "cfao-needs/api/Dockerfile",
-      "images": ["antifragile237/cfao-needs-api"]
+      "images": [
+        "antifragile237/cfao-needs-api"
+      ]
     },
     "cfao-planning": {
       "dockerfile": "cfao-planning/api/Dockerfile",
@@ -19,7 +21,21 @@
     },
     "keycloak": {
       "dockerfile": "keycloak/Dockerfile",
-      "images": ["antifragile237/cfao-keycloak"]
+      "images": [
+        "antifragile237/cfao-keycloak"
+      ]
+    },
+    "cfao-projets": {
+      "dockerfile": "cfao-projets/api/Dockerfile",
+      "images": [
+        "antifragile237/cfao-projets-api"
+      ]
+    },
+    "cfao-supervision": {
+      "dockerfile": "cfao-supervision/api/Dockerfile",
+      "images": [
+        "antifragile237/cfao-supervision-api"
+      ]
     }
   },
   "contracts": [
@@ -36,7 +52,9 @@
             "keycloak/spi/src/main/java/com/cfao/academy/keycloak/hub/HubMail.java",
             "keycloak/spi/src/main/java/com/cfao/academy/keycloak/hub/HubClient.java"
           ],
-          "tests": ["keycloak/spi/src/test/java/com/cfao/academy/keycloak/hub/HubMailContractTest.java"]
+          "tests": [
+            "keycloak/spi/src/test/java/com/cfao/academy/keycloak/hub/HubMailContractTest.java"
+          ]
         }
       ]
     },
@@ -49,14 +67,22 @@
         {
           "module": "cfao-core",
           "range": "^1",
-          "client_files": ["cfao-core/analytics/services.py"],
-          "tests": ["cfao-core/analytics/tests/test_needs_analytics_consumer.py"]
+          "client_files": [
+            "cfao-core/analytics/services.py"
+          ],
+          "tests": [
+            "cfao-core/analytics/tests/test_needs_analytics_consumer.py"
+          ]
         },
         {
           "module": "cfao-planning",
           "range": "^1.5",
-          "client_files": ["cfao-planning/api/planning/clients/needs.py"],
-          "tests": ["cfao-planning/api/planning/tests/test_needs_consumer.py"]
+          "client_files": [
+            "cfao-planning/api/planning/clients/needs.py"
+          ],
+          "tests": [
+            "cfao-planning/api/planning/tests/test_needs_consumer.py"
+          ]
         }
       ]
     },
@@ -69,8 +95,12 @@
         {
           "module": "cfao-needs",
           "range": "^1",
-          "client_files": ["cfao-needs/api/analytics/relay.py"],
-          "tests": ["cfao-needs/api/analytics/tests/test_snapshot.py"]
+          "client_files": [
+            "cfao-needs/api/analytics/relay.py"
+          ],
+          "tests": [
+            "cfao-needs/api/analytics/tests/test_snapshot.py"
+          ]
         }
       ]
     },
@@ -80,6 +110,24 @@
       "format": "openapi",
       "spec": "cfao-planning/api/planning/contract/cr-sessions.openapi.json",
       "consumers": []
+    },
+    {
+      "id": "supervision-revision-observation",
+      "provider": "cfao-supervision",
+      "format": "jsonschema",
+      "spec": "cfao-supervision/api/supervision/contract/revision-observation.schema.json",
+      "consumers": [
+        {
+          "module": "cfao-projets",
+          "range": "^1",
+          "client_files": [
+            "cfao-projets/api/projets/traceability_runtime.py"
+          ],
+          "tests": [
+            "cfao-projets/api/projets/tests/test_traceability_runtime.py"
+          ]
+        }
+      ]
     }
   ]
 }

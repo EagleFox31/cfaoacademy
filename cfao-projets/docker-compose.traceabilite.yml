@@ -1,0 +1,9 @@
+# Optionnel : joindre uniquement le worker au maillage existant de la plateforme.
+# docker compose -f docker-compose.yml -f docker-compose.traceabilite.yml up -d
+services:
+  synchro:
+    networks: [default, cfao-maillage]
+networks:
+  cfao-maillage:
+    external: true
+    name: cfao-maillage

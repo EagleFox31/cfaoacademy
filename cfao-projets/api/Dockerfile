@@ -11,6 +11,10 @@ RUN /opt/venv/bin/pip install -r /tmp/requirements.txt
 
 # -- Image d'execution.
 FROM python:3.12-slim
+# contracts:begin - bloc géré par contracts/sync.py, ne pas éditer
+LABEL org.cfao.contracts.consumes="supervision-revision-observation@^1" \
+      org.cfao.module="cfao-projets"
+# contracts:end
 
 # curl sert au healthcheck de docker compose ; rien d'autre n'est installe.
 RUN apt-get update \

@@ -67,7 +67,10 @@ services:
     mem_limit: 256m
     restart: unless-stopped
     image: antifragile237/cfao-supervision-api:${SUPERVISION_VERSION:-v0.1.0}
-    environment: *api_env
+    environment:
+      <<: *api_env
+      SUPERVISION_TRACEABILITY_KEY: ${SUPERVISION_TRACEABILITY_KEY:-}
+      SUPERVISION_TRACEABILITY_MODULES: ${SUPERVISION_TRACEABILITY_MODULES:-}
     # cfao-maillage : le PDP ; identite : clés du Keycloak commun.
     networks: [default, cfao-maillage, identite]
     depends_on:
