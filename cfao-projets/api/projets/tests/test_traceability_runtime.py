@@ -11,7 +11,7 @@ from projets import traceability_runtime as runtime
 
 
 def document(now):
-    return {"version": 1, "module": "cfao-needs", "environment": "recette", "availability": "unverified",
+    return {"version": 2, "module": "cfao-needs", "environment": "recette", "availability": "unverified",
             "observed_at": now.isoformat(), "stale": False,
             "runtime": [{"service": "needs-api", "replica": 1, "source": "oci_label", "revision": "a"*40,
                          "state": "ok", "observed_at": now.isoformat()}]}
@@ -25,6 +25,10 @@ def test_compare_exact_revision_rollback_mixed_missing_stale():
     def check():
         return runtime.compare(data, "cfao-needs", ["needs-api"], "a"*40, now, "recette")
     assert check()["etat"] == "correspond"
+    data["version"] = 1
+    with pytest.raises(ValueError, match="identity"):
+        check()
+    data["version"] = 2
     data["runtime"][0]["revision"] = "b"*40
     assert check()["etat"] == "different"
     data["runtime"].append({**data["runtime"][0], "replica": 2, "revision": "a"*40})

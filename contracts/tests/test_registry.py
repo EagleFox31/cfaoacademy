@@ -97,6 +97,41 @@ def test_missing_tool_fails_only_when_required():
     assert _evolution(_spec("1.0.0"), _spec("1.1.0"), lambda: None, False) == []
 
 
+def test_jsonschema_structure_requires_major(tmp_path):
+    import json
+
+    before = {"x-version": "1.0.0", "type": "object", "additionalProperties": False,
+              "properties": {"revision": {"type": "string"}}, "required": ["revision"]}
+    head = tmp_path / "schema.json"
+    def verify(spec):
+        head.write_text(json.dumps(spec), encoding="utf-8")
+        return check.evolution_errors("c", before, spec, kit.FORMATS["jsonschema"],
+                                      lambda: check.BREAKING["jsonschema"](before, head), True)
+
+    changed = {**before, "properties": {**before["properties"], "environment": {"type": "string"}},
+               "required": ["revision", "environment"]}
+    assert "sans hausse de version" in verify(changed)[0]
+    assert "rupture sans hausse de MAJOR" in verify({**changed, "x-version": "1.1.0"})[0]
+    assert verify({**changed, "x-version": "2.0.0"}) == []
+    assert verify({**before, "x-version": "1.0.1", "description": "Documentation"}) == []
+    # Une propriété nommée description n'est pas une annotation de racine.
+    changed_property = {**before, "x-version": "1.1.0",
+                        "properties": {**before["properties"], "description": {"type": "string"}}}
+    assert "rupture sans hausse de MAJOR" in verify(changed_property)[0]
+
+
+def test_jsonschema_boolean_and_number_are_not_the_same(tmp_path):
+    import json
+
+    head = tmp_path / "schema.json"
+    before = {"x-version": "1.0.0", "const": True}
+    after = {"x-version": "1.0.0", "const": 1}
+    head.write_text(json.dumps(after), encoding="utf-8")
+    assert check.BREAKING["jsonschema"](before, head)
+    assert "sans hausse de version" in check.evolution_errors(
+        "c", before, after, kit.FORMATS["jsonschema"], lambda: [], True)[0]
+
+
 def test_base_is_discovered_from_ci_environment():
     assert check.discover_base({"GITHUB_BASE_REF": "develop"}) == "origin/develop"
 

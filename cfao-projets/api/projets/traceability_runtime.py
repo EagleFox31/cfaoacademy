@@ -21,7 +21,7 @@ def fresh(value, now):
 
 
 def compare(document, module, services, revision, now, environment):
-    if (document.get("version") != 1 or document.get("module") != module
+    if (document.get("version") != 2 or document.get("module") != module
             or document.get("environment") != environment
             or not environment or document.get("availability") != "unverified"):
         raise ValueError("Invalid observation identity")

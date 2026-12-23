@@ -119,7 +119,7 @@
       "consumers": [
         {
           "module": "cfao-projets",
-          "range": "^1",
+          "range": "^2",
           "client_files": [
             "cfao-projets/api/projets/traceability_runtime.py"
           ],

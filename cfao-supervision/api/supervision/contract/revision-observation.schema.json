@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "title": "Supervision revision observation",
   "type": "object",
   "additionalProperties": false,
@@ -15,7 +15,7 @@
   ],
   "properties": {
     "version": {
-      "const": 1
+      "const": 2
     },
     "module": {
       "type": "string",

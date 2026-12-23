@@ -65,8 +65,26 @@ def _oasdiff(base_spec: dict, head_path: Path) -> list[str] | None:
     return [line for line in result.stdout.splitlines() if line.strip()] or [result.stderr.strip()]
 
 
+def _jsonschema_breaking(base_spec: dict, head_path: Path) -> list[str]:
+    """Garde conservateur en l'absence d'un solveur de compatibilité JSON Schema.
+
+    Seuls la version et les annotations documentaires de racine sont ignorées.
+    Toute autre différence est traitée comme potentiellement incompatible :
+    une hausse de MAJOR est exigée, même si le changement pourrait être compatible.
+    Ne pas prétendre démontrer l'inclusion des ensembles d'instances valides.
+    """
+    annotations = {"x-version", "title", "description", "$comment"}
+    def structure(spec):
+        return json.dumps({key: value for key, value in spec.items() if key not in annotations}, sort_keys=True)
+
+    head_spec = json.loads(head_path.read_text(encoding="utf-8"))
+    if structure(base_spec) != structure(head_spec):
+        return ["structure JSON Schema modifiée (compatibilité non démontrée)"]
+    return []
+
+
 # Détecteur de ruptures par format. Format sans détecteur : traité comme oasdiff absent.
-BREAKING = {"openapi": _oasdiff}
+BREAKING = {"openapi": _oasdiff, "jsonschema": _jsonschema_breaking}
 
 
 def evolution_errors(cid: str, previous: dict | None, spec: dict, version_of, breaking, require_tool: bool) -> list[str]:
@@ -75,7 +93,7 @@ def evolution_errors(cid: str, previous: dict | None, spec: dict, version_of, br
     `breaking()` renvoie la liste des ruptures, ou None si l'outil est absent.
     Nouveau contrat ou spec inchangée : rien à vérifier.
     """
-    if previous is None or previous == spec:
+    if previous is None or json.dumps(previous, sort_keys=True) == json.dumps(spec, sort_keys=True):
         return []
     old, new = version_of(previous), version_of(spec)
     try:

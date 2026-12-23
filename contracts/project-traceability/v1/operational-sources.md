@@ -85,7 +85,7 @@ interservice authentifié et la configuration des environnements restent
 
 ## Raccordement Supervision → Projets
 
-Contrat enregistré supervision-revision-observation v1 (JSON Schema). Le
+Contrat enregistré supervision-revision-observation v2 (JSON Schema). Le
 worker Projets lit uniquement le document de révision via une clé
 X-Traceability-Key dédiée (32 caractères minimum) et une liste blanche de
 projets compose côté Supervision. Le PEP distingue cette authentification de
@@ -121,7 +121,11 @@ limité à la politique de lecture de révision, après authentification du PEP.
 La CI refuse ce rôle hors de cette politique et refuse un worker homonyme
 sur le maillage dans un autre fichier. Aucun droit métier n'est ajouté au realm.
 
-L'environnement est désormais déclaré par le fournisseur dans le document.
+L'environnement est désormais déclaré par le fournisseur dans le document v2.
+Le champ obligatoire et le numéro de réponse constituent une rupture du v1 :
+déployer les deux images ensemble avant activation ; ne pas activer un couple
+v1/v2. Le garde JSON Schema exige une hausse de MAJOR pour toute modification
+structurelle dont la compatibilité n'est pas démontrée.
 Le client rejette une réponse dont l'environnement est absent ou différent
 de celui configuré. Une valeur vide côté Supervision interdit l'accès machine;
 les utilisateurs humains autorisés continuent à consulter l'observation.
