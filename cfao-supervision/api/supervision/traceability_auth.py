@@ -30,6 +30,7 @@ class RevisionPermission(CerbosPermission):
         if request.auth is not SERVICE_AUTH:
             return super().has_permission(request, view)
         module = view.kwargs["project"]
-        if request.method != "GET" or module not in settings.SUPERVISION_TRACEABILITY_MODULES:
+        if (request.method != "GET" or not settings.SUPERVISION_TRACEABILITY_ENVIRONMENT
+                or module not in settings.SUPERVISION_TRACEABILITY_MODULES):
             return False
         return cerbos.check(request.user.to_cerbos(), "supervision_revision_observation", module, {}, "read")

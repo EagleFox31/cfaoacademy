@@ -132,6 +132,7 @@ def test_service_only_reads_allowed_revision_contract(world, fake_pdp, settings)
     from pathlib import Path
     from jsonschema import Draft202012Validator, FormatChecker
     settings.SUPERVISION_TRACEABILITY_KEY = "test-" + "a"*32
+    settings.SUPERVISION_TRACEABILITY_ENVIRONMENT = "recette"
     settings.SUPERVISION_TRACEABILITY_MODULES = ["cfao-needs"]
     client = APIClient()
     url = f"{BASE}/modules/cfao-needs/revision-observation"
@@ -139,10 +140,14 @@ def test_service_only_reads_allowed_revision_contract(world, fake_pdp, settings)
     key = settings.SUPERVISION_TRACEABILITY_KEY
     response = client.get(url, HTTP_X_TRACEABILITY_KEY=key)
     assert response.status_code == 200
+    assert response.json()["environment"] == "recette"
     schema = json.loads((Path(__file__).resolve().parents[1] / "contract/revision-observation.schema.json").read_text())
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(response.json())
     assert client.get(f"{BASE}/modules/cfao-edge/revision-observation", HTTP_X_TRACEABILITY_KEY=key).status_code == 403
     assert client.get(f"{BASE}/overview", HTTP_X_TRACEABILITY_KEY=key).status_code in (401, 403)
     assert client.get(f"{BASE}/connections", HTTP_X_TRACEABILITY_KEY=key).status_code in (401, 403)
+    settings.SUPERVISION_TRACEABILITY_ENVIRONMENT = ""
+    assert client.get(url, HTTP_X_TRACEABILITY_KEY=key).status_code == 403
+    settings.SUPERVISION_TRACEABILITY_ENVIRONMENT = "recette"
     settings.SUPERVISION_TRACEABILITY_KEY = ""
     assert client.get(url, HTTP_X_TRACEABILITY_KEY=key).status_code == 401

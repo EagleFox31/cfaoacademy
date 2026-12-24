@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 # contracts:begin - bloc géré par contracts/sync.py, ne pas éditer
-LABEL org.cfao.contracts.provides="supervision-revision-observation@1.0.0" \
+LABEL org.cfao.contracts.provides="supervision-revision-observation@2.0.0" \
       org.cfao.module="cfao-supervision"
 # contracts:end
 

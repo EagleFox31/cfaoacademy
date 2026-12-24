@@ -20,9 +20,10 @@ def fresh(value, now):
     return bool(instant and timezone.is_aware(instant) and -MAX_FUTURE <= now - instant <= MAX_AGE)
 
 
-def compare(document, module, services, revision, now):
-    if (document.get("version") != 1 or document.get("module") != module
-            or document.get("availability") != "unverified"):
+def compare(document, module, services, revision, now, environment):
+    if (document.get("version") != 2 or document.get("module") != module
+            or document.get("environment") != environment
+            or not environment or document.get("availability") != "unverified"):
         raise ValueError("Invalid observation identity")
     if document.get("stale") is not False or not fresh(document.get("observed_at"), now):
         return {"etat": "obsolete", "revisions": []}
@@ -72,7 +73,7 @@ def lire(depot, revision):
                                     headers={"X-Traceability-Key": key}, timeout=5, allow_redirects=False)
             if response.status_code != 200:
                 raise ValueError("Unavailable observation")
-            result = compare(response.json(), module, services, revision, timezone.now())
+            result = compare(response.json(), module, services, revision, timezone.now(), environment)
         except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError):
             result = {"etat": "indisponible", "revisions": []}
         results.append({"module": module, **result})

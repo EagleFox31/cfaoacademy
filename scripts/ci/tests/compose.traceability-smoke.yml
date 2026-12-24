@@ -1,0 +1,75 @@
+# Pile CI jetable, aucun port publié ni socket Docker.
+name: cfao-traceability-smoke
+services:
+  cerbos:
+    image: ghcr.io/cerbos/cerbos:0.40.0
+    command: ["server", "--config=/config/config.yaml"]
+    environment:
+      CERBOS_NO_TELEMETRY: "1"
+    volumes:
+      - ../../../cerbos/policies:/policies:ro
+      - ../../../cerbos/config.yaml:/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "/cerbos", "healthcheck", "--config=/config/config.yaml"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  supervision-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: supervision
+      POSTGRES_USER: supervision
+      POSTGRES_PASSWORD: ${SMOKE_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supervision"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  supervision-migrate:
+    build: ../../../cfao-supervision/api
+    image: cfao-supervision:traceability-smoke
+    restart: "no"
+    environment: &supervision_env
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      SUPERVISION_SECRET_KEY: ${SMOKE_DJANGO_SECRET:?}
+      SUPERVISION_DB_HOST: supervision-db
+      SUPERVISION_DB_PASSWORD: ${SMOKE_DB_PASSWORD:?}
+      CERBOS_HTTP: http://cerbos:3592
+      OIDC_AUDIENCE: cfao-supervision-api
+      OIDC_ISSUER: https://keycloak.invalid/realms/cfao
+      OIDC_JWKS_URL: https://keycloak.invalid/realms/cfao/protocol/openid-connect/certs
+      SUPERVISION_PROJECTS: smoke-match,smoke-rollback,smoke-mixed,smoke-missing,smoke-stale,smoke-denied
+      SUPERVISION_STALE_AFTER_S: "90"
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      supervision-db: {condition: service_healthy}
+  supervision-api:
+    build: ../../../cfao-supervision/api
+    image: cfao-supervision:traceability-smoke
+    environment:
+      <<: *supervision_env
+      SUPERVISION_TRACEABILITY_ENVIRONMENT: recette
+      SUPERVISION_TRACEABILITY_KEY: ${SMOKE_TRACEABILITY_KEY:?}
+      SUPERVISION_TRACEABILITY_MODULES: smoke-match,smoke-rollback,smoke-mixed,smoke-missing,smoke-stale
+    depends_on:
+      supervision-migrate: {condition: service_completed_successfully}
+      cerbos: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/supervision/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  consumer:
+    build: ../../../cfao-projets/api
+    image: cfao-projets:traceability-smoke
+    environment:
+      DEBUG: "True"
+      DEPLOYMENT_MODE: standalone
+      PYTHONPATH: /app
+      SUPERVISION_TRACEABILITY_URL: http://supervision-api:8000
+      SUPERVISION_TRACEABILITY_ENVIRONMENT: recette
+      SUPERVISION_TRACEABILITY_KEY: ${SMOKE_TRACEABILITY_KEY:?}
+      SUPERVISION_TRACEABILITY_TARGETS: '{"smoke/repo":{"smoke-match":["app-api"],"smoke-rollback":["app-api"],"smoke-mixed":["app-api"],"smoke-missing":["app-api"],"smoke-stale":["app-api"],"smoke-denied":["app-api"]}}'
+    volumes:
+      - ./traceability_smoke_client.py:/tmp/traceability_smoke_client.py:ro
+    command: ["python", "/tmp/traceability_smoke_client.py"]

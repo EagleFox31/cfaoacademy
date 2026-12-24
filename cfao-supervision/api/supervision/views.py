@@ -256,7 +256,9 @@ class RevisionObservationView(BoardView):
             runtime.append({"service": c.service, "replica": c.number, "revision": revision,
                             "source": "oci_label", "state": _container_status(c),
                             "observed_at": _iso(c.last_seen_at)})
-        return Response({"version": 1, "module": project, "observed_at": collecte["collected_at"],
+        return Response({"version": 2, "module": project,
+                         "environment": settings.SUPERVISION_TRACEABILITY_ENVIRONMENT or None,
+                         "observed_at": collecte["collected_at"],
                          "stale": collecte["stale"] or not collecte["sources"].get("docker", {}).get("ok", False),
                          "runtime": sorted(runtime, key=lambda x: (x["service"], x["replica"])),
                          "availability": "unverified"})
