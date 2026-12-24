@@ -947,3 +947,12 @@ Une correction n'est complète que si elle s'accompagne d'une **prévention** pr
 - **Prévention** : `docker-compose.yml` ne publie plus 3592/3593 ; un module joint le PDP par nom sur `cfao-maillage`, jamais par `host.docker.internal`. Preuve : une décision réelle depuis chaque conteneur.
 - **Leçon généralisée** : un port hôte n'est pas un contrat entre conteneurs. Les services se parlent par le réseau compose.
 - **Récidive** : non
+
+
+### 2026-12-24 — Contrat JSON Schema modifié sans version majeure (CI, PR #39)
+
+- **Symptôme** : le smoke HTTP interservice passait, mais le contrôle des contrats refusait la spec changée à version constante.
+- **Cause** : le champ d'environnement est obligatoire et incompatible avec le format v1 fermé ; le registre n'avait pas de contrôle d'évolution JSON Schema.
+- **Correctif** : contrat v2, consommateurs et labels synchronisés ; garde conservateur qui exige une hausse majeure pour toute différence structurelle non démontrée compatible.
+- **Prévention** : tests d'évolution et de rejet du document v1 par le client ; vérifier le registre avant une modification de schéma, ne pas interpréter un smoke vert comme validation de compatibilité.
+- **Leçon** : une preuve de transport, de version d'interface, de révision déployée et de disponibilité métier sont quatre preuves distinctes.
