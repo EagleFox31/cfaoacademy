@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import zipfile
@@ -15,7 +16,13 @@ def test_qualification_reads_only_exact_default_push(monkeypatch):
            "head_repository": {"full_name": "org/repo"}, "status": "completed", "conclusion": "success", "run_attempt": 1}
     report = {"version": 1, "revision": revision, "repository": "org/repo", "run_id": 5, "run_attempt": 1,
               "scope": "mapped_subcriteria_only", "criteria": [{"feature": "A", "id": "c", "result": "passed"}]}
+    mapping = {"version": 1, "criteria": [{"feature": "A", "id": "c"}]}
     def get(d, path, params=None):
+        if path.endswith("/qualification-map.json"):
+            assert params == {"ref": revision}
+            raw = json.dumps(mapping).encode()
+            return SimpleNamespace(json=lambda: {"type": "file", "encoding": "base64",
+                                                   "size": len(raw), "content": base64.b64encode(raw).decode()})
         if path.endswith("/runs"):
             return SimpleNamespace(json=lambda: {"workflow_runs": [run]})
         if path.endswith("/artifacts"):
@@ -36,4 +43,35 @@ def test_qualification_reads_only_exact_default_push(monkeypatch):
     report["revision"] = revision
     report["criteria"][0]["feature"] = "B"
     with pytest.raises(ValueError, match="criterion"):
+        q.lire(depot, revision, {"A"})
+
+    report["criteria"][0]["feature"] = "A"
+    # Un identifiant connu au catalogue n'est pas nécessairement cartographié.
+    report["criteria"][0]["id"] = "non-mapped"
+    with pytest.raises(ValueError, match="criteria mismatch"):
+        q.lire(depot, revision, {"A"})
+
+    report["criteria"][0]["id"] = "c"
+    mapping["criteria"].append({"feature": "A", "id": "d"})
+    with pytest.raises(ValueError, match="criteria mismatch"):
+        q.lire(depot, revision, {"A"})
+
+    report["criteria"].append({"feature": "A", "id": "d", "result": "pending"})
+    assert [row["result"] for row in q.lire(depot, revision, {"A"})["criteria"]] == ["passed", "pending"]
+    mapping["criteria"].append({"feature": "A", "id": "d"})
+    with pytest.raises(ValueError, match="mapped criterion"):
+        q.lire(depot, revision, {"A"})
+    mapping["criteria"].pop()
+    mapping["version"] = 2
+    with pytest.raises(ValueError, match="qualification map"):
+        q.lire(depot, revision, {"A"})
+    mapping["version"] = 1
+
+    def missing_map(d, path, params=None):
+        if path.endswith("/qualification-map.json"):
+            raise github.ErreurGitHub("404")
+        return get(d, path, params)
+
+    monkeypatch.setattr(github, "_get", missing_map)
+    with pytest.raises(github.ErreurGitHub):
         q.lire(depot, revision, {"A"})
