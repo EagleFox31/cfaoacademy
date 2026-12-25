@@ -112,7 +112,10 @@ un label OCI n'est pas une attestation et une révision en cours d'exécution
 ne prouve pas la disponibilité des fonctionnalités. Le champ
 availability reste unverified. La validation fonctionnelle et la preuve
 d'environnement restent un chantier distinct. Le mapping des sous-critères
-a été étendu de quatre à sept.
+a été étendu de quatre à neuf. Les deux derniers sous-critères couvrent la
+persistance et le rejeu webhook/synchronisation, ainsi que le filtrage des refs
+Git (nom de branche complet, tags exclus). Ils ne démontrent pas la couverture
+exhaustive de tous les événements GitHub.
 
 Les contrôles d'architecture recensent exclusivement le couple fichier
 `cfao-projets/docker-compose.traceabilite.yml` / service `synchro` parmi les

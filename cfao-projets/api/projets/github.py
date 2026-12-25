@@ -278,7 +278,10 @@ def traiter_push(charge):
         return 0
     proprietaire, nom = plein.split("/", 1)
     ref = charge.get("ref") or ""
-    branche = ref.rsplit("/", 1)[-1] if ref.startswith("refs/heads/") else ""
+    # Un push de tag n’est pas une activité de branche. Conserver le nom complet.
+    if not ref.startswith("refs/heads/") or not ref[len("refs/heads/"):]:
+        return 0
+    branche = ref[len("refs/heads/"):]
     nouveaux = 0
     for depot in Depot.objects.filter(proprietaire__iexact=proprietaire, nom__iexact=nom):
         if not depot.toutes_branches and depot.branche_par_defaut and branche != depot.branche_par_defaut:

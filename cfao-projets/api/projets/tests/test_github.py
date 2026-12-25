@@ -101,7 +101,7 @@ def _signature(secret, corps):
 
 @override_settings(GITHUB_WEBHOOK_SECRET="tres-secret")
 def test_le_webhook_push_exige_une_signature_valide(client, anonyme, projet, faux_github):
-    _depot(client, projet, faux_github)
+    depot = _depot(client, projet, faux_github)
     charge = json.dumps({"ref": "refs/heads/main", "repository": {"full_name": "cfao/portail", "default_branch": "main"},
                          "commits": [{"id": "d" * 40}]}).encode()
     faux_github.reponses["/repos/cfao/portail/commits/" + "d" * 40] = _brut("d" * 40, "formateur-demo",
@@ -114,10 +114,50 @@ def test_le_webhook_push_exige_une_signature_valide(client, anonyme, projet, fau
     r = hook.post("/pj-donnees/webhooks/github", charge, content_type="application/json",
                   HTTP_X_GITHUB_EVENT="push", HTTP_X_HUB_SIGNATURE_256=_signature("tres-secret", charge))
     assert r.status_code == 200 and r.json()["nouveaux"] == 1
+    commit = Commit.objects.get(sha="d" * 40)
+    assert (commit.auteur_login, commit.message, commit.branche) == ("formateur-demo", "feat: x", "main")
+    assert commit.fichiers == 1 and commit.fichiers_detail == [
+        {"chemin": "a.py", "additions": 10, "deletions": 2, "statut": ""}]
     # Rejoue (GitHub relivre parfois) : rien de plus.
     r = hook.post("/pj-donnees/webhooks/github", charge, content_type="application/json",
                   HTTP_X_GITHUB_EVENT="push", HTTP_X_HUB_SIGNATURE_256=_signature("tres-secret", charge))
     assert r.json()["nouveaux"] == 0 and Commit.objects.count() == 1
+    # La synchronisation périodique retrouve le même SHA, sans seconde ligne.
+    faux_github.reponses["/repos/cfao/portail/commits"] = [
+        faux_github.reponses["/repos/cfao/portail/commits/" + "d" * 40]]
+    sync = client().post(f"{P}/{projet['id']}/depots/{depot['id']}/synchroniser")
+    assert sync.status_code == 200 and sync.json()["nouveaux"] == 0
+    assert Commit.objects.count() == 1 and Commit.objects.get().pk == commit.pk
+
+
+@override_settings(GITHUB_WEBHOOK_SECRET="tres-secret")
+def test_webhook_preserve_branche_complete_et_exclut_tags(client, projet, faux_github):
+    from rest_framework.test import APIClient
+    depot = _depot(client, projet, faux_github)
+    Depot.objects.filter(pk=depot["id"]).update(branche_par_defaut="release/stable")
+    hook = APIClient()
+
+    def push(ref, sha):
+        charge = json.dumps({"ref": ref, "repository": {"full_name": "cfao/portail"},
+                             "commits": [{"id": sha}]}).encode()
+        faux_github.reponses["/repos/cfao/portail/commits/" + sha] = _brut(
+            sha, "formateur-demo", "2026-11-05T12:00:00Z")
+        r = hook.post("/pj-donnees/webhooks/github", charge, content_type="application/json",
+                      HTTP_X_GITHUB_EVENT="push", HTTP_X_HUB_SIGNATURE_256=_signature("tres-secret", charge))
+        assert r.status_code == 200
+        return r.json()["nouveaux"]
+
+    assert push("refs/heads/release/stable", "d" * 40) == 1
+    assert Commit.objects.get(sha="d" * 40).branche == "release/stable"
+    assert push("refs/heads/other/stable", "e" * 40) == 0
+    Depot.objects.filter(pk=depot["id"]).update(toutes_branches=True)
+    assert push("refs/heads/feature/nested/task", "f" * 40) == 1
+    assert Commit.objects.get(sha="f" * 40).branche == "feature/nested/task"
+    before = list(faux_github.appels)
+    assert push("refs/tags/v1", "a" * 40) == 0
+    assert push("refs/heads/", "b" * 40) == 0
+    assert faux_github.appels == before
+    assert Commit.objects.count() == 2
 
 
 @override_settings(GITHUB_WEBHOOK_SECRET="")

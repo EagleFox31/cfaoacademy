@@ -68,6 +68,24 @@
         "projets.tests.test_personnes_git::test_declarer_est_idempotent",
         "projets.tests.test_github::test_les_auteurs_reconnus_deviennent_contributeurs_une_seule_fois"
       ]
+    },
+    {
+      "feature": "ACADEMY-15-5",
+      "id": "persistance-et-rejeu-webhook",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_github::test_le_webhook_push_exige_une_signature_valide"
+      ]
+    },
+    {
+      "feature": "ACADEMY-15-5",
+      "id": "perimetre-branches-push",
+      "report": "traceability-junit-projets/traceability-junit.xml",
+      "job": "projets",
+      "tests": [
+        "projets.tests.test_github::test_webhook_preserve_branche_complete_et_exclut_tags"
+      ]
     }
   ]
 }
