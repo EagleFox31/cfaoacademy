@@ -45,6 +45,26 @@ def compare(document, module, services, revision, now, environment):
             "runtime_ok": all(x.get("state") == "ok" for x in selected)}
 
 
+def normaliser_cibles(targets):
+    """Sélecteurs déclaratifs, sans noms ambigus ni doublons."""
+    if not isinstance(targets, dict) or len(targets) > 20:
+        raise ValueError("Invalid targets")
+    for module, services in targets.items():
+        if (not isinstance(module, str) or not NAME.fullmatch(module) or module in (".", "..")
+                or not isinstance(services, list) or not services or len(services) > 20
+                or any(not isinstance(n, str) or not NAME.fullmatch(n) or n in (".", "..") for n in services)
+                or len(set(services)) != len(services)):
+            raise ValueError("Invalid service selector")
+    return {module: sorted(services) for module, services in sorted(targets.items())}
+
+
+def cibles(depot):
+    mapping = json.loads(settings.SUPERVISION_TRACEABILITY_TARGETS)
+    if not isinstance(mapping, dict):
+        raise ValueError("Invalid targets")
+    return normaliser_cibles(mapping.get(depot.plein_nom, {}))
+
+
 def lire(depot, revision):
     base = settings.SUPERVISION_TRACEABILITY_URL.rstrip("/")
     key = settings.SUPERVISION_TRACEABILITY_KEY
@@ -57,13 +77,7 @@ def lire(depot, revision):
                 or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
                 or parsed.path not in ("", "/")):
             raise ValueError("Invalid supervision origin")
-        targets = json.loads(settings.SUPERVISION_TRACEABILITY_TARGETS).get(depot.plein_nom, {})
-        if not isinstance(targets, dict) or len(targets) > 20:
-            raise ValueError("Invalid targets")
-        for module, services in targets.items():
-            if (not NAME.fullmatch(module) or module in (".", "..") or not isinstance(services, list) or not services
-                    or len(services) > 20 or any(not isinstance(n, str) or not NAME.fullmatch(n) for n in services)):
-                raise ValueError("Invalid service selector")
+        targets = cibles(depot)
     except (ValueError, TypeError, AttributeError):
         return {"etat": "configuration_invalide", "modules": []}
     results = []

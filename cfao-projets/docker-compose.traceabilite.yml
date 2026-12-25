@@ -1,7 +1,9 @@
 # Optionnel : joindre uniquement le worker au maillage existant de la plateforme.
-# docker compose -f docker-compose.yml -f docker-compose.traceabilite.yml up -d
+# Copier env.traceabilite.example vers .env.traceabilite (hors dépôt).
+# D'abord vérifier en one-off ; activation du worker uniquement après validation.
 services:
   synchro:
+    env_file: .env.traceabilite
     networks: [default, cfao-maillage]
 networks:
   cfao-maillage:

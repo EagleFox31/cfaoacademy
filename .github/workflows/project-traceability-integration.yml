@@ -24,6 +24,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Vérifier l'isolation de la clé dans les composes Projets
+        working-directory: cfao-projets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e .env && test ! -e .env.traceabilite
+          trap 'rm -f .env .env.traceabilite' EXIT
+          cp .env.example .env
+          cp env.traceabilite.example .env.traceabilite
+          export SMOKE_TRACEABILITY_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$SMOKE_TRACEABILITY_KEY"
+          printf '\nSUPERVISION_TRACEABILITY_KEY=%s\n' "$SMOKE_TRACEABILITY_KEY" >> .env.traceabilite
+          for base in docker-compose.yml docker-compose.prod.yml; do
+            docker compose -f "$base" -f docker-compose.traceabilite.yml config --format json |
+              python -c 'import json, os, sys; s=json.load(sys.stdin)["services"]; key=os.environ["SMOKE_TRACEABILITY_KEY"]; assert s["synchro"]["environment"]["SUPERVISION_TRACEABILITY_KEY"] == key; assert s["synchro"]["environment"]["DATABASE_URL"]; assert all("SUPERVISION_TRACEABILITY_KEY" not in v.get("environment", {}) for n,v in s.items() if n != "synchro")'
+          done
       - name: Images, contrat HTTP et autorisation Cerbos réelle
         shell: bash
         run: |

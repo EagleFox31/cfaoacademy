@@ -95,7 +95,8 @@ Aucun accès aux connexions ni au tableau complet. Les deux services doivent
 avoir la même clé, générée hors dépôt. L'activation est facultative :
 configurer SUPERVISION_TRACEABILITY_URL, SUPERVISION_TRACEABILITY_KEY,
 SUPERVISION_TRACEABILITY_ENVIRONMENT et SUPERVISION_TRACEABILITY_TARGETS
-dans Projets, et SUPERVISION_TRACEABILITY_KEY, SUPERVISION_TRACEABILITY_MODULES et
+dans le fichier dédié .env.traceabilite de Projets (modèle env.traceabilite.example,
+injecté uniquement dans synchro par l'override), et SUPERVISION_TRACEABILITY_KEY, SUPERVISION_TRACEABILITY_MODULES et
 SUPERVISION_TRACEABILITY_ENVIRONMENT dans Supervision. En réseau Docker, superposer docker-compose.traceabilite.yml
 au compose Projets de l'environnement, sur le maillage déjà existant. Le
 worker seul rejoint le réseau partagé ; URL http://supervision-api:8000
@@ -136,3 +137,10 @@ Le smoke automatisé `Project traceability integration` démarre deux images
 API et le PDP Cerbos réel dans un réseau Compose isolé, avec une base Postgres
 jetable. Les observations OCI sont synthétiques : le test qualifie le transport,
 l'autorisation et l'interprétation, pas l'état réel du serveur.
+
+## Recette opérateur : préflight en lecture seule
+
+Avant d'activer le dépôt, suivre le [runbook de recette](recette-supervision.md).
+La commande `verifier_traceabilite_supervision` réutilise le lecteur de production,
+compare le périmètre à celui fourni indépendamment par l'opérateur, refuse les
+écarts et ne touche ni l'observation stockée ni les transitions de maturité.
