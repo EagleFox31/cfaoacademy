@@ -1,14 +1,7 @@
-"""Normalize GitHub deployment status observations, not availability proofs."""
-def observation(payload):
-    deployment = payload["deployment"]
-    status = payload["deployment_status"]
-    state = status["state"]
-    if state not in {"queued", "pending", "in_progress", "success", "failure", "error", "inactive"}:
-        raise ValueError("Unknown deployment state")
-    return {"source": "github", "type": "deployment_status",
-            "id": str(status["id"]), "deployment_id": str(deployment["id"]),
-            "repository": payload["repository"]["full_name"],
-            "revision": deployment["sha"],
-            "environment": status.get("environment") or deployment["environment"],
-            "occurred_at": status["created_at"], "state": state,
-            "availability": "unverified"}
+"""Compatibility entry point to the shared traceability engine."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "cfao-projets" / "api"))
+from traceability_v1.delivery import observation, latest_deployment, latest_status  # noqa: E402,F401
