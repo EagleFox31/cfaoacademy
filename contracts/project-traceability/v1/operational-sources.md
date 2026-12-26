@@ -69,7 +69,12 @@ du rapport exact. La première cartographie concerne quatre sous-critères (15-2
 Les autres ne sont pas supposés couverts.
 Le collecteur lit uniquement l'artefact du run push de CI à la révision
 du catalogue, sur la branche par défaut, et vérifie dépôt/SHA/run/tentative.
-Une preuve absente ou expirée n'est pas un succès. Aucun résultat de PR
+Une preuve absente ou expirée n'est pas un succès.
+Le consommateur lit également `qualification-map.json` au SHA exact du catalogue :
+le rapport doit contenir exactement les couples fonctionnalité/sous-critère
+cartographiés (y compris ceux en attente). En cas de cartographie manquante,
+invalide ou de rapport incomplet/surnuméraire, la qualification reste indisponible ;
+la projection métier indépendante n'est pas bloquée. Aucun résultat de PR
 n'est utilisé comme preuve de qualification sur main. Il n'y a aucune
 promotion de maturité sur la seule base de ce rapport partiel.
 

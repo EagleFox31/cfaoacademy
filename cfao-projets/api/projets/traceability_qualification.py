@@ -1,4 +1,5 @@
 """Read qualified subcriteria only from the exact default-branch push CI run."""
+import base64
 import io
 import json
 import re
@@ -8,6 +9,32 @@ from . import github
 
 LIMIT = 8_000_000
 REPORT_LIMIT = 1_000_000
+
+
+def _criteres_attendus(depot, revision, known):
+    path = (f"/repos/{depot.proprietaire}/{depot.nom}/contents/"
+            "contracts/project-traceability/v1/qualification-map.json")
+    fichier = github._get(depot, path, {"ref": revision}).json()
+    if (fichier.get("type") != "file" or fichier.get("encoding") != "base64"
+            or fichier.get("size", 0) > REPORT_LIMIT):
+        raise ValueError("Unsupported qualification map")
+    encoded = "".join(fichier["content"].split())
+    if len(encoded) > (REPORT_LIMIT + 2) // 3 * 4:
+        raise ValueError("Oversized qualification map")
+    decoded = base64.b64decode(encoded, validate=True)
+    if len(decoded) > REPORT_LIMIT:
+        raise ValueError("Oversized qualification map")
+    mapping = json.loads(decoded)
+    if mapping["version"] != 1 or not isinstance(mapping["criteria"], list):
+        raise ValueError("Unsupported qualification map")
+    expected = set()
+    for row in mapping["criteria"]:
+        feature, ident = row["feature"], row["id"]
+        if (feature not in known or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", ident)
+                or (feature, ident) in expected):
+            raise ValueError("Invalid mapped criterion")
+        expected.add((feature, ident))
+    return expected
 
 
 def lire(depot, revision, known):
@@ -50,4 +77,8 @@ def lire(depot, revision, known):
             raise ValueError("Invalid criterion")
         seen.add((feature, ident))
         results.append({"feature": feature, "id": ident, "result": state})
+    # Le rapport doit couvrir exactement la cartographie de cette révision.
+    # Un sous-critère absent ne peut être masqué par un rapport incomplet.
+    if seen != _criteres_attendus(depot, revision, known):
+        raise ValueError("Qualification criteria mismatch")
     return {"etat": "observe", "run_id": run_id, "revision": revision, "criteria": results}
