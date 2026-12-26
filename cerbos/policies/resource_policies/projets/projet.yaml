@@ -34,3 +34,8 @@ resourcePolicy:
     - actions: ["delete"]
       effect: EFFECT_ALLOW
       roles: ["superadmin"]
+
+    # Pilote C05 : ne pas assimiler les responsables techniques aux décideurs métier.
+    - actions: ["decide_traceability"]
+      effect: EFFECT_ALLOW
+      roles: ["superadmin"]

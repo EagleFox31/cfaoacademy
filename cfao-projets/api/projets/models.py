@@ -238,6 +238,26 @@ class TransitionTraceabilite(models.Model):
             fields=("observation", "fonctionnalite", "observe_le"), name="traceabilite_transition_unique")]
 
 
+class DecisionTraceabilite(models.Model):
+    """Journal métier distinct du cache : un événement par décision, jamais modifié."""
+    depot = models.ForeignKey(Depot, null=True, on_delete=models.SET_NULL, related_name="decisions_traceabilite")
+    projet_reference = models.PositiveBigIntegerField()
+    repository = models.CharField(max_length=201)
+    fonctionnalite = models.CharField(max_length=80)
+    revision = models.CharField(max_length=40)
+    decision = models.CharField(max_length=10, choices=(("approuvee", "Approuvée"), ("revoquee", "Révoquée")))
+    acteur = models.CharField(max_length=128)
+    motif = models.CharField(max_length=1000)
+    request_id = models.UUIDField()
+    precedent = models.PositiveBigIntegerField(null=True)
+    decide_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-id",)
+        constraints = [models.UniqueConstraint(fields=("depot", "request_id"), name="trace_decision_request_unique")]
+        indexes = [models.Index(fields=("depot", "fonctionnalite", "revision", "id"), name="trace_decision_lookup")]
+
+
 class Commit(models.Model):
     depot = models.ForeignKey(Depot, on_delete=models.CASCADE, related_name="commits")
     sha = models.CharField(max_length=40)
