@@ -5,7 +5,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from projets import github
-from projets.models import Depot
+from projets.models import Depot, ObservationTraceabilite
 
 
 def test_observation_reuses_reader_and_excludes_pr_from_issues(projet, monkeypatch):
@@ -50,3 +50,36 @@ def test_incomplete_or_out_of_scope_never_emits_snapshot(projet, monkeypatch):
     depot.save(update_fields=["chemin"])
     with pytest.raises(CommandError, match="depot entier"):
         call_command("observer_traceabilite", depot=depot.pk, stdout=output)
+
+
+def test_duplicated_records_never_exported_fresh_or_stored(projet, monkeypatch):
+    depot = Depot.objects.create(projet_id=projet["id"], proprietaire="cfao", nom="portail",
+                                 traceabilite_active=True)
+    duplicate = [{"number": 1}, {"number": 1}]
+    monkeypatch.setattr(github, "_get", lambda d, path, params: SimpleNamespace(
+        json=lambda: [] if path.endswith("/pulls") else duplicate, links={}))
+    output = StringIO()
+    with pytest.raises(CommandError, match="Duplicate observation"):
+        call_command("observer_traceabilite", depot=depot.pk, stdout=output)
+    assert not output.getvalue()
+
+    # An invalid cache written before this guard was installed must not be emitted.
+    from django.utils import timezone
+    now = timezone.now()
+    ObservationTraceabilite.objects.create(depot=depot, dernier_succes=now,
+        snapshot={"version": 1, "repository": depot.plein_nom, "observed_at": now.isoformat(),
+                  "coverage": {"issues": "complete", "pulls": "complete", "commits": "partial"},
+                  "issues": duplicate, "pulls": [], "commits": []})
+    with pytest.raises(CommandError, match="Duplicate observation"):
+        call_command("observer_traceabilite", depot=depot.pk, stockee=True, stdout=output)
+    assert not output.getvalue()
+
+
+
+def test_non_list_page_is_not_complete_observation(projet, monkeypatch):
+    depot = Depot.objects.create(projet_id=projet["id"], proprietaire="cfao", nom="portail")
+    monkeypatch.setattr(github, "_get", lambda *args: SimpleNamespace(json=lambda: {}, links={}))
+    output = StringIO()
+    with pytest.raises(CommandError, match="pagination invalide"):
+        call_command("observer_traceabilite", depot=depot.pk, stdout=output)
+    assert not output.getvalue()

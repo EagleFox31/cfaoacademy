@@ -29,6 +29,9 @@ class ObservationTest(unittest.TestCase):
     def test_reject_cross_repository_duplicate_or_incomplete(self):
         for mutate in (lambda x: x.update(repository="other/repo"),
                        lambda x: x["issues"].append(x["issues"][0]),
+                       lambda x: x["pulls"].append({"number": 5}),
+                       lambda x: x["issues"].append({"number": []}),
+                       lambda x: x.update(commits={}),
                        lambda x: x["coverage"].update(pulls="partial")):
             snapshot = copy.deepcopy(self.snapshot)
             mutate(snapshot)

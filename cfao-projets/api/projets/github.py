@@ -73,7 +73,10 @@ def _pages(depot, chemin, params, *, complete=False):
     url, pages = chemin, 0
     while url and pages < PAGES_MAX:
         reponse = _get(depot, url, params if pages == 0 else None)
-        yield from reponse.json()
+        records = reponse.json()
+        if complete and not isinstance(records, list):
+            raise ErreurGitHub("Reponse de pagination invalide")
+        yield from records
         url = reponse.links.get("next", {}).get("url")
         pages += 1
         if url:
