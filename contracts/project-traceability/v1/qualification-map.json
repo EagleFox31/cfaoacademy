@@ -86,6 +86,177 @@
       "tests": [
         "projets.tests.test_github::test_webhook_preserve_branche_complete_et_exclut_tags"
       ]
+    },
+    {
+      "feature": "ACADEMY-05-5",
+      "id": "calendrier-annuel-lignes-bandes-et-feries",
+      "report": "traceability-junit-planning/traceability-junit.xml",
+      "job": "planning",
+      "tests": [
+        "planning.tests.test_training_calendar::test_calendrier_lignes_bandes_et_feries",
+        "planning.tests.test_training_calendar::test_nom_complet_du_formateur_pays_et_marque_par_bande",
+        "planning.tests.test_training_calendar::test_ordre_des_lignes_tranche_par_la_majorite_des_mois"
+      ]
+    },
+    {
+      "feature": "ACADEMY-05-5",
+      "id": "import-couleurs-et-jours-feries",
+      "report": "traceability-junit-planning/traceability-junit.xml",
+      "job": "planning",
+      "tests": [
+        "planning.tests.test_training_calendar::test_import_garde_les_couleurs_de_la_legende_et_les_jours_feries"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-4",
+      "id": "cle-naturelle-import-et-doublons",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_catalog_import::test_meme_code_sur_dix_marques_donne_dix_lignes",
+        "campaigns.tests.test_catalog_import::test_doublon_dans_le_fichier_est_signale"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-4",
+      "id": "marque-nulle-et-alias-traces",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_catalog_import::test_ligne_transverse_stocke_marque_nulle",
+        "campaigns.tests.test_catalog_import::test_alias_de_marque_corrige_et_trace"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-4",
+      "id": "import-atomique-et-modele-relisible",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_catalog_import::test_rien_nest_ecrit_quand_une_ligne_est_fautive",
+        "campaigns.tests.test_catalog_import::test_colonne_obligatoire_manquante_arrete_avant_ecriture",
+        "campaigns.tests.test_catalog_import::test_entetes_reconnus_par_synonymes",
+        "campaigns.tests.test_catalog_import::test_le_modele_vierge_se_relit_avec_le_meme_parseur"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-4",
+      "id": "catalogue-ouvert-preserve-au-rejeu-seed",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_seed_catalog::test_le_catalogue_d_une_campagne_ouverte_reste_intact",
+        "campaigns.tests.test_seed_catalog::test_une_famille_deja_remplie_garde_son_catalogue",
+        "campaigns.tests.test_seed_catalog::test_le_seed_est_rejouable"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-5",
+      "id": "famille-pending-non-ouverte",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_seed_catalog::test_la_famille_sans_catalogue_ne_recoit_aucune_ligne"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-5",
+      "id": "marque-en-attente-visible-vide",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_brand_navigation::test_une_marque_sans_catalogue_reste_visible_mais_non_saisissable",
+        "campaigns.tests.test_brand_navigation::test_le_compteur_annonce_exactement_ce_que_la_page_marque_servira"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-11",
+      "id": "resume-interne-et-lien-profond",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_review_circuit::test_soumettre_nenvoie_rien_a_la_filiale",
+        "outbound.tests.test_review_circuit::test_le_resume_interne_porte_un_lien_et_des_totaux_pas_la_fiche"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-14",
+      "id": "confirmation-apres-validation-avec-cc",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_review_circuit::test_soumettre_nenvoie_rien_a_la_filiale",
+        "outbound.tests.test_review_circuit::test_la_validation_prepare_la_confirmation_avec_les_cc"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-14",
+      "id": "envoi-approuve-avec-cc-en-test",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_review_circuit::test_un_message_approuve_part_et_laisse_une_trace"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-15",
+      "id": "catalogue-envoi-auto-externe-refuse",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_review_circuit::test_le_catalogue_nautorise_aucun_envoi_auto_vers_lexterieur",
+        "outbound.tests.test_review_circuit::test_un_catalogue_mal_configure_fait_echouer_le_demarrage"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-15",
+      "id": "controle-runtime-destinataires-et-approbation",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_review_circuit::test_un_message_externe_naît_toujours_en_attente_de_relecture",
+        "outbound.tests.test_review_circuit::test_un_type_interne_avec_un_destinataire_externe_bascule_en_relecture",
+        "outbound.tests.test_review_circuit::test_envoyer_un_message_non_approuve_est_refuse"
+      ]
+    },
+    {
+      "feature": "ACADEMY-14-16",
+      "id": "templates-needs-locale-obligatoire",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_templates_completeness::test_chaque_type_de_message_a_un_modele",
+        "outbound.tests.test_templates_completeness::test_chaque_modele_existe_dans_les_deux_langues",
+        "outbound.tests.test_templates_completeness::test_une_locale_absente_leve_une_erreur_explicite"
+      ]
+    },
+    {
+      "feature": "ACADEMY-14-16",
+      "id": "templates-needs-seed-versionne-idempotent",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "outbound.tests.test_templates_completeness::test_le_seed_charge_toutes_les_langues",
+        "outbound.tests.test_templates_completeness::test_le_seed_est_rejouable_sans_dupliquer"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-24",
+      "id": "stellantis-quatre-marques-referentiel-needs",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_seed_catalog::test_stellantis_est_bien_eclate_en_quatre_marques"
+      ]
+    },
+    {
+      "feature": "ACADEMY-16-25",
+      "id": "alias-jaecco-vers-jaecoo-referentiel-needs",
+      "report": "traceability-junit-needs/traceability-junit.xml",
+      "job": "needs",
+      "tests": [
+        "campaigns.tests.test_seed_catalog::test_les_alias_de_marque_sont_des_donnees_pas_du_code"
+      ]
     }
   ]
 }
