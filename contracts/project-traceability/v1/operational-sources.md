@@ -152,3 +152,22 @@ Avant d'activer le dépôt, suivre le [runbook de recette](recette-supervision.m
 La commande `verifier_traceabilite_supervision` réutilise le lecteur de production,
 compare le périmètre à celui fourni indépendamment par l'opérateur, refuse les
 écarts et ne touche ni l'observation stockée ni les transitions de maturité.
+
+
+## C05 — Journal des décisions métier (pilote)
+
+API interne `/pj-donnees/projets/{projet}/traceabilite/{depot}/decisions` :
+GET par fonctionnalite et revision (pagination avant), POST avec fonctionnalite,
+revision (SHA complet), decision (approuvee/revoquee), motif, request_id UUID
+unique par dépôt et precedent (id du dernier événement de cette cible ou null).
+Le principal authentifié et l'instant serveur sont inscrits, jamais fournis par
+le client. Cerbos exige projet:read et projet:decide_traceability ; le pilote est
+limité au rôle superadmin, en attendant ratification des rôles métier habilités.
+L'approbation vise une fonctionnalité du catalogue observé récemment au SHA
+exact ; elle ne prouve ni qualification complète, ni disponibilité. Une
+révocation est possible même après changement de révision ou désactivation.
+Le journal append-only survit à la purge du cache ; après suppression du dépôt,
+les événements détachés sont conservés en base (pas de consultation par cette
+route). Rejeu identique sans effet, conflit si request_id réutilisé autrement
+ou si le prédécesseur a changé. Aucune modification de la maturité automatique.
+Interface et circuit métier final restent à qualifier.

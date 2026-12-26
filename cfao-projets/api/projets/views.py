@@ -22,7 +22,7 @@ from core.auth import comptes, locale
 from core.auth.identity import profil_local
 from core.authz import cerbos
 
-from . import courrier, erreurs, formulaires, github, propositions
+from . import courrier, erreurs, formulaires, github, propositions, traceability_decision
 from .models import (ROLES_MEMBRE, STATUTS_PROJET, STATUTS_TACHE, TYPES_PROPOSITION, Depot,
                      Erreur, Membre, ObservationTraceabilite, Personne, Projet, Proposition, Tache, TransitionTraceabilite)
 
@@ -550,6 +550,47 @@ class ProjetHistoriqueTraceabilite(APIView):
         return Response({"transitions": [{"fonctionnalite": l.fonctionnalite, "avant": l.avant,
                     "apres": l.apres, "observe_le": l.observe_le.isoformat(), "revision": l.revision}
                     for l in lot[:50]], "suite": lot[49].id if len(lot) > 50 else None})
+
+
+class ProjetDecisionsTraceabilite(APIView):
+    def _depot(self, request, ident, did):
+        projet = _projet_ou_404(ident)
+        if not projet:
+            return None
+        _autoriser(request, PROJET, projet.id, "read", _attributs(projet, request))
+        _autoriser(request, PROJET, projet.id, "decide_traceability", _attributs(projet, request))
+        return projet.depots.filter(pk=did, chemin="").first()
+
+    def get(self, request, ident, did):
+        depot = self._depot(request, ident, did)
+        if not depot:
+            return _erreur("introuvable", 404)
+        fonctionnalite, revision = request.query_params.get("fonctionnalite"), request.query_params.get("revision")
+        try:
+            traceability_decision.cible(fonctionnalite, revision)
+            avant = int(request.query_params.get("avant", "0"))
+            if avant < 0:
+                raise ValueError
+        except ValueError:
+            return _erreur("cible ou curseur invalide", 400)
+        lignes = traceability_decision.lignes(depot).filter(fonctionnalite=fonctionnalite, revision=revision)
+        if avant:
+            lignes = lignes.filter(pk__lt=avant)
+        lot = list(lignes[:51])
+        return Response({"decisions": [traceability_decision.ser(e) for e in lot[:50]],
+                         "suite": lot[49].pk if len(lot) > 50 else None})
+
+    def post(self, request, ident, did):
+        depot = self._depot(request, ident, did)
+        if not depot:
+            return _erreur("introuvable", 404)
+        try:
+            event = traceability_decision.decider(depot, request.user.id, _corps(request))
+        except traceability_decision.Invalide as exc:
+            return _erreur(str(exc), 400)
+        except traceability_decision.Conflit as exc:
+            return _erreur(str(exc), 409)
+        return Response(traceability_decision.ser(event))
 
 
 class DepotDetail(APIView):

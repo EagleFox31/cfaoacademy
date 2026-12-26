@@ -150,3 +150,25 @@ tests:
       - principal: build_team
         resource: non_membre
         actions: { read: EFFECT_ALLOW, update: EFFECT_ALLOW, manage_members: EFFECT_ALLOW, sync: EFFECT_ALLOW, delete: EFFECT_DENY }
+
+  - name: la décision métier pilote est réservée au superadmin
+    input:
+      principals: ["formateur", "createur", "build_team", "superadmin", "anonyme"]
+      resources: ["en_chef"]
+      actions: ["decide_traceability"]
+    expected:
+      - principal: formateur
+        resource: en_chef
+        actions: { decide_traceability: EFFECT_DENY }
+      - principal: createur
+        resource: en_chef
+        actions: { decide_traceability: EFFECT_DENY }
+      - principal: build_team
+        resource: en_chef
+        actions: { decide_traceability: EFFECT_DENY }
+      - principal: superadmin
+        resource: en_chef
+        actions: { decide_traceability: EFFECT_ALLOW }
+      - principal: anonyme
+        resource: en_chef
+        actions: { decide_traceability: EFFECT_DENY }
