@@ -94,3 +94,62 @@ def test_failure_does_not_block_other_depot_and_changed_payload_replaces(projet,
     assert success.digest != ancien_digest
     assert success.snapshot["issues"] == [{"number": 2}]
     assert ObservationTraceabilite.objects.count() == 2
+
+
+def test_invalid_observation_does_not_replace_last_valid_snapshot(projet, monkeypatch):
+    depot = Depot.objects.create(projet_id=projet["id"], proprietaire="cfao", nom="portail",
+                                 traceabilite_active=True)
+    snapshot = {"version": 1, "repository": depot.plein_nom, "observed_at": timezone.now().isoformat(),
+                "coverage": {"issues": "complete", "pulls": "complete", "commits": "partial"},
+                "issues": [{"number": 1}], "pulls": [], "commits": []}
+    monkeypatch.setattr(obs, "observer", lambda d: snapshot)
+    assert obs.rafraichir(depot) == "observe"
+    initial = ObservationTraceabilite.objects.get(depot=depot)
+
+    snapshot["issues"].append({"number": 1})
+    ObservationTraceabilite.objects.filter(pk=initial.pk).update(
+        derniere_tentative=timezone.now() - timedelta(hours=2))
+    assert obs.rafraichir(depot) == "erreur"
+    actual = ObservationTraceabilite.objects.get(pk=initial.pk)
+    assert actual.snapshot == initial.snapshot
+    assert actual.digest == initial.digest
+    assert actual.dernier_succes == initial.dernier_succes
+    assert actual.derniere_erreur == "ValueError"
+
+    # The next scheduled attempt can recover without manually purging the cache.
+    snapshot["issues"] = [{"number": 2}]
+    ObservationTraceabilite.objects.filter(pk=initial.pk).update(
+        derniere_tentative=timezone.now() - timedelta(hours=2))
+    assert obs.rafraichir(depot) == "observe"
+    actual.refresh_from_db()
+    assert actual.snapshot["issues"] == [{"number": 2}]
+    assert actual.digest != initial.digest and not actual.derniere_erreur
+
+
+def test_late_attempt_cannot_overwrite_newer_success(projet, monkeypatch):
+    depot = Depot.objects.create(projet_id=projet["id"], proprietaire="cfao", nom="portail",
+                                 traceabilite_active=True)
+    debut = timezone.now()
+    horloge = [debut]
+    monkeypatch.setattr(obs.timezone, "now", lambda: horloge[0])
+    calls = 0
+
+    def lire(d):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            # A slow or abandoned worker returns after another lease was acquired.
+            horloge[0] += timedelta(hours=2)
+            assert obs.rafraichir(d) == "observe"
+            numero = 1
+        else:
+            numero = 2
+        return {"version": 1, "repository": d.plein_nom, "observed_at": horloge[0].isoformat(),
+                "coverage": {"issues": "complete", "pulls": "complete", "commits": "partial"},
+                "issues": [{"number": numero}], "pulls": [], "commits": []}
+
+    monkeypatch.setattr(obs, "observer", lire)
+    assert obs.rafraichir(depot) == "depasse"
+    actual = ObservationTraceabilite.objects.get(depot=depot)
+    assert calls == 2 and actual.snapshot["issues"] == [{"number": 2}]
+    assert actual.dernier_succes == horloge[0] and not actual.derniere_erreur

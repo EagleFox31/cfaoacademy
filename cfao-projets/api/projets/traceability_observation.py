@@ -5,8 +5,15 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from traceability_v1.observation import validate_snapshot
 from . import github, traceability_history, traceability_projection
 from .models import Depot, ObservationTraceabilite
+
+
+def _objet(row):
+    if not isinstance(row, dict):
+        raise ValueError("Invalid GitHub record")
+    return row
 
 
 def _record(row):
@@ -21,19 +28,22 @@ def observer(depot):
     prefix = f"/repos/{depot.proprietaire}/{depot.nom}"
     params = {"state": "all", "per_page": github.PAR_PAGE}
     issues = [_record(row) for row in github._pages(depot, prefix + "/issues", params, complete=True)
-              if not row.get("pull_request")]
+              if not _objet(row).get("pull_request")]
     pulls = []
     for row in github._pages(depot, prefix + "/pulls", params, complete=True):
-        item = _record(row)
-        item.update(merged_at=row.get("merged_at"), head_sha=(row.get("head") or {}).get("sha"))
+        item = _record(_objet(row))
+        item.update(merged_at=row.get("merged_at"), head_sha=_objet(row.get("head") or {}).get("sha"))
         pulls.append(item)
     # Cached commit history has a bounded initial window and truncated messages.
     commits = list(depot.commits.order_by("sha").values("sha", "message", "branche"))
-    return {"version": 1, "repository": depot.plein_nom,
-            "observed_at": timezone.now().isoformat(),
-            "coverage": {"issues": "complete", "pulls": "complete", "commits": "partial"},
-            "issues": sorted(issues, key=lambda x: x["number"]),
-            "pulls": sorted(pulls, key=lambda x: x["number"]), "commits": commits}
+    snapshot = {"version": 1, "repository": depot.plein_nom,
+                "observed_at": timezone.now().isoformat(),
+                "coverage": {"issues": "complete", "pulls": "complete", "commits": "partial"},
+                "issues": issues, "pulls": pulls, "commits": commits}
+    validate_snapshot(snapshot, depot.plein_nom)
+    snapshot["issues"].sort(key=lambda x: x["number"])
+    snapshot["pulls"].sort(key=lambda x: x["number"])
+    return snapshot
 
 
 INTERVALLE = timedelta(hours=1)
@@ -54,6 +64,8 @@ def rafraichir(depot):
 
     try:
         snapshot = observer(courant)
+        # The cache is a source of evidence even without an active catalogue.
+        validate_snapshot(snapshot, courant.plein_nom)
         payload = {k: v for k, v in snapshot.items() if k != "observed_at"}
         digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False,
                                            separators=(",", ":")).encode("utf-8")).hexdigest()

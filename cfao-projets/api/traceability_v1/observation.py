@@ -3,21 +3,38 @@ import re
 from .correlation import correlate
 
 
-def project(catalog, snapshot, repository):
-    if snapshot.get("version") != 1 or str(snapshot.get("repository", "")).lower() != repository.lower():
+def validate_snapshot(snapshot, repository):
+    """Reject structurally invalid observations before storage or projection."""
+    if (not isinstance(snapshot, dict) or type(snapshot.get("version")) is not int
+            or snapshot["version"] != 1 or not isinstance(snapshot.get("repository"), str)
+            or snapshot["repository"].lower() != repository.lower()):
         raise ValueError("Unexpected observation version or repository")
     coverage = snapshot.get("coverage") or {}
-    if coverage.get("issues") != "complete" or coverage.get("pulls") != "complete" or coverage.get("commits") != "partial":
+    if (not isinstance(coverage, dict) or coverage.get("issues") != "complete"
+            or coverage.get("pulls") != "complete" or coverage.get("commits") != "partial"):
         raise ValueError("Unexpected observation coverage")
-    issues, pulls, commits = (snapshot[key] for key in ("issues", "pulls", "commits"))
+    if not isinstance(snapshot.get("observed_at"), str) or not snapshot["observed_at"]:
+        raise ValueError("Missing observation timestamp")
+    issues, pulls, commits = (snapshot.get(key) for key in ("issues", "pulls", "commits"))
     for records, key in ((issues, "number"), (pulls, "number"), (commits, "sha")):
-        ids = [row[key] for row in records]
-        if len(ids) != len(set(ids)):
-            raise ValueError("Duplicate observation identifier")
+        if not isinstance(records, list) or any(not isinstance(row, dict) for row in records):
+            raise ValueError("Invalid observation records")
+        ids = [row.get(key) for row in records]
         if key == "number" and any(type(i) is not int or i < 1 for i in ids):
             raise ValueError("Invalid GitHub number")
         if key == "sha" and any(not isinstance(i, str) or not re.fullmatch(r"[a-f0-9]{40}", i) for i in ids):
             raise ValueError("Invalid commit SHA")
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate observation identifier")
+    # GitHub shares the issue/PR numbering namespace.
+    if {row["number"] for row in issues} & {row["number"] for row in pulls}:
+        raise ValueError("Duplicate issue/pull identifier")
+    return issues, pulls, commits
+
+
+def project(catalog, snapshot, repository):
+    issues, pulls, commits = validate_snapshot(snapshot, repository)
+    coverage = snapshot["coverage"]
     rows = correlate(catalog, issues, pulls, commits)
     index = {"issue": {x["number"]: x for x in issues},
              "pull_request": {x["number"]: x for x in pulls},
