@@ -41,10 +41,10 @@ def test_la_liste_ne_montre_que_les_projets_lisibles(client, pdp, projet):
 
 
 def test_le_detail_expose_les_droits_calcules(client, pdp, projet):
-    pdp.refuser("projet:delete", "proposition:decide")
+    pdp.refuser("projet:delete", "proposition:decide", "projet:decide_traceability")
     corps = client().get(f"{P}/{projet['id']}").json()
     assert corps["droits"] == {"update": True, "delete": False, "manage_members": True, "sync": True,
-                               "creer_tache": True, "proposer": True, "decider": False}
+                               "creer_tache": True, "proposer": True, "decider": False, "decide_traceability": False}
     assert corps["membres"][0]["personne"]["sujet"] == "f-demo"
 
 

@@ -93,7 +93,7 @@ export default function Projet() {
       </div>
 
       {onglet === 'taches' && <Taches projet={projet} referentiel={referentiel} onChange={rafraichir} />}
-      {onglet === 'traceabilite' && <Traceabilite key={projet.id} projetId={projet.id} />}
+      {onglet === 'traceabilite' && <Traceabilite key={projet.id} projetId={projet.id} peutDecider={projet.droits?.decide_traceability === true} />}
       {onglet === 'equipe' && <Equipe projet={projet} referentiel={referentiel} onChange={rafraichir} />}
       {onglet === 'activite' && (
         <section className="pj-panneau">

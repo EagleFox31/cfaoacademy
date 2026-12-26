@@ -38,6 +38,18 @@ describe('appeler', () => {
     await expect(api.get('/pj-donnees/x')).rejects.toMatchObject({ statut: 401 })
   })
 
+  it('lit et soumet une décision versionnée sans perdre le request_id', async () => {
+    const f = vi.fn(() => reponse(200, {}))
+    vi.stubGlobal('fetch', f)
+    const revision = 'a'.repeat(40)
+    const corps = { fonctionnalite: 'ACADEMY-15-2', revision, decision: 'approuvee', motif: 'Recette', request_id: 'id', precedent: null }
+    await projets.decisionsTraceabilite(7, 3, corps.fonctionnalite, revision, 42)
+    expect(f.mock.calls[0][0]).toBe('/pj-donnees/projets/7/traceabilite/3/decisions?fonctionnalite=ACADEMY-15-2&revision=' + revision + '&avant=42')
+    await projets.deciderTraceabilite(7, 3, corps)
+    expect(f.mock.calls[1][0]).toBe('/pj-donnees/projets/7/traceabilite/3/decisions')
+    expect(JSON.parse(f.mock.calls[1][1].body)).toEqual(corps)
+  })
+
   it('envoie les parametres de semaine', async () => {
     const f = vi.fn(() => reponse(200, {}))
     vi.stubGlobal('fetch', f)

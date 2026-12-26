@@ -170,4 +170,12 @@ Le journal append-only survit à la purge du cache ; après suppression du dép�
 les événements détachés sont conservés en base (pas de consultation par cette
 route). Rejeu identique sans effet, conflit si request_id réutilisé autrement
 ou si le prédécesseur a changé. Aucune modification de la maturité automatique.
-Interface et circuit métier final restent à qualifier.
+Dans l'onglet Suivi des fonctionnalités, le droit Cerbos calculé par le
+détail du projet conditionne l'accès au panneau Décisions métier ; l'API
+réévalue les droits à chaque appel. Le panneau distingue les SHA, permet de
+consulter une révision antérieure d'une fonctionnalité toujours au catalogue
+et de révoquer son approbation. En cas d'envoi incertain, il conserve le
+même corps de requête tant que le panneau est monté. Après fermeture,
+relire les décisions avant toute nouvelle action. Les fonctionnalités
+retirées et dépôts désactivés restent traitables par l'API autorisée.
+Circuit métier final et recette sur environnement réel restent à qualifier.

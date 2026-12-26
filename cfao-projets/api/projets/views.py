@@ -320,7 +320,7 @@ class ProjetDetail(APIView):
         attr = _attributs(projet, request)
         _autoriser(request, PROJET, projet.id, "read", attr)
         droits = {a: _permis(request, PROJET, projet.id, a, attr)
-                  for a in ("update", "delete", "manage_members", "sync")}
+                  for a in ("update", "delete", "manage_members", "sync", "decide_traceability")}
         droits["creer_tache"] = _permis(request, TACHE, "_new", "create", {**attr, "assigneId": ""})
         droits["proposer"] = _permis(request, PROPOSITION, "_new", "create",
                                      {**attr, "auteurId": request.user.id})
