@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { projets } from '../../lib/api'
 import { useRequete } from '../../lib/hooks'
+import DecisionsMetier from './DecisionsMetier'
 import { dateHeure } from '../PageModule'
 
 const LIBELLES = { en_cours_de_realisation: 'En cours de réalisation', etat_a_confirmer: 'État à confirmer' }
@@ -24,7 +25,8 @@ function Historique({ projetId, depotId, fonctionnalite }) {
   </div>
 }
 
-function Depot({ depot, projetId }) {
+function Depot({ depot, projetId, peutDecider }) {
+  const [decision, setDecision] = useState(null)
   const [historique, setHistorique] = useState(null)
   const [filtre, setFiltre] = useState('')
   const [recherche, setRecherche] = useState('')
@@ -61,6 +63,12 @@ function Depot({ depot, projetId }) {
           {criteria.filter(t => t.feature === f.id).map(t => <p className="pj-note" key={t.id}>{t.id.replaceAll('-', ' ')} : {CRITERES[t.result] || 'À vérifier'}{p.qualification?.run_id && <> · <a href={base + '/actions/runs/' + encodeURIComponent(p.qualification.run_id)} target="_blank" rel="noreferrer">Rapport CI</a></>}</p>)}
           <button className="pj-btn pj-btn--petit" type="button" aria-expanded={historique === f.id} onClick={() => setHistorique(historique === f.id ? null : f.id)}>Historique</button>
           {historique === f.id && <Historique key={f.id} projetId={projetId} depotId={depot.depot_id} fonctionnalite={f.id} />}
+          {peutDecider && /^[a-f0-9]{40}$/.test(p.revision_catalogue || '') && <>
+            <button className="pj-btn pj-btn--petit" type="button" aria-expanded={decision === f.id}
+              onClick={() => setDecision(decision === f.id ? null : f.id)}>Décisions métier</button>
+            {decision === f.id && <DecisionsMetier key={f.id + ':' + p.revision_catalogue} projetId={projetId}
+              depotId={depot.depot_id} fonctionnalite={f.id} revisionCatalogue={p.revision_catalogue} aJour={depot.a_jour} />}
+          </>}
           {f.observations?.length > 0 && <details><summary>{f.observations.length} preuve(s) technique(s)</summary><ul>
             {f.observations.map(o => <li key={o.kind + ':' + o.id}><a href={base + '/' + ({issue:'issues',pull_request:'pull',commit:'commit'}[o.kind]) + '/' + encodeURIComponent(o.id)} target="_blank" rel="noreferrer">{({issue:'Issue',pull_request:'PR',commit:'Commit'}[o.kind])} {o.kind === 'commit' ? String(o.id).slice(0,8) : '#' + o.id}</a></li>)}
           </ul></details>}
@@ -71,13 +79,13 @@ function Depot({ depot, projetId }) {
   </section>
 }
 
-export default function Traceabilite({ projetId }) {
+export default function Traceabilite({ projetId, peutDecider = false }) {
   const { donnees, erreur, chargement, recharger } = useRequete(() => projets.traceabilite(projetId), [projetId])
   return <div>
     <div className="pj-panneau-titre"><h2>Suivi des fonctionnalités</h2><button className="pj-btn" type="button" onClick={() => recharger()} disabled={chargement}>Actualiser</button></div>
     {erreur && <div className="pj-erreur">{erreur.message}</div>}
     {chargement && <div className="pj-chargement">Chargement…</div>}
     {donnees?.depots?.length === 0 && <div className="pj-vide">Aucun dépôt configuré pour le suivi des fonctionnalités.</div>}
-    {!erreur && donnees?.depots?.map(d => <Depot key={d.depot_id} depot={d} projetId={projetId} />)}
+    {!erreur && donnees?.depots?.map(d => <Depot key={d.depot_id} depot={d} projetId={projetId} peutDecider={peutDecider} />)}
   </div>
 }
