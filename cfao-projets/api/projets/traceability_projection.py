@@ -6,7 +6,7 @@ import zipfile
 from traceability_v1.catalog import extract
 from traceability_v1.observation import project
 
-from . import github, traceability_qualification, traceability_runtime
+from . import github, traceability_delivery, traceability_qualification, traceability_runtime
 
 
 def calculer(depot, snapshot, digest):
@@ -37,6 +37,7 @@ def calculer(depot, snapshot, digest):
         "digest_observation": digest, "coverage": result["coverage"],
         "applications": catalogue["applications"], "qualification": qualification,
         "deploiement": traceability_runtime.lire(depot, revision),
+        "livraison_github": traceability_delivery.lire(depot, revision),
         "features": [{**row, "description": descriptions[row["id"]]["description"],
                       "application": descriptions[row["id"]]["application"]} for row in result["features"]],
     }
